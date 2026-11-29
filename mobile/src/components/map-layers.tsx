@@ -54,8 +54,13 @@ export const WORLD = JSON.stringify({
   },
 });
 
-/** Mist opacity by zoom, scaled by `k` (0..1) for the Hide Mist toggle and the reveal fade. */
-function fogOpacity(k: number): NonNullable<FillLayerSpecification['paint']>['fill-opacity'] {
+/** How thick the Mist is: `full` hides everything under it, `light` lets the map show through. */
+export type MistLevel = 'full' | 'light' | 'off';
+
+/** Mist opacity by zoom for a level, scaled by `k` (0..1) for the reveal fade. */
+function fogOpacity(level: MistLevel, k = 1): NonNullable<FillLayerSpecification['paint']>['fill-opacity'] {
+  if (level === 'off') return 0;
+  if (level === 'full') return k;
   return ['interpolate', ['linear'], ['zoom'], FADE_END, FOG_OPACITY_FAR * k, FADE_START, FOG_OPACITY * k];
 }
 
@@ -75,19 +80,19 @@ export const ParchmentLayer = memo(function ParchmentLayer() {
   );
 });
 
-export const FogLayer = memo(function FogLayer({ data, visible }: { data: string; visible: boolean }) {
+export const FogLayer = memo(function FogLayer({ data, level }: { data: string; level: MistLevel }) {
   return (
     <GeoJSONSource id="fog" data={data}>
-      <Layer type="fill" id="fog-fill" paint={{ 'fill-color': FOG_COLOR, 'fill-opacity': fogOpacity(visible ? 1 : 0) }} />
+      <Layer type="fill" id="fog-fill" paint={{ 'fill-color': FOG_COLOR, 'fill-opacity': fogOpacity(level) }} />
     </GeoJSONSource>
   );
 });
 
 /** Newly claimed land, covered by Mist that fades out as `k` goes from 1 to 0. */
-export const RevealLayer = memo(function RevealLayer({ data, k }: { data: string; k: number }) {
+export const RevealLayer = memo(function RevealLayer({ data, level, k }: { data: string; level: MistLevel; k: number }) {
   return (
     <GeoJSONSource id="reveal" data={data}>
-      <Layer type="fill" id="reveal-fill" paint={{ 'fill-color': FOG_COLOR, 'fill-opacity': fogOpacity(k) }} />
+      <Layer type="fill" id="reveal-fill" paint={{ 'fill-color': FOG_COLOR, 'fill-opacity': fogOpacity(level, k) }} />
     </GeoJSONSource>
   );
 });
