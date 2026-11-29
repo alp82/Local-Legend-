@@ -8,6 +8,7 @@ import {
   DetoursLayer,
   FogLayer,
   GridLayer,
+  type MistLevel,
   ParchmentLayer,
   RevealLayer,
   SitesLayer,
@@ -121,12 +122,16 @@ function getFakeWorld(center: { lat: number; lng: number }) {
   return fakeCache;
 }
 
-type SelectedSite = { name: string | null; type: string; kind: string; owned: boolean };
+/** The Mist button steps through these: light → full → off → light. */
+const NEXT_MIST: Record<MistLevel, MistLevel> = { light: 'full', full: 'off', off: 'light' };
+const MIST_LABEL: Record<MistLevel, string> = { full: 'Mist: Full', light: 'Mist: Light', off: 'Mist: Off' };
+
+type SelectedSite ={ name: string | null; type: string; kind: string; owned: boolean };
 
 export default function MapScreen() {
   const prevClaimed = useRef<TerritoryGeoJSON | null>(null);
   const cameraRef = useRef<CameraRef>(null);
-  const [showMist, setShowMist] = useState(true);
+  const [mist, setMist] = useState<MistLevel>('light');
   const [mapError, setMapError] = useState<string | null>(null);
   const [territory, setTerritory] = useState<Territory | null>(null);
   const [territoryError, setTerritoryError] = useState<string | null>(null);
@@ -352,8 +357,8 @@ export default function MapScreen() {
           <LegendMapLayer tiles={legendMap.tiles} revision={legendMap.revision} labels={legendMap.labels} visible={legendMap.visible} />
         )}
         <ParchmentLayer />
-        <FogLayer data={prepared.fogJson} visible={showMist} />
-        <RevealLayer data={revealJson} k={showMist ? revealK : 0} />
+        <FogLayer data={prepared.fogJson} level={mist} />
+        <RevealLayer data={revealJson} level={mist} k={revealK} />
         <TerritoryLayer data={prepared.claimedJson} />
         <GridLayer data={gridJson} />
         <SitesLayer data={sitesData} onPress={onSitePress} />
@@ -374,11 +379,11 @@ export default function MapScreen() {
             </Text>
           </View>
           <Pressable
-            accessibilityRole="switch"
-            accessibilityState={{ checked: showMist }}
-            onPress={() => setShowMist((v) => !v)}
+            accessibilityRole="button"
+            accessibilityHint="Changes how thick the Mist is"
+            onPress={() => setMist((m) => NEXT_MIST[m])}
             style={styles.roundButton}>
-            <Text style={styles.roundButtonText}>{showMist ? 'Hide Mist' : 'Show Mist'}</Text>
+            <Text style={styles.roundButtonText}>{MIST_LABEL[mist]}</Text>
           </Pressable>
           <Link href="/kingdom" asChild>
             <Pressable accessibilityRole="button" style={styles.roundButton}>
