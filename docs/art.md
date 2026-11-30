@@ -24,7 +24,7 @@ code and the design document stay consistent.
 | Mage guilde 1–3 | **Mage Guild** (spells, Ruler 5) | `kingdom/mage-guild-*` | Its card; on its plot once it can be built |
 | Trading 1–3 | **Trading Post** (trades, Ruler 10) | `kingdom/trading-post-*` | Its card; on its plot once it can be built |
 | Cartographer guild 1–3 | **Cartographers' Guild** (wider walking strip, Ruler 15) | `kingdom/cartographers-guild-*` | Its card; on its plot once it can be built |
-| Archery 1–3 | No building in the rules: the spreadsheet trains Archers at the Barracks. Kept for later | `kingdom/archery-range-*` | Not yet |
+| Archery 1–3 | **Archery Range** (Archers, Ruler 7) | `kingdom/archery-range-*` | Kingdom scene |
 | Stables 1–3 | **Stable** (bike strip, Ruler 5) | `kingdom/stable-*` | Once it can be built |
 | Fantasy Tavern 1–3 | **Tavern** (richer offers, Ruler 3) | `kingdom/tavern-*` | Once it can be built |
 | Watchtower 1–3 | **Watchtower** (offers a day, surge warning, Ruler 3) | `kingdom/watchtower-*` | Once it can be built |
@@ -93,7 +93,8 @@ stays a flat, see-through tint: it's the design's thinner "seen" fog.
 
 ### Art still missing
 
-- **Order of the Dawn**: no painting yet. Its card shows a lock until it has one.
+- **Order of the Dawn**: no painting yet, and no plot: the Archery Range has it. It gets one,
+  with the Dragon Roost and the Grail, when the scene grows.
 - **Walls**: the wall and gate painted into the scene stand for them. The level shows on the gate.
 - **Tab icons and the portrait**: they're cut from the mockup. Separate exports would be
   sharper.
@@ -116,7 +117,7 @@ draws it.
 | Top right | Mage Guild | 5 |
 | Right of the stairs | Trading Post | 10 |
 | Lower right | Cartographers' Guild | 15 |
-| Far top right | Order of the Dawn | 20 |
+| Far top right | Archery Range | 7 |
 
 What a spot shows:
 
@@ -161,8 +162,14 @@ one set of rules. Two places open the card:
   ready.
 - **The Army tab**: your whole collection, and your garrison's power against Sunday's surge.
 
-Units without a painted card show as locked cards. So far only Pikemen can be recruited: the
-server's recruit call and the garrison know no other unit yet.
+A unit you can recruit but whose card isn't painted yet (the Archer, for now) gets a card frame
+drawn in code with the same slots. Units the server can't recruit yet (Knights, Battlemages,
+Dragons) show as locked cards.
+
+**Where units train:** Pikemen, Knights and Battlemages at the Barracks (levels 1, 5 and 7),
+Archers at the Archery Range (level 1), Dragons at the Dragon Roost. The Archery Range is the
+design document's own building (section 9): 1,400 gold, 9 wood and 8 stone, three levels, from
+Ruler level 7.
 
 ### Home on the map
 

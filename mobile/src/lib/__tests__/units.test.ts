@@ -2,12 +2,12 @@ import { describe, expect, it } from '@jest/globals';
 
 import type { Kingdom } from '../kingdomApi';
 import { rules, type UnitId } from '../rules.generated';
-import { garrisonOf, UNIT_INFO, unitStatus } from '../units';
+import { garrisonOf, recruitOutcome, UNIT_INFO, unitStatus } from '../units';
 
 function kingdom(overrides: Partial<Kingdom> = {}): Kingdom {
   return {
     gameDay: '2026-11-16',
-    buildings: { keep: 1, treasury: 0, walls: 0, barracks: 0 },
+    buildings: { keep: 1, treasury: 0, walls: 0, barracks: 0, archeryRange: 0 },
     buildsToday: 0,
     buildsPerDay: 1,
     nextBuildAt: null,
@@ -29,11 +29,19 @@ describe('unitStatus', () => {
   it('locks Pikemen until the Barracks reaches their level, then makes them ready', () => {
     const lvl = rules.units.pikeman.buildingLevel;
     expect(unitStatus('pikeman', kingdom())).toEqual({ kind: 'locked', building: 'Barracks', level: lvl });
-    expect(unitStatus('pikeman', kingdom({ buildings: { keep: 1, treasury: 0, walls: 0, barracks: lvl } }))).toEqual({ kind: 'ready' });
+    expect(unitStatus('pikeman', kingdom({ buildings: { keep: 1, treasury: 0, walls: 0, barracks: lvl, archeryRange: 0 } }))).toEqual({ kind: 'ready' });
+  });
+
+  it('trains Archers at the Archery Range from its first level', () => {
+    expect(rules.units.archer.building).toBe('archeryRange');
+    expect(unitStatus('archer', kingdom())).toEqual({ kind: 'locked', building: 'Archery Range', level: 1 });
+    expect(unitStatus('archer', kingdom({ buildings: { keep: 1, treasury: 0, walls: 0, barracks: 0, archeryRange: 1 } }))).toEqual({
+      kind: 'ready',
+    });
   });
 
   it('shows units the server cannot recruit yet as coming soon, with where they will train', () => {
-    for (const id of ['archer', 'knight', 'battlemage', 'dragon'] as UnitId[]) {
+    for (const id of ['knight', 'battlemage', 'dragon'] as UnitId[]) {
       const u = rules.units[id];
       expect(unitStatus(id, kingdom())).toEqual({ kind: 'coming_soon', building: rules.buildings[u.building].name, level: u.buildingLevel });
     }
@@ -44,5 +52,17 @@ describe('garrisonOf', () => {
   it('counts what the garrison holds, zero when absent', () => {
     expect(garrisonOf('pikeman', kingdom({ garrison: { pikeman: 12 } }))).toBe(12);
     expect(garrisonOf('pikeman', kingdom())).toBe(0);
+  });
+});
+
+describe('recruitOutcome', () => {
+  it('names the unit in plural and its building', () => {
+    const base = { economy: {} as never, kingdom: {} as never };
+    expect(recruitOutcome({ ...base, unit: 'archer', ok: true, duplicate: false, count: 3, cost: {} as never, garrison: 5 })).toBe(
+      '3 Archers recruited. You now have 5.',
+    );
+    expect(recruitOutcome({ ...base, unit: 'pikeman', ok: false, reason: 'needs_building', building: 'barracks', required: 1 })).toBe(
+      'Build the Barracks to recruit Pikemen.',
+    );
   });
 });

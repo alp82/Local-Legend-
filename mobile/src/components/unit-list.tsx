@@ -6,15 +6,15 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Kingdom } from '@/lib/kingdomApi';
 import { rules, type UnitId } from '@/lib/rules.generated';
-import { garrisonOf, UNIT_INFO, unitStatus } from '@/lib/units';
+import { garrisonOf, isRecruitable, UNIT_INFO, unitStatus } from '@/lib/units';
 
 import { UI } from './theme';
-import { UNIT_CARD_ART } from './unit-card';
+import { PLAIN_GLYPH, UNIT_CARD_ART } from './unit-card';
 
 function statusLine(unit: UnitId, kingdom: Kingdom) {
   const s = unitStatus(unit, kingdom);
   if (s.kind === 'ready') {
-    const available = unit === 'pikeman' ? kingdom.recruits.pikeman.available : 0;
+    const available = isRecruitable(unit) ? (kingdom.recruits[unit]?.available ?? 0) : 0;
     return `${garrisonOf(unit, kingdom)} in garrison · ${available} ready to recruit`;
   }
   if (s.kind === 'locked') return `${s.building} level ${s.level} needed`;
@@ -38,7 +38,7 @@ export function UnitRows({ units, kingdom, onOpen }: { units: UnitId[]; kingdom:
               <Image source={art} style={styles.thumb} />
             ) : (
               <View style={[styles.thumb, styles.thumbLocked]}>
-                <Text style={styles.lock}>🔒</Text>
+                <Text style={styles.lock}>{ready ? PLAIN_GLYPH[id] : '🔒'}</Text>
               </View>
             )}
             <View style={styles.text}>

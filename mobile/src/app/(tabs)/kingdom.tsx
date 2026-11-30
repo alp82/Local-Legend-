@@ -17,17 +17,18 @@ import { UnitRows } from '@/components/unit-list';
 import { UnitView } from '@/components/unit-view';
 import { useKingdom } from '@/hooks/use-kingdom';
 import { timeOf } from '@/lib/format';
-import { artTier, formatResources, nextLevel, type Blocker, weeklyPikemen } from '@/lib/kingdom';
+import { artTier, formatResources, nextLevel, type Blocker, weeklyRecruits } from '@/lib/kingdom';
 import {
   buildBuilding,
-  recruitPikemen,
+  recruitUnits,
   setRest,
   type BuildResult,
   type KingdomState,
-  type RecruitResult,
+  type RecruitableUnit,
 } from '@/lib/kingdomApi';
 import { BUILDING_BLURBS, isPlot, SCENE, SPOTS, spotState, type SpotState } from '@/lib/kingdomScene';
 import { type BuildingId, rules, type UnitId } from '@/lib/rules.generated';
+import { recruitOutcome, unitPlural } from '@/lib/units';
 import { isThisWeeksResult, surgeSummary, type Surge } from '@/lib/surge';
 
 /** The painting's sky, shown above it when the scene is pushed down to clear the top bar. */
@@ -63,18 +64,6 @@ function buildOutcome(r: BuildResult) {
       return `${name} level ${r.level} needs Keep level ${r.required}.`;
     case 'daily_limit':
       return `You've built today. Next construction ${timeOf(r.nextBuildAt)}.`;
-    case 'not_enough':
-      return `Missing ${formatResources(r.missing)}.`;
-  }
-}
-
-function recruitOutcome(r: RecruitResult) {
-  if (r.ok) return `${r.count} Pikemen recruited. Garrison: ${r.garrison}.`;
-  switch (r.reason) {
-    case 'needs_building':
-      return 'Build a Barracks to recruit Pikemen.';
-    case 'not_enough_recruits':
-      return `Only ${r.available} recruits are available this week.`;
     case 'not_enough':
       return `Missing ${formatResources(r.missing)}.`;
   }
@@ -130,13 +119,18 @@ function SurgeCard({ surge, gameDay, busy, onRest }: { surge: Surge; gameDay: st
   );
 }
 
-/** Units the Barracks trains, in the order they unlock. */
-const BARRACKS_UNITS = (Object.keys(rules.units) as UnitId[])
-  .filter((id) => rules.units[id].building === 'barracks')
-  .sort((a, b) => rules.units[a].buildingLevel - rules.units[b].buildingLevel);
+/** The units a building trains, in the order they unlock. */
+function unitsTrainedAt(building: BuildingId): UnitId[] {
+  return (Object.keys(rules.units) as UnitId[])
+    .filter((id) => rules.units[id].building === building)
+    .sort((a, b) => rules.units[a].buildingLevel - rules.units[b].buildingLevel);
+}
 
-/** Buildings shown full screen on a painted background instead of the card (a look being tried). */
-const SCREEN_THEMES: Partial<Record<BuildingId, ScreenTheme>> = { treasury: 'terrace', barracks: 'balcony' };
+/**
+ * Buildings shown full screen on a painted background instead of the card (a look being tried).
+ * The buildings that train units use the balcony, with their units listed under "Trained here".
+ */
+const SCREEN_THEMES: Partial<Record<BuildingId, ScreenTheme>> = { treasury: 'terrace', barracks: 'balcony', archeryRange: 'balcony' };
 
 const fmt = new Intl.NumberFormat('en-US');
 
@@ -156,11 +150,15 @@ function buildingStats(building: BuildingId, level: number, nextLvl: number | nu
       };
     });
   }
-  if (building === 'barracks') {
-    // The garrison shows in the recruiting section below.
-    return [{ label: 'Pikemen a week', now: String(weeklyPikemen(level)), next: nextLvl ? String(weeklyPikemen(nextLvl)) : null }];
-  }
-  return [];
+  // Units a week for each unit the building trains that it has unlocked (or unlocks next). The
+  // garrison shows in the "Trained here" list below.
+  return unitsTrainedAt(building)
+    .filter((u) => rules.units[u].buildingLevel <= Math.max(level, nextLvl ?? 0))
+    .map((u) => ({
+      label: `${unitPlural(u)} a week`,
+      now: String(weeklyRecruits(u, level)),
+      next: nextLvl ? String(weeklyRecruits(u, nextLvl)) : null,
+    }));
 }
 
 /** The building's card: its painting, Lv. N → Lv. N+1, the cost, and Build or Upgrade. */
@@ -180,7 +178,7 @@ function KingdomBuildingCard({
   busy: boolean;
   onClose: () => void;
   onBuild: (level: number) => void;
-  onRecruit: (count: number) => Promise<string | null>;
+  onRecruit: (unit: RecruitableUnit, count: number) => Promise<string | null>;
   onMist: () => void;
 }) {
   const [unit, setUnit] = useState<UnitId | null>(null);
@@ -212,7 +210,8 @@ function KingdomBuildingCard({
       ? undefined
       : { label: level === 0 ? 'Build' : 'Upgrade', onPress: () => onBuild(next.level), disabled: busy || next.blocker !== null };
 
-  // Trying two full-screen looks: the Treasury on the terrace, the Barracks on the balcony.
+  // Trying two full-screen looks: the Treasury on the terrace; the Barracks and Archery Range on
+  // the balcony.
   const screenTheme = SCREEN_THEMES[building];
   if (screenTheme) {
     return (
@@ -230,10 +229,10 @@ function KingdomBuildingCard({
         action={action}
         hint={hint}
         overlay={unit && <UnitView unit={unit} state={state} busy={busy} onRecruit={onRecruit} onClose={() => setUnit(null)} />}>
-        {building === 'barracks' && (
+        {unitsTrainedAt(building).length > 0 && (
           <View style={styles.section}>
             <Text style={styles.subtitle}>Trained here</Text>
-            <UnitRows units={BARRACKS_UNITS} kingdom={state.kingdom} onOpen={setUnit} />
+            <UnitRows units={unitsTrainedAt(building)} kingdom={state.kingdom} onOpen={setUnit} />
           </View>
         )}
       </BuildingScreen>
@@ -318,8 +317,8 @@ export default function KingdomScreen() {
     if (r.ok) setOpen(null);
   }
 
-  async function recruit(count: number): Promise<string | null> {
-    const r = await run(() => recruitPikemen(count));
+  async function recruit(unit: RecruitableUnit, count: number): Promise<string | null> {
+    const r = await run(() => recruitUnits(unit, count));
     return r ? recruitOutcome(r) : null;
   }
 

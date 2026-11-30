@@ -11,13 +11,17 @@ import { randomUUID } from 'expo-crypto';
 import type { Economy } from './economyApi';
 import { deviceTimeZone } from './economyApi';
 import { ensureSession } from './playerState';
-import type { Resources } from './rules.generated';
+import type { Resources, UnitId } from './rules.generated';
 import type { Rest, Surge } from './surge';
 import { supabase, supabaseConfigError } from './supabase';
 
 /** The buildings on the kingdom screen, in screen order. */
-export const PLOTS = ['keep', 'treasury', 'walls', 'barracks'] as const;
+export const PLOTS = ['keep', 'treasury', 'walls', 'barracks', 'archeryRange'] as const;
 export type PlotId = (typeof PLOTS)[number];
+
+/** Units the server can recruit (private.kingdom_settings). */
+export const RECRUITABLE_UNITS = ['pikeman', 'archer'] as const satisfies readonly UnitId[];
+export type RecruitableUnit = (typeof RECRUITABLE_UNITS)[number];
 
 export type RecruitPool = {
   /** Recruits left from last week's growth; they expire next Monday. */
@@ -38,8 +42,9 @@ export type Kingdom = {
   nextBuildAt: string | null;
   /** Treasury storage caps, or null without a Treasury. */
   caps: { goldCap: number; woodCap: number; stoneCap: number } | null;
-  garrison: Partial<Record<'pikeman', number>>;
-  recruits: { pikeman: RecruitPool };
+  garrison: Partial<Record<UnitId, number>>;
+  /** This week's recruits per recruitable unit. */
+  recruits: Partial<Record<RecruitableUnit, RecruitPool>>;
   /** When the next week's recruits appear (ISO time): Monday at 4 a.m. local. */
   nextRecruitsAt: string;
 };
@@ -62,7 +67,7 @@ export type RecruitFailure =
   | { reason: 'not_enough_recruits'; available: number }
   | { reason: 'not_enough'; count: number; missing: Partial<Resources> };
 
-export type RecruitResult = { unit: 'pikeman'; economy: Economy; kingdom: Kingdom } & (
+export type RecruitResult = { unit: RecruitableUnit; economy: Economy; kingdom: Kingdom } & (
   | { ok: true; duplicate: boolean; count: number; cost: Resources; garrison: number }
   | ({ ok: false } & RecruitFailure)
 );
@@ -94,12 +99,12 @@ export async function buildBuilding(building: PlotId, level: number): Promise<Bu
   });
 }
 
-/** Recruits `count` Pikemen, with one request id across retries like `buildBuilding`. */
-export async function recruitPikemen(count: number): Promise<RecruitResult> {
+/** Recruits `count` of `unit`, with one request id across retries like `buildBuilding`. */
+export async function recruitUnits(unit: RecruitableUnit, count: number): Promise<RecruitResult> {
   const requestId = randomUUID();
   return withRetries(async () => {
     const { data, error } = await client().rpc('recruit_units', {
-      p_unit: 'pikeman',
+      p_unit: unit,
       p_count: count,
       p_request_id: requestId,
     });

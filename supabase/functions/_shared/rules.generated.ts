@@ -14,6 +14,7 @@ export type BuildingId =
   | 'treasury'
   | 'walls'
   | 'barracks'
+  | 'archeryRange'
   | 'watchtower'
   | 'tavern'
   | 'stable'
@@ -37,6 +38,8 @@ export interface BuildingEffects {
   walls: { defense: number };
   /** Barracks levels unlock units; see `Unit.building` and `recruitment`. */
   barracks: Record<string, never>;
+  /** Archery Range levels add weekly Archers; see `recruitment`. */
+  archeryRange: Record<string, never>;
   watchtower: { offersPerDay: number; mistSightM: number; defenseBonus: number };
   tavern: { gemOfferShare: number; freeRerollsPerDay: number };
   stable: { bikeStripM: number; bikeKmFactor: number };
@@ -809,7 +812,7 @@ export const rules: Rules = {
     "barracks": {
       "id": "barracks",
       "name": "Barracks",
-      "description": "L1 Pikemen, L3 Archers, L5 Knights, L7 Battlemages; other levels +25% weekly recruits.",
+      "description": "L1 Pikemen, L5 Knights, L7 Battlemages; other levels +25% weekly recruits.",
       "unlockRulerLevel": 1,
       "maxLevel": 7,
       "startLevel": 0,
@@ -910,6 +913,58 @@ export const rules: Rules = {
           "constructionXp": 165,
           "requiredKeepLevel": 7,
           "requiredRulerLevel": 19,
+          "effects": {}
+        }
+      ]
+    },
+    "archeryRange": {
+      "id": "archeryRange",
+      "name": "Archery Range",
+      "description": "Archers at L1; each level above adds +25% weekly recruits (see Units).",
+      "unlockRulerLevel": 7,
+      "maxLevel": 3,
+      "startLevel": 0,
+      "levels": [
+        {
+          "level": 1,
+          "cost": {
+            "gold": 1400,
+            "wood": 9,
+            "stone": 8,
+            "crystal": 0,
+            "gems": 0
+          },
+          "constructionXp": 75,
+          "requiredKeepLevel": 1,
+          "requiredRulerLevel": 7,
+          "effects": {}
+        },
+        {
+          "level": 2,
+          "cost": {
+            "gold": 1900,
+            "wood": 12,
+            "stone": 11,
+            "crystal": 1,
+            "gems": 0
+          },
+          "constructionXp": 90,
+          "requiredKeepLevel": 2,
+          "requiredRulerLevel": 7,
+          "effects": {}
+        },
+        {
+          "level": 3,
+          "cost": {
+            "gold": 2600,
+            "wood": 16,
+            "stone": 15,
+            "crystal": 1,
+            "gems": 1
+          },
+          "constructionXp": 105,
+          "requiredKeepLevel": 3,
+          "requiredRulerLevel": 7,
           "effects": {}
         }
       ]
@@ -2063,8 +2118,8 @@ export const rules: Rules = {
     "archer": {
       "id": "archer",
       "name": "Archer",
-      "building": "barracks",
-      "buildingLevel": 3,
+      "building": "archeryRange",
+      "buildingLevel": 1,
       "recruitsPerWeek": 9,
       "cost": {
         "gold": 150,

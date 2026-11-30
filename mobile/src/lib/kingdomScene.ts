@@ -18,9 +18,11 @@ export type Spot = {
 };
 
 /**
- * Nine fenced plots for the nine buildings that need one, plus the painted Keep and gate.
- * Earlier unlocks sit closer to the path from the gate; the mockup's placements are kept
- * where it had them (Treasury top left, Mage Guild's dome top right, Stable on the right).
+ * Nine fenced plots for nine buildings, plus the painted Keep and gate. Earlier unlocks sit
+ * closer to the path from the gate; the mockup's placements are kept where it had them
+ * (Treasury top left, Mage Guild's dome top right, Stable on the right). The Archery Range has
+ * the far top-right plot; the Order of the Dawn, Dragon Roost and Grail (Ruler 20+) get theirs
+ * when the scene grows.
  */
 export const SPOTS: Spot[] = [
   { building: 'keep', x: 560, y: 300, painted: true },
@@ -33,7 +35,7 @@ export const SPOTS: Spot[] = [
   { building: 'mageGuild', x: 695, y: 540 },
   { building: 'tradingPost', x: 805, y: 712 },
   { building: 'cartographersGuild', x: 835, y: 1048 },
-  { building: 'orderOfTheDawn', x: 835, y: 478 },
+  { building: 'archeryRange', x: 835, y: 478 },
 ];
 
 export type SpotState =
@@ -67,6 +69,7 @@ export const BUILDING_BLURBS: Record<BuildingId, string> = {
   treasury: 'Stores your gold, wood and stone. Upgrade it to hold more between walks.',
   walls: 'Your first defense when the Mist surges every Sunday night.',
   barracks: 'Trains Pikemen, who hold the line against the Mist.',
+  archeryRange: 'Trains Archers, who hold the walls from a distance.',
   watchtower: 'Sees into the Mist: more detour offers each day, and a warning before each surge.',
   tavern: 'Where rumors are traded. Its regulars make your detour offers richer.',
   stable: 'Makes bike rides claim more land and count for more.',

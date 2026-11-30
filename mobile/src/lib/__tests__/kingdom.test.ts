@@ -1,13 +1,13 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { affordablePikemen, artTier, formatResources, nextLevel, pikemenCost, shortfall, weeklyPikemen } from '../kingdom';
+import { affordablePikemen, artTier, formatResources, nextLevel, pikemenCost, shortfall, weeklyPikemen, weeklyRecruits } from '../kingdom';
 import type { Kingdom } from '../kingdomApi';
 import { rules, type Resources } from '../rules.generated';
 
 function kingdom(overrides: Partial<Kingdom> = {}): Kingdom {
   return {
     gameDay: '2026-11-16',
-    buildings: { keep: 1, treasury: 0, walls: 0, barracks: 0 },
+    buildings: { keep: 1, treasury: 0, walls: 0, barracks: 0, archeryRange: 0 },
     buildsToday: 0,
     buildsPerDay: 1,
     nextBuildAt: null,
@@ -34,7 +34,7 @@ describe('nextLevel', () => {
   });
 
   it('applies the Ruler level, then the Keep level, then the daily limit, then the cost', () => {
-    const k = kingdom({ buildings: { keep: 1, treasury: 1, walls: 0, barracks: 0 } });
+    const k = kingdom({ buildings: { keep: 1, treasury: 1, walls: 0, barracks: 0, archeryRange: 0 } });
     expect(nextLevel('keep', k, rich, 1)?.blocker).toEqual({ reason: 'ruler_level', required: 4 });
     expect(nextLevel('treasury', k, rich, 4)?.blocker).toEqual({ reason: 'keep_level', required: 2 });
     const used = kingdom({ buildsToday: 1, nextBuildAt: '2026-11-17T03:00:00Z' });
@@ -46,7 +46,7 @@ describe('nextLevel', () => {
   });
 
   it('returns null at the top level', () => {
-    const k = kingdom({ buildings: { keep: 10, treasury: 0, walls: 0, barracks: 7 } });
+    const k = kingdom({ buildings: { keep: 10, treasury: 0, walls: 0, barracks: 7, archeryRange: 0 } });
     expect(nextLevel('barracks', k, rich, 30)).toBeNull();
     expect(nextLevel('keep', k, rich, 30)).toBeNull();
   });
@@ -59,7 +59,7 @@ describe('Pikemen', () => {
 
   it('limits recruiting by the recruits available and the gold', () => {
     const k = kingdom({
-      buildings: { keep: 1, treasury: 0, walls: 0, barracks: 1 },
+      buildings: { keep: 1, treasury: 0, walls: 0, barracks: 1, archeryRange: 0 },
       recruits: { pikeman: { lastWeek: 4, thisWeek: 14, available: 18 } },
     });
     expect(affordablePikemen(k, rich)).toBe(18);
@@ -95,5 +95,14 @@ describe('weeklyPikemen', () => {
     expect(weeklyPikemen(unit.buildingLevel + 2)).toBe(
       Math.round(unit.recruitsPerWeek * (1 + 2 * rules.recruitment.barracksBonusPerLevel)),
     );
+  });
+});
+
+describe('weeklyRecruits', () => {
+  it('counts Archers from the Archery Range level, with the same bonus per level', () => {
+    const unit = rules.units.archer;
+    expect(weeklyRecruits('archer', 0)).toBe(0);
+    expect(weeklyRecruits('archer', 1)).toBe(unit.recruitsPerWeek);
+    expect(weeklyRecruits('archer', 3)).toBe(Math.round(unit.recruitsPerWeek * (1 + 2 * rules.recruitment.barracksBonusPerLevel)));
   });
 });
