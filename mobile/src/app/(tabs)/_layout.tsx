@@ -1,6 +1,6 @@
 // The bottom tab bar, styled like the kingdom mockup in UI Assets/, with the design
 // document's four tabs: Map, Kingdom, Army, Chronicle (see docs/art.md for why not Battle
-// and Store). Army and Chronicle show as coming soon until they exist. Tab screens stay
+// and Store). The Chronicle shows as coming soon until it exists. Tab screens stay
 // mounted when you switch, so the map keeps its state.
 
 import { TabList, TabSlot, TabTrigger, type TabTriggerSlotProps, Tabs } from 'expo-router/ui';
@@ -56,7 +56,9 @@ export default function TabsLayout() {
           <TabTrigger name="kingdom" href="/kingdom" asChild>
             <TabButton icon={ICONS.kingdom} label="Kingdom" />
           </TabTrigger>
-          <SoonTab icon={ICONS.army} label="Army" />
+          <TabTrigger name="army" href="/army" asChild>
+            <TabButton icon={ICONS.army} label="Army" />
+          </TabTrigger>
           <SoonTab icon={ICONS.chronicle} label="Chronicle" />
         </View>
       </TabList>

@@ -86,10 +86,12 @@ export type BuildingScreenProps = {
   action?: CardAction;
   hint?: string | null;
   children?: ReactNode;
+  /** Drawn over the whole screen, such as a unit's card opened from the Barracks. */
+  overlay?: ReactNode;
 };
 
 export function BuildingScreen(props: BuildingScreenProps) {
-  const { theme, onClose, title, levelLine, description, art, stats, cost, balances, xp, action, hint, children } = props;
+  const { theme, onClose, title, levelLine, description, art, stats, cost, balances, xp, action, hint, children, overlay } = props;
   const t = THEMES[theme];
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -210,6 +212,7 @@ export function BuildingScreen(props: BuildingScreenProps) {
             {children}
           </ScrollView>
         </View>
+        {overlay}
       </View>
     </Modal>
   );
