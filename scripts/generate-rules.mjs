@@ -282,6 +282,7 @@ const BUILDING_IDS = {
   Treasury: 'treasury',
   Walls: 'walls',
   Barracks: 'barracks',
+  'Archery Range': 'archeryRange',
   Watchtower: 'watchtower',
   Tavern: 'tavern',
   Stable: 'stable',
@@ -733,6 +734,7 @@ export type BuildingId =
   | 'treasury'
   | 'walls'
   | 'barracks'
+  | 'archeryRange'
   | 'watchtower'
   | 'tavern'
   | 'stable'
@@ -756,6 +758,8 @@ export interface BuildingEffects {
   walls: { defense: number };
   /** Barracks levels unlock units; see \`Unit.building\` and \`recruitment\`. */
   barracks: Record<string, never>;
+  /** Archery Range levels add weekly Archers; see \`recruitment\`. */
+  archeryRange: Record<string, never>;
   watchtower: { offersPerDay: number; mistSightM: number; defenseBonus: number };
   tavern: { gemOfferShare: number; freeRerollsPerDay: number };
   stable: { bikeStripM: number; bikeKmFactor: number };
@@ -994,6 +998,9 @@ function renderSql(rules, sourceName) {
 -- mobile/src/lib/rules.generated.ts, value for value, so Postgres pays rewards
 -- from the same numbers the app shows. When the rules change, the script adds
 -- a new migration that replaces this function.
+
+-- Every migration sets a lock timeout for the session (docs/deploy.md).
+set lock_timeout = '3s';
 
 create schema if not exists private;
 

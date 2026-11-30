@@ -12,25 +12,12 @@ import { UI } from '@/components/theme';
 import { UNIT_CARD_ART, UnitCard } from '@/components/unit-card';
 import { UnitView } from '@/components/unit-view';
 import { useKingdom } from '@/hooks/use-kingdom';
-import { formatResources } from '@/lib/kingdom';
-import { recruitPikemen, type RecruitResult } from '@/lib/kingdomApi';
+import { recruitUnits } from '@/lib/kingdomApi';
 import { rules, type UnitId } from '@/lib/rules.generated';
-import { garrisonOf, UNIT_INFO, unitStatus } from '@/lib/units';
+import { garrisonOf, recruitOutcome, UNIT_INFO, unitStatus } from '@/lib/units';
 
 const UNITS = (Object.keys(rules.units) as UnitId[]).sort((a, b) => rules.units[a].power - rules.units[b].power);
 const CARD_RATIO = 1448 / 1086;
-
-function recruitOutcome(r: RecruitResult) {
-  if (r.ok) return `${r.count} Pikemen recruited. Garrison: ${r.garrison}.`;
-  switch (r.reason) {
-    case 'needs_building':
-      return 'Build a Barracks to recruit Pikemen.';
-    case 'not_enough_recruits':
-      return `Only ${r.available} recruits are available this week.`;
-    case 'not_enough':
-      return `Missing ${formatResources(r.missing)}.`;
-  }
-}
 
 function LockedCard({ unit, width, note }: { unit: UnitId; width: number; note: string }) {
   return (
@@ -79,7 +66,8 @@ export default function ArmyScreen() {
         <View style={styles.grid}>
           {UNITS.map((id) => {
             const status = unitStatus(id, k);
-            const hasCard = !!UNIT_CARD_ART[id];
+            // Painted cards always show; a unit you can recruit gets a drawn card until it has one.
+            const hasCard = !!UNIT_CARD_ART[id] || status.kind === 'ready';
             return (
               <Pressable
                 key={id}
@@ -93,7 +81,13 @@ export default function ArmyScreen() {
                   <LockedCard
                     unit={id}
                     width={cardW}
-                    note={status.kind === 'locked' || status.kind === 'coming_soon' ? `${status.building} level ${status.level}\nComing soon` : ''}
+                    note={
+                      status.kind === 'locked'
+                        ? `Build the ${status.building} (level ${status.level}) to recruit`
+                        : status.kind === 'coming_soon'
+                          ? `${status.building} level ${status.level}\nComing soon`
+                          : ''
+                    }
                   />
                 )}
               </Pressable>
@@ -107,8 +101,8 @@ export default function ArmyScreen() {
           unit={open}
           state={state}
           busy={busy}
-          onRecruit={async (count) => {
-            const r = await run(() => recruitPikemen(count));
+          onRecruit={async (unit, count) => {
+            const r = await run(() => recruitUnits(unit, count));
             return r ? recruitOutcome(r) : null;
           }}
           onClose={() => setOpen(null)}

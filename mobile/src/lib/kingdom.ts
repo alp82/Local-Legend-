@@ -3,8 +3,8 @@
 // (private.build and private.recruit in supabase/migrations/*_kingdom.sql) and
 // has the last word; these only decide what the buttons say.
 
-import type { Kingdom, PlotId } from './kingdomApi';
-import { rules, type Level, type ResourceId, type Resources } from './rules.generated';
+import type { Kingdom, PlotId, RecruitableUnit } from './kingdomApi';
+import { type BuildingId, rules, type Level, type ResourceId, type Resources, type UnitId } from './rules.generated';
 
 const RESOURCE_IDS: ResourceId[] = ['gold', 'wood', 'stone', 'crystal', 'gems'];
 
@@ -60,31 +60,52 @@ export function shortfall(balances: Resources, cost: Resources): Partial<Resourc
   return Object.keys(missing).length > 0 ? missing : null;
 }
 
-/** The cost of `count` Pikemen. */
-export function pikemenCost(count: number): Resources {
-  const unit = rules.units.pikeman.cost;
-  return Object.fromEntries(RESOURCE_IDS.map((id) => [id, unit[id] * count])) as Resources;
+/** The cost of `count` of a unit. */
+export function unitCost(unit: UnitId, count: number): Resources {
+  const each = rules.units[unit].cost;
+  return Object.fromEntries(RESOURCE_IDS.map((id) => [id, each[id] * count])) as Resources;
 }
 
-/** How many Pikemen the player can recruit now: the recruits available, limited by gold and other costs. */
-export function affordablePikemen(kingdom: Kingdom, balances: Resources): number {
-  if (kingdom.buildings.barracks < rules.units.pikeman.buildingLevel) return 0;
-  let n = kingdom.recruits.pikeman.available;
+/** The level of the building that trains `unit`. */
+function trainingLevel(unit: UnitId, kingdom: Kingdom): number {
+  return (kingdom.buildings as Partial<Record<BuildingId, number>>)[rules.units[unit].building] ?? 0;
+}
+
+/** How many of a unit the player can recruit now: the recruits available, limited by gold and other costs. */
+export function affordableUnits(unit: RecruitableUnit, kingdom: Kingdom, balances: Resources): number {
+  const u = rules.units[unit];
+  if (trainingLevel(unit, kingdom) < u.buildingLevel) return 0;
+  let n = kingdom.recruits[unit]?.available ?? 0;
   for (const id of RESOURCE_IDS) {
-    const each = rules.units.pikeman.cost[id];
+    const each = u.cost[id];
     if (each > 0) n = Math.min(n, Math.floor(balances[id] / each));
   }
   return Math.max(0, n);
 }
 
 /**
- * Pikemen that join each week with the Barracks at `barracksLevel`, as the server counts them
+ * Units that join each week with their building at `buildingLevel`, as the server counts them
  * (private.weekly_recruits): the base, plus a share per level above the unlock level.
  */
+export function weeklyRecruits(unit: UnitId, buildingLevel: number): number {
+  const u = rules.units[unit];
+  if (buildingLevel < u.buildingLevel) return 0;
+  return Math.round(u.recruitsPerWeek * (1 + rules.recruitment.barracksBonusPerLevel * (buildingLevel - u.buildingLevel)));
+}
+
+/** The cost of `count` Pikemen. */
+export function pikemenCost(count: number): Resources {
+  return unitCost('pikeman', count);
+}
+
+/** How many Pikemen the player can recruit now. */
+export function affordablePikemen(kingdom: Kingdom, balances: Resources): number {
+  return affordableUnits('pikeman', kingdom, balances);
+}
+
+/** Pikemen that join each week with the Barracks at `barracksLevel`. */
 export function weeklyPikemen(barracksLevel: number): number {
-  const unit = rules.units.pikeman;
-  if (barracksLevel < unit.buildingLevel) return 0;
-  return Math.round(unit.recruitsPerWeek * (1 + rules.recruitment.barracksBonusPerLevel * (barracksLevel - unit.buildingLevel)));
+  return weeklyRecruits('pikeman', barracksLevel);
 }
 
 /** Art tier 1 to 3 for a building level, spread evenly over its levels. */

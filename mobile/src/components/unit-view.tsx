@@ -6,9 +6,9 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { KingdomState } from '@/lib/kingdomApi';
+import type { KingdomState, RecruitableUnit } from '@/lib/kingdomApi';
 import type { UnitId } from '@/lib/rules.generated';
-import { garrisonOf, unitStatus } from '@/lib/units';
+import { garrisonOf, isRecruitable, unitStatus } from '@/lib/units';
 
 import { RecruitPanel } from './recruit-panel';
 import { UI } from './theme';
@@ -25,7 +25,7 @@ export function UnitView({
   state: KingdomState;
   busy: boolean;
   /** Recruits and resolves with a line to show, or null on error. */
-  onRecruit: (count: number) => Promise<string | null>;
+  onRecruit: (unit: RecruitableUnit, count: number) => Promise<string | null>;
   onClose: () => void;
 }) {
   const { width } = useWindowDimensions();
@@ -40,21 +40,20 @@ export function UnitView({
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 16 }]}>
         <UnitCard unit={unit} garrison={garrisonOf(unit, state.kingdom)} width={cardW} />
         <View style={[styles.panel, { width: cardW }]}>
-          {status.kind === 'ready' ? (
+          {status.kind === 'ready' && isRecruitable(unit) ? (
             <RecruitPanel
+              unit={unit}
               state={state}
               busy={busy}
               onRecruit={async (count) => {
-                setMessage(await onRecruit(count));
+                setMessage(await onRecruit(unit, count));
               }}
             />
-          ) : (
-            <Text style={styles.note}>
-              {status.kind === 'locked'
-                ? `Recruit them once your ${status.building} reaches level ${status.level}.`
-                : `Trained at the ${status.building} from level ${status.level}. Coming in a later update.`}
-            </Text>
-          )}
+          ) : status.kind === 'locked' ? (
+            <Text style={styles.note}>{`Build the ${status.building} (level ${status.level}) to recruit them.`}</Text>
+          ) : status.kind === 'coming_soon' ? (
+            <Text style={styles.note}>{`Trained at the ${status.building} from level ${status.level}. Coming in a later update.`}</Text>
+          ) : null}
           {message && (
             <Text style={styles.message} accessibilityLiveRegion="polite">
               {message}

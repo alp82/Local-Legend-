@@ -1,8 +1,9 @@
 // What each unit's card says. Numbers come from the rules (lib/rules.generated.ts); the type,
-// the passive and the joke come from the design document (section 11). Only Pikemen can be
-// recruited so far: the server's recruit call and the garrison know no other unit yet.
+// the passive and the joke come from the design document (section 11). The server recruits the
+// units in RECRUITABLE_UNITS (lib/kingdomApi.ts); the others show as coming soon.
 
-import type { Kingdom } from './kingdomApi';
+import { formatResources } from './kingdom';
+import { type Kingdom, RECRUITABLE_UNITS, type RecruitableUnit, type RecruitResult } from './kingdomApi';
 import { rules, type UnitId } from './rules.generated';
 
 export type UnitInfo = {
@@ -42,8 +43,29 @@ export const UNIT_INFO: Record<UnitId, UnitInfo> = {
   },
 };
 
-/** Units the game can recruit today. The others show as coming soon. */
-export const RECRUITABLE: readonly UnitId[] = ['pikeman'];
+export function isRecruitable(unit: UnitId): unit is RecruitableUnit {
+  return (RECRUITABLE_UNITS as readonly UnitId[]).includes(unit);
+}
+
+/** Plural unit names for messages: Pikemen, Archers… */
+export function unitPlural(unit: UnitId): string {
+  const name = rules.units[unit].name;
+  return name.endsWith('man') ? `${name.slice(0, -3)}men` : `${name}s`;
+}
+
+/** One line for a recruit call's result. */
+export function recruitOutcome(r: RecruitResult): string {
+  const units = unitPlural(r.unit);
+  if (r.ok) return `${r.count} ${units} recruited. You now have ${r.garrison}.`;
+  switch (r.reason) {
+    case 'needs_building':
+      return `Build the ${rules.buildings[rules.units[r.unit].building].name} to recruit ${units}.`;
+    case 'not_enough_recruits':
+      return `Only ${r.available} recruits are available this week.`;
+    case 'not_enough':
+      return `Missing ${formatResources(r.missing)}.`;
+  }
+}
 
 export type UnitStatus =
   /** Recruitable now (its building is high enough). */
@@ -56,7 +78,7 @@ export type UnitStatus =
 export function unitStatus(unit: UnitId, kingdom: Kingdom): UnitStatus {
   const u = rules.units[unit];
   const building = rules.buildings[u.building].name;
-  if (!RECRUITABLE.includes(unit)) return { kind: 'coming_soon', building, level: u.buildingLevel };
+  if (!isRecruitable(unit)) return { kind: 'coming_soon', building, level: u.buildingLevel };
   const have = (kingdom.buildings as Record<string, number>)[u.building] ?? 0;
   return have >= u.buildingLevel ? { kind: 'ready' } : { kind: 'locked', building, level: u.buildingLevel };
 }

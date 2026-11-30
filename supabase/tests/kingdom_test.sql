@@ -5,7 +5,7 @@
 -- Run with: npx supabase test db
 begin;
 
-select plan(99);
+select plan(101);
 
 insert into auth.users (id, aud, role, is_anonymous)
 select ('c0000000-0000-0000-0000-0000000000' || lpad(i::text, 2, '0'))::uuid, 'authenticated', 'authenticated', true
@@ -379,7 +379,7 @@ select is((select count from public.player_garrison where user_id = pg_temp.u(11
 
 select pg_temp.act_as(pg_temp.u(13));
 select is(public.get_kingdom('Europe/Warsaw') -> 'kingdom' -> 'buildings',
-  '{"keep": 1, "treasury": 0, "walls": 0, "barracks": 0}'::jsonb, 'A new kingdom has only the Keep, at level 1');
+  '{"keep": 1, "treasury": 0, "walls": 0, "barracks": 0, "archeryRange": 0}'::jsonb, 'A new kingdom has only the Keep, at level 1');
 select is(public.build_building('walls', 1, pg_temp.r(1301)) ->> 'ok', 'true', 'build_building builds');
 select is(
   (select jsonb_build_object('buildsToday', k -> 'buildsToday', 'walls', k -> 'buildings' -> 'walls', 'blocked', k ? 'nextBuildAt' and k ->> 'nextBuildAt' is not null)
@@ -397,11 +397,15 @@ select set_config('role', 'postgres', true);
 -- ---------------------------------------------------------------------------
 
 select throws_ok($$select private.build('c0000000-0000-0000-0000-000000000014', 'stable', 1, gen_random_uuid(), now())$$,
-  '22023', null, 'Only the four plots can be built');
+  '22023', null, 'Only the plots on the kingdom screen can be built');
 select throws_ok($$select private.build('c0000000-0000-0000-0000-000000000014', 'walls', 1, null, now())$$,
   '22023', null, 'Building needs a request id');
-select throws_ok($$select private.recruit('c0000000-0000-0000-0000-000000000014', 'archer', 1, gen_random_uuid(), now())$$,
-  '22023', null, 'Only Pikemen can be recruited');
+select throws_ok($$select private.recruit('c0000000-0000-0000-0000-000000000014', 'knight', 1, gen_random_uuid(), now())$$,
+  '22023', null, 'Only Pikemen and Archers can be recruited');
+select is(pg_temp.outcome(pg_temp.build(pg_temp.u(14), 'archeryRange', 1, 1401, now())), 'ruler_level',
+  'The Archery Range can be built, from Ruler level 7');
+select is(private.recruit(pg_temp.u(14), 'archer', 1, pg_temp.r(1402), now()) ->> 'reason', 'needs_building',
+  'Archers need an Archery Range');
 select throws_ok($$select private.recruit('c0000000-0000-0000-0000-000000000014', 'pikeman', 0, gen_random_uuid(), now())$$,
   '22023', null, 'Recruiting needs a positive count');
 

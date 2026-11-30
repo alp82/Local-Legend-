@@ -7,7 +7,7 @@ import { type BuildingId, rules, type Resources } from '../rules.generated';
 function kingdom(overrides: Partial<Kingdom> = {}): Kingdom {
   return {
     gameDay: '2026-11-16',
-    buildings: { keep: 1, treasury: 0, walls: 0, barracks: 0 },
+    buildings: { keep: 1, treasury: 0, walls: 0, barracks: 0, archeryRange: 0 },
     buildsToday: 0,
     buildsPerDay: 1,
     nextBuildAt: null,
@@ -23,12 +23,12 @@ const rich: Resources = { gold: 1e6, wood: 1e4, stone: 1e4, crystal: 1e3, gems: 
 const broke: Resources = { gold: 0, wood: 0, stone: 0, crystal: 0, gems: 0 };
 
 describe('SPOTS', () => {
-  it('places every building but the late wonders once, inside the scene', () => {
+  it('places every building but the three latest once, inside the scene', () => {
     const ids = SPOTS.map((s) => s.building);
     expect(new Set(ids).size).toBe(ids.length);
     const placed = new Set<BuildingId>(ids);
     const missing = (Object.keys(rules.buildings) as BuildingId[]).filter((b) => !placed.has(b));
-    expect(missing.sort()).toEqual(['dragonRoost', 'grailWonder']);
+    expect(missing.sort()).toEqual(['dragonRoost', 'grailWonder', 'orderOfTheDawn']);
     for (const s of SPOTS) {
       expect(s.x).toBeGreaterThan(0);
       expect(s.x).toBeLessThan(SCENE.width);
@@ -46,7 +46,7 @@ describe('spotState', () => {
   });
 
   it('shows a standing building with its level and whether it can be upgraded now', () => {
-    const k = kingdom({ buildings: { keep: 2, treasury: 1, walls: 0, barracks: 0 } });
+    const k = kingdom({ buildings: { keep: 2, treasury: 1, walls: 0, barracks: 0, archeryRange: 0 } });
     expect(spotState('treasury', k, rich, 5)).toEqual({
       kind: 'built',
       level: 1,
@@ -58,7 +58,7 @@ describe('spotState', () => {
 
   it('can never upgrade a building at its top level', () => {
     const max = rules.buildings.walls.maxLevel;
-    const k = kingdom({ buildings: { keep: 10, treasury: 0, walls: max, barracks: 0 } });
+    const k = kingdom({ buildings: { keep: 10, treasury: 0, walls: max, barracks: 0, archeryRange: 0 } });
     expect(spotState('walls', k, rich, 30)).toMatchObject({ kind: 'built', level: max, upgradeReady: false });
   });
 
@@ -70,5 +70,15 @@ describe('spotState', () => {
   it('keeps a building the game cannot build yet locked as coming soon, even once unlocked', () => {
     const required = rules.buildings.watchtower.unlockRulerLevel;
     expect(spotState('watchtower', kingdom(), rich, 30)).toEqual({ kind: 'locked', reason: 'coming_soon', required });
+  });
+});
+
+describe('the Archery Range', () => {
+  it('has a plot, locked until Ruler level 7, then ready to build', () => {
+    expect(SPOTS.some((s) => s.building === 'archeryRange')).toBe(true);
+    const required = rules.buildings.archeryRange.unlockRulerLevel;
+    expect(required).toBe(7);
+    expect(spotState('archeryRange', kingdom(), rich, required - 1)).toEqual({ kind: 'locked', reason: 'ruler_level', required });
+    expect(spotState('archeryRange', kingdom(), rich, required)).toEqual({ kind: 'build', ready: true });
   });
 });

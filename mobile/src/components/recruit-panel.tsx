@@ -1,31 +1,41 @@
-// Recruiting Pikemen: how many are available this week, a count stepper, and Recruit. Shown
-// under the Pikeman's card, wherever the card is opened (the Barracks or the Army tab).
+// Recruiting a unit: how many are available this week, a count stepper, and Recruit. Shown
+// under the unit's card, wherever the card is opened (its building or the Army tab).
 
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { timeOf } from '@/lib/format';
-import { affordablePikemen, formatResources, pikemenCost, shortfall } from '@/lib/kingdom';
-import type { KingdomState } from '@/lib/kingdomApi';
-import type { Resources } from '@/lib/rules.generated';
+import { affordableUnits, formatResources, shortfall, unitCost } from '@/lib/kingdom';
+import type { KingdomState, RecruitableUnit } from '@/lib/kingdomApi';
+import { rules, type Resources } from '@/lib/rules.generated';
 
 import { UI } from './theme';
 
-/** Why no Pikeman can be recruited now, or null when at least one can. */
-function recruitBlocker(available: number, missing: Partial<Resources> | null, nextRecruitsAt: string | null) {
+/** Why none can be recruited now, or null when at least one can. */
+function recruitBlocker(unit: RecruitableUnit, available: number, missing: Partial<Resources> | null, nextRecruitsAt: string | null) {
   if (available < 1) return `No recruits left this week. New recruits arrive ${timeOf(nextRecruitsAt)}.`;
-  if (missing) return `Missing ${formatResources(missing)} to recruit a Pikeman.`;
+  if (missing) return `Missing ${formatResources(missing)} to recruit one ${rules.units[unit].name}.`;
   return null;
 }
 
-export function RecruitPanel({ state, busy, onRecruit }: { state: KingdomState; busy: boolean; onRecruit: (count: number) => void }) {
+export function RecruitPanel({
+  unit,
+  state,
+  busy,
+  onRecruit,
+}: {
+  unit: RecruitableUnit;
+  state: KingdomState;
+  busy: boolean;
+  onRecruit: (count: number) => void;
+}) {
   const [recruitCount, setRecruitCount] = useState(1);
   const k = state.kingdom;
-  const pool = k.recruits.pikeman;
-  const canRecruit = affordablePikemen(k, state.resources);
+  const pool = k.recruits[unit] ?? { lastWeek: 0, thisWeek: 0, available: 0 };
+  const canRecruit = affordableUnits(unit, k, state.resources);
   const count = Math.max(1, Math.min(recruitCount, Math.max(1, canRecruit)));
   const blocked = busy || canRecruit < 1;
-  const cantRecruit = canRecruit < 1 ? recruitBlocker(pool.available, shortfall(state.resources, pikemenCost(1)), k.nextRecruitsAt) : null;
+  const cantRecruit = canRecruit < 1 ? recruitBlocker(unit, pool.available, shortfall(state.resources, unitCost(unit, 1)), k.nextRecruitsAt) : null;
   return (
     <View style={styles.panel}>
       <Text style={styles.muted}>
@@ -58,7 +68,7 @@ export function RecruitPanel({ state, busy, onRecruit }: { state: KingdomState; 
         onPress={() => onRecruit(count)}
         style={({ pressed }) => [styles.button, blocked && styles.buttonOff, pressed && styles.buttonPressed]}>
         {!blocked && <View style={styles.buttonShine} pointerEvents="none" />}
-        <Text style={[styles.buttonText, blocked && styles.buttonTextOff]}>{`Recruit ${count} · ${formatResources(pikemenCost(count))}`}</Text>
+        <Text style={[styles.buttonText, blocked && styles.buttonTextOff]}>{`Recruit ${count} · ${formatResources(unitCost(unit, count))}`}</Text>
       </Pressable>
       {cantRecruit && <Text style={styles.hint}>{cantRecruit}</Text>}
     </View>

@@ -12,14 +12,11 @@ returns.
 
 ## Plots
 
-The kingdom has four plots: the Keep, the Treasury, the Walls, and the
-Barracks. Every player starts with a level 1 Keep and three empty plots.
-`private.kingdom_settings()` lists the plots; other buildings in the sheet
-can't be built yet.
-
-The Keep and the Barracks use the art in `UI Assets/` (three tiers spread over
-their levels). The Treasury and the Walls have no art yet and show a lettered
-tile.
+Five buildings can be built: the Keep, the Treasury, the Walls, the Barracks,
+and the Archery Range (from Ruler level 7). Every player starts with a level 1
+Keep. `private.kingdom_settings()` lists them; the other buildings in the sheet
+show on the kingdom screen but can't be built yet. Where each one stands in the
+painted scene, and its art, is in [Art](art.md).
 
 ## Building
 
@@ -63,10 +60,12 @@ kingdom's game day never goes back:
 The sheet also has a second builder from Ruler level 15 (`Builder2_Ruler`).
 It isn't applied yet: phase 2 allows one construction a day.
 
-## Pikemen
+## Pikemen and Archers
 
-A Barracks recruits Pikemen into the garrison at 60 gold each (the **Units**
-sheet). There's no upkeep.
+The Barracks recruits Pikemen into the garrison at 60 gold each, and the
+Archery Range recruits Archers at 150 gold each (the **Units** sheet). There's
+no upkeep. Both grow the same way; the numbers below are the Pikemen's, and
+Archers start from 9 a week at Archery Range level 1.
 
 Recruits grow weekly, as the sheet describes:
 
@@ -122,7 +121,7 @@ one place:
 | A Barracks upgrade changes weekly recruits from the next Monday. | `private.weekly_recruits` |
 | No caps without a Treasury; pay beyond a cap is lost; balances above a cap are kept. | `private.treasury_caps`, `private.credit` |
 | At most 1,000 Pikemen per request (an input guard, not a game rule). | `private.kingdom_settings` |
-| Only the four plots and Pikemen. | `private.kingdom_settings` |
+| Only the five buildings above, and Pikemen and Archers. | `private.kingdom_settings` |
 
 `build_building` and `recruit_units` resolve a due Mist surge before they
 run, so a construction or recruitment just after Monday 4 a.m. can't change

@@ -10,7 +10,7 @@ import { UNIT_INFO } from '@/lib/units';
 
 const CARD = { width: 1086, height: 1448 };
 
-/** Units with a painted card. Others show as a locked tile until their card is painted. */
+/** Units with a painted card. Others get a frame drawn in code (PlainFrame) until they have one. */
 export const UNIT_CARD_ART: Partial<Record<UnitId, ImageSourcePropType>> = {
   pikeman: require('@/assets/units/pikeman-card.jpg'),
 };
@@ -26,9 +26,28 @@ const SLOTS = {
 const INK = '#3D2B1F';
 const CREAM = '#F6E7C1';
 
+/** A glyph for the portrait of a unit whose card isn't painted yet. */
+export const PLAIN_GLYPH: Record<UnitId, string> = { pikeman: '🛡️', archer: '🏹', knight: '🐎', battlemage: '🔥', dragon: '🐉' };
+
+/** The card's frame drawn in code, with the same slots, for a unit whose card isn't painted yet. */
+function PlainFrame({ unit, width, s }: { unit: UnitId; width: number; s: number }) {
+  const slot = (b: { x: number; y: number; w: number; h: number }) => ({ position: 'absolute' as const, left: b.x * s, top: b.y * s, width: b.w * s, height: b.h * s });
+  return (
+    <View style={[styles.plain, { width, height: CARD.height * s, borderRadius: 40 * s, borderWidth: Math.max(2, 10 * s) }]}>
+      <View style={[styles.portrait, { left: 70 * s, top: 70 * s, right: 70 * s, height: 700 * s, borderRadius: 30 * s }]}>
+        <Text style={{ fontSize: 260 * s }}>{PLAIN_GLYPH[unit]}</Text>
+        <Text style={[styles.soon, { fontSize: Math.max(8, 30 * s) }]}>Card painting coming soon</Text>
+      </View>
+      <View style={[slot(SLOTS.ribbon), styles.plainRibbon, { borderRadius: 16 * s }]} />
+      <View style={[slot(SLOTS.left), styles.plainBox, { borderRadius: 16 * s }]} />
+      <View style={[slot(SLOTS.right), styles.plainBox, { borderRadius: 16 * s }]} />
+      <View style={[slot(SLOTS.parchment), styles.plainParchment, { borderRadius: 24 * s }]} />
+    </View>
+  );
+}
+
 export function UnitCard({ unit, garrison, width }: { unit: UnitId; garrison: number; width: number }) {
   const art = UNIT_CARD_ART[unit];
-  if (!art) return null;
   const s = width / CARD.width;
   const u = rules.units[unit];
   const info = UNIT_INFO[unit];
@@ -51,7 +70,7 @@ export function UnitCard({ unit, garrison, width }: { unit: UnitId; garrison: nu
       style={{ width, height: CARD.height * s }}
       accessible
       accessibilityLabel={`${u.name}, ${info.type}. Power ${u.power}. ${garrison} in your garrison. ${info.passive ? `${info.passive.name}: ${info.passive.text} ` : ''}${info.joke}`}>
-      <Image source={art} style={{ width, height: CARD.height * s }} />
+      {art ? <Image source={art} style={{ width, height: CARD.height * s }} /> : <PlainFrame unit={unit} width={width} s={s} />}
 
       <View style={box(SLOTS.ribbon)}>
         <Text style={[styles.name, { fontSize: f(58) }]} numberOfLines={1} adjustsFontSizeToFit>
@@ -59,7 +78,7 @@ export function UnitCard({ unit, garrison, width }: { unit: UnitId; garrison: nu
         </Text>
       </View>
       <View style={box(SLOTS.plaque)}>
-        <Text style={[styles.plaque, { fontSize: f(30), letterSpacing: compact ? 0.5 : 2 }]} numberOfLines={1} adjustsFontSizeToFit>
+        <Text style={[styles.plaque, !art && styles.plaqueOnNavy, { fontSize: f(30), letterSpacing: compact ? 0.5 : 2 }]} numberOfLines={1} adjustsFontSizeToFit>
           {info.type.toUpperCase()}
         </Text>
       </View>
@@ -96,6 +115,13 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 1 },
   },
   plaque: { color: INK, fontWeight: '900', letterSpacing: 2 },
+  plaqueOnNavy: { color: '#E8C46A' },
+  plain: { backgroundColor: '#1A2348', borderColor: '#C9A14A' },
+  portrait: { position: 'absolute', backgroundColor: '#26305A', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  soon: { color: '#9EA3B8', fontWeight: '700' },
+  plainRibbon: { backgroundColor: '#22398A', borderWidth: 1, borderColor: '#C9A14A' },
+  plainBox: { backgroundColor: '#0F1530', borderWidth: 1, borderColor: '#C9A14A' },
+  plainParchment: { backgroundColor: '#EADCB4' },
   label: { color: '#E8C46A', fontWeight: '800', letterSpacing: 1 },
   value: {
     color: CREAM,

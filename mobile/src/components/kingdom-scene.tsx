@@ -56,6 +56,11 @@ export const BUILDING_ART: Partial<Record<BuildingId, Record<1 | 2 | 3, ImageSou
     2: require('@/assets/kingdom/cartographers-guild-2.png'),
     3: require('@/assets/kingdom/cartographers-guild-3.png'),
   },
+  archeryRange: {
+    1: require('@/assets/kingdom/archery-range-1.png'),
+    2: require('@/assets/kingdom/archery-range-2.png'),
+    3: require('@/assets/kingdom/archery-range-3.png'),
+  },
   barracks: {
     1: require('@/assets/kingdom/barracks-1.png'),
     2: require('@/assets/kingdom/barracks-2.png'),
