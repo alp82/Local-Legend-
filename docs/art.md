@@ -128,6 +128,30 @@ What a spot shows:
   can't build that building yet (Watchtower, Tavern and the later ones need server support
   first).
 
+### Full-screen building views (being tried)
+
+Two painted backgrounds are being compared, one building each:
+
+| Background in UI Assets | Look | Building |
+| --- | --- | --- |
+| Building screen - terrace | A terrace with a compass rose, and a gold-framed panel | Treasury |
+| Building screen - balcony | A balcony looking out to the castle, and a panel with fleur-de-lis ornaments | Barracks |
+
+The building stands on the compass rose. Its name, level step, what it does now and at the next
+level (storage caps, Pikemen a week), the cost and the Upgrade button sit in the panel below.
+`mobile/src/components/building-screen.tsx` draws it. Each background is cut into three JPEGs
+(`mobile/assets/kingdom/screens/`): the top (0–1100 px), a plain middle (1100–1300 px) that
+stretches to the phone's height, and the bottom (1300–1672 px), so the painting and the frame's
+corners keep their shape on any phone. Once one look wins, every building can use it by adding it
+to `SCREEN_THEMES` in `mobile/src/app/(tabs)/kingdom.tsx`.
+
+### Home on the map
+
+Home shows as the Keep's painting (Castle 1) with a "Home" label. Home is where the server
+already puts it (`private.home_cell`): the stored home, or until there is one, the first
+ground the player claimed. That's where their first walk started, which for most players is
+their front door.
+
 ### Building and mine cards
 
 Tapping a building in the kingdom, or a mine on the map, opens its card

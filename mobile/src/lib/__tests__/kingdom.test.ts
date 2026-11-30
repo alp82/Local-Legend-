@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { affordablePikemen, artTier, formatResources, nextLevel, pikemenCost, shortfall } from '../kingdom';
+import { affordablePikemen, artTier, formatResources, nextLevel, pikemenCost, shortfall, weeklyPikemen } from '../kingdom';
 import type { Kingdom } from '../kingdomApi';
 import { rules, type Resources } from '../rules.generated';
 
@@ -82,5 +82,18 @@ describe('helpers', () => {
   it('formats non-zero amounts', () => {
     expect(formatResources({ gold: 2400, wood: 8, stone: 0 })).toBe('2,400 gold, 8 wood');
     expect(formatResources({ gold: 0 })).toBe('free');
+  });
+});
+
+describe('weeklyPikemen', () => {
+  const unit = rules.units.pikeman;
+  it('is zero before the Barracks can recruit', () => {
+    expect(weeklyPikemen(unit.buildingLevel - 1)).toBe(0);
+  });
+  it('is the base at the unlock level and grows by the bonus share per level above it', () => {
+    expect(weeklyPikemen(unit.buildingLevel)).toBe(unit.recruitsPerWeek);
+    expect(weeklyPikemen(unit.buildingLevel + 2)).toBe(
+      Math.round(unit.recruitsPerWeek * (1 + 2 * rules.recruitment.barracksBonusPerLevel)),
+    );
   });
 });

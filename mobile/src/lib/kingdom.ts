@@ -77,6 +77,16 @@ export function affordablePikemen(kingdom: Kingdom, balances: Resources): number
   return Math.max(0, n);
 }
 
+/**
+ * Pikemen that join each week with the Barracks at `barracksLevel`, as the server counts them
+ * (private.weekly_recruits): the base, plus a share per level above the unlock level.
+ */
+export function weeklyPikemen(barracksLevel: number): number {
+  const unit = rules.units.pikeman;
+  if (barracksLevel < unit.buildingLevel) return 0;
+  return Math.round(unit.recruitsPerWeek * (1 + rules.recruitment.barracksBonusPerLevel * (barracksLevel - unit.buildingLevel)));
+}
+
 /** Art tier 1 to 3 for a building level, spread evenly over its levels. */
 export function artTier(level: number, maxLevel: number): 1 | 2 | 3 {
   if (level <= 1) return 1;

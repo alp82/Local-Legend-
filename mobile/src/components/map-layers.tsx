@@ -7,7 +7,7 @@
 // map screen renders them bottom to top:
 //   base map → Legend map (components/legend-map-layer.tsx: its parchment ground, the painting
 //   and the names, pinned under the parchment) →
-//   parchment → Mist → reveal → territory border → alignment grid → sites →
+//   parchment → Mist → reveal → territory border → alignment grid → home castle → sites →
 //   detour offers → track → user location (native puck, always on top).
 //
 // Zoom behavior runs natively through `interpolate`/`step` on ['zoom']: below about z14.5
@@ -170,6 +170,41 @@ export const GridLayer = memo(function GridLayer({ data }: { data: string }) {
         paint={{ 'line-color': '#d0006f', 'line-width': 0.6, 'line-opacity': 0.75 }}
       />
     </GeoJSONSource>
+  );
+});
+
+const HOME_ICONS = { 'home-castle': require('@/assets/kingdom/keep-1.png') };
+
+/**
+ * The player's home as their castle (the Keep's painting), standing on the home point. It grows
+ * a little as the map zooms in and always draws, whatever else is near.
+ */
+export const HomeLayer = memo(function HomeLayer({ lng, lat }: { lng: number; lat: number }) {
+  const data = JSON.stringify({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [lng, lat] } });
+  return (
+    <>
+      <Images images={HOME_ICONS} />
+      <GeoJSONSource id="home" data={data}>
+        <Layer
+          type="symbol"
+          id="home-castle"
+          layout={{
+            'icon-image': 'home-castle',
+            'icon-anchor': 'bottom',
+            'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.3, 14, 0.55, 17, 0.9],
+            'icon-allow-overlap': true,
+            'icon-ignore-placement': true,
+            'text-field': ['step', ['zoom'], '', 14, 'Home'],
+            'text-font': ['Noto Sans Bold'],
+            'text-size': 12,
+            'text-anchor': 'top',
+            'text-offset': [0, 0.2],
+            'text-optional': true,
+          }}
+          paint={{ 'text-color': INK, 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 }}
+        />
+      </GeoJSONSource>
+    </>
   );
 });
 
