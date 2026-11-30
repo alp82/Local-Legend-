@@ -9,11 +9,12 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, useW
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BuildingCard } from '@/components/building-card';
-import { GameHud } from '@/components/game-hud';
+import { BuildingScreen, type ScreenStat, type ScreenTheme } from '@/components/building-screen';
+import { GameHud, RESOURCES } from '@/components/game-hud';
 import { BUILDING_ART, KingdomScene } from '@/components/kingdom-scene';
 import { UI } from '@/components/theme';
 import { useKingdom } from '@/hooks/use-kingdom';
-import { affordablePikemen, artTier, formatResources, nextLevel, pikemenCost, shortfall, type Blocker } from '@/lib/kingdom';
+import { affordablePikemen, artTier, formatResources, nextLevel, pikemenCost, shortfall, type Blocker, weeklyPikemen } from '@/lib/kingdom';
 import {
   buildBuilding,
   recruitPikemen,
@@ -179,6 +180,34 @@ function Recruit({ state, busy, onRecruit }: { state: KingdomState; busy: boolea
   );
 }
 
+/** Buildings shown full screen on a painted background instead of the card (a look being tried). */
+const SCREEN_THEMES: Partial<Record<BuildingId, ScreenTheme>> = { treasury: 'terrace', barracks: 'balcony' };
+
+const fmt = new Intl.NumberFormat('en-US');
+
+/** What the building does now and at its next level, for the full-screen view. */
+function buildingStats(building: BuildingId, level: number, nextLvl: number | null): ScreenStat[] {
+  if (building === 'treasury') {
+    const caps = (l: number) => (l > 0 ? rules.buildings.treasury.levels[l - 1].effects : null);
+    const now = caps(level);
+    const next = nextLvl ? caps(nextLvl) : null;
+    return (['gold', 'wood', 'stone'] as const).map((r) => {
+      const key = `${r}Cap` as const;
+      return {
+        icon: RESOURCES.find((x) => x.key === r)?.icon,
+        label: `Holds ${r}`,
+        now: now ? fmt.format(now[key]) : '—',
+        next: next ? fmt.format(next[key]) : null,
+      };
+    });
+  }
+  if (building === 'barracks') {
+    // The garrison shows in the recruiting section below.
+    return [{ label: 'Pikemen a week', now: String(weeklyPikemen(level)), next: nextLvl ? String(weeklyPikemen(nextLvl)) : null }];
+  }
+  return [];
+}
+
 /** The building's card: its painting, Lv. N → Lv. N+1, the cost, and Build or Upgrade. */
 function KingdomBuildingCard({
   building,
@@ -220,6 +249,35 @@ function KingdomBuildingCard({
   } else if (next?.blocker) hint = blockerText(next.blocker);
   else if (!next) hint = 'At its top level.';
 
+  const cost = spot.kind === 'locked' ? undefined : next?.cost;
+  const xp = spot.kind === 'locked' ? undefined : next?.constructionXp;
+  const action =
+    spot.kind === 'locked' || !next
+      ? undefined
+      : { label: level === 0 ? 'Build' : 'Upgrade', onPress: () => onBuild(next.level), disabled: busy || next.blocker !== null };
+
+  // Trying two full-screen looks: the Treasury on the terrace, the Barracks on the balcony.
+  const screenTheme = SCREEN_THEMES[building];
+  if (screenTheme) {
+    return (
+      <BuildingScreen
+        theme={screenTheme}
+        onClose={onClose}
+        title={def.name}
+        levelLine={levelLine}
+        description={BUILDING_BLURBS[building]}
+        art={BUILDING_ART[building]?.[artTier(Math.max(1, level), def.maxLevel)]}
+        stats={buildingStats(building, level, next?.level ?? null)}
+        cost={cost}
+        balances={state.resources}
+        xp={xp}
+        action={action}
+        hint={hint}>
+        {building === 'barracks' && level >= rules.units.pikeman.buildingLevel && <Recruit state={state} busy={busy} onRecruit={onRecruit} />}
+      </BuildingScreen>
+    );
+  }
+
   return (
     <BuildingCard
       visible
@@ -231,16 +289,10 @@ function KingdomBuildingCard({
       focus={place}
       painted={place?.painted}
       emblem={art || place?.painted ? undefined : spot.kind === 'locked' ? 'lock' : 'plus'}
-      cost={spot.kind === 'locked' ? undefined : next?.cost}
+      cost={cost}
       balances={state.resources}
-      xp={spot.kind === 'locked' ? undefined : next?.constructionXp}
-      action={
-        spot.kind === 'locked'
-          ? undefined
-          : next
-            ? { label: level === 0 ? 'Build' : 'Upgrade', onPress: () => onBuild(next.level), disabled: busy || next.blocker !== null }
-            : undefined
-      }
+      xp={xp}
+      action={action}
       hint={hint}>
       {building === 'barracks' && level >= rules.units.pikeman.buildingLevel && <Recruit state={state} busy={busy} onRecruit={onRecruit} />}
       {building === 'walls' && (

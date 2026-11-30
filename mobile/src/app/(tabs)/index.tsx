@@ -8,6 +8,7 @@ import {
   DetoursLayer,
   FogLayer,
   GridLayer,
+  HomeLayer,
   mineIcon,
   type MistLevel,
   ParchmentLayer,
@@ -24,6 +25,7 @@ import { mineForSite } from '@/lib/mines';
 import { UI } from '@/components/theme';
 import { useDetours } from '@/hooks/use-detours';
 import { useEconomy } from '@/hooks/use-economy';
+import { useHome } from '@/hooks/use-home';
 import { useLegendMap } from '@/hooks/use-legend-map';
 import { useLegendMapPanBounds } from '@/hooks/use-legend-map-reach';
 import { useFollowCamera } from '@/hooks/use-follow-camera';
@@ -169,6 +171,8 @@ export default function MapScreen() {
 
   const sitesState = useSites(view, String(territory?.totalCells ?? 'none'), !debug.fakeTerritory);
   const sites = fakeOn ? fake.sites : sitesState.sites;
+  // The real home; the fake realm (debug) has none.
+  const home = useHome((territory?.totalCells ?? 0) > 0);
   const sitesData = useMemo(() => sitesJson(sites), [sites]);
 
   const detoursState = useDetours(!debug.fakeTerritory);
@@ -379,6 +383,7 @@ export default function MapScreen() {
         <RevealLayer data={revealJson} level={mist} k={revealK} />
         <TerritoryLayer data={prepared.claimedJson} />
         <GridLayer data={gridJson} />
+        {home && !fakeOn && <HomeLayer lng={home.lng} lat={home.lat} />}
         <SitesLayer data={sitesData} onPress={onSitePress} />
         <DetoursLayer data={detoursData} onPress={onOfferPress} />
         <TrackLayer data={trackJson} />
