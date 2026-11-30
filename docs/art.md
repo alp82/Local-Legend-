@@ -128,6 +128,25 @@ What a spot shows:
   can't build that building yet (Watchtower, Tavern and the later ones need server support
   first).
 
+### Building and mine cards
+
+Tapping a building in the kingdom, or a mine on the map, opens its card
+(`mobile/src/components/building-card.tsx`), styled after the reference card:
+
+- **The painting:** the kingdom painting zoomed in on the building's own spot, softly blurred,
+  with the building's art in front. The Keep and Walls are part of the painting, so their
+  cards show it sharp. Mines use the meadow in the painting's lower right.
+- **A name plate** with the level step: `Lv. 2 → Lv. 3`, `Build · Lv. 1`,
+  `Locked · Ruler Lv. 5`, `Under the Mist`.
+- **What it does**, and for mines what they produce a day.
+- **The cost** in an inset box with the resource icons (red when short) and the XP.
+- **A big Build or Upgrade button**, greyed out with the reason underneath when it can't be
+  done yet.
+
+On the map, mines show their painting instead of a placeholder badge. The mine cards
+(`mobile/src/components/mine-card.tsx`, `mobile/src/lib/mines.ts`) take their costs and daily
+output from the rules. The server can't build mines yet, so their Build button stays off.
+
 Only what the player can act on right now moves, so the scene points at the next step without
 nagging. One shared animation drives every marker on the native thread. It stops while the
 Kingdom tab is hidden and with the phone's Reduce Motion setting. Every spot is a button of at
