@@ -43,6 +43,8 @@ const SCENES = {
     ['keep-1', 'Castle 1.png'],
     ['keep-2', 'Castle 2.png'],
     ['keep-3', 'Castle 3.png'],
+    // No Treasury painting yet: the gold chest from the resource icons stands in.
+    ['treasury', 'Resources - gold.png'],
     ['barracks-1', 'Barracks 1.png'],
     ['barracks-2', 'Barracks 2.png'],
     ['barracks-3', 'Barracks 3.png'],

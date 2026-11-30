@@ -17,19 +17,21 @@ code and the design document stay consistent.
 
 | File in UI Assets | In the game | App file | Used now |
 | --- | --- | --- | --- |
-| Castle 1–3 | **Keep**, looks for levels 1–4, 5–7 and 8–10 | `kingdom/keep-*` | Kingdom screen |
-| Barracks 1–3 | **Barracks** (Pikemen) | `kingdom/barracks-*` | Kingdom screen |
-| Archery 1–3 | **Archery Range** (Archers, Ruler 7) | `kingdom/archery-range-*` | Not yet |
-| Stables 1–3 | **Stable** (bike strip, Ruler 5) | `kingdom/stable-*` | Not yet |
-| Fantasy Tavern 1–3 | **Tavern** (richer offers, Ruler 3) | `kingdom/tavern-*` | Not yet |
-| Watchtower 1–3 | **Watchtower** (offers a day, surge warning, Ruler 3) | `kingdom/watchtower-*` | Not yet |
+| Inside castle view - clean | **The kingdom scene**, with a spot for every building | `kingdom/scene.jpg` | Kingdom screen |
+| Castle 1–3 | **Keep**, looks for levels 1–4, 5–7 and 8–10. The scene paints the Keep on its hill, so this art shows in the Keep's sheet | `kingdom/keep-*` | Keep's sheet |
+| Barracks 1–3 | **Barracks** (Pikemen) | `kingdom/barracks-*` | Kingdom scene |
+| Resources - gold | Also the **Treasury** until it has its own painting | `kingdom/treasury` | Kingdom scene |
+| Archery 1–3 | No building in the rules: the spreadsheet trains Archers at the Barracks. Kept for later | `kingdom/archery-range-*` | Not yet |
+| Stables 1–3 | **Stable** (bike strip, Ruler 5) | `kingdom/stable-*` | Once it can be built |
+| Fantasy Tavern 1–3 | **Tavern** (richer offers, Ruler 3) | `kingdom/tavern-*` | Once it can be built |
+| Watchtower 1–3 | **Watchtower** (offers a day, surge warning, Ruler 3) | `kingdom/watchtower-*` | Once it can be built |
 | Gold Mine Upgrade Progression 1–3 | **Gold Mine**, conquered on the map | `map/gold-mine-*` | Not yet |
 | Stone mine 1–3 | **Quarry** (stone), claimed by walking | `map/quarry-*` | Not yet |
 | Sawmill 1–3 | **Sawmill** (wood), claimed by walking | `map/sawmill-*` | Not yet |
 | Crystals mine 1 | **Crystal vein**: the map marker for a crystal detour offer | `map/crystal-vein` | Not yet |
 | Gems mine 1 | **Gem vein**: the map marker for a gem detour offer | `map/gem-vein` | Not yet |
 | Resources: gold, wood, stone, crystals, gems | Resource icons | `ui/resource-*` | Top bar |
-| Inside castle view (both) | The kingdom scene, and the reference for the interface style | `ui/tab-*`, `ui/ruler-portrait` | Tab bar, top bar |
+| Inside castle view (both mockups) | The reference for the interface style | `ui/tab-*`, `ui/ruler-portrait` | Tab bar, top bar |
 
 Tiers: buildings have 3 looks but up to 10 levels. `artTier` in `mobile/src/lib/kingdom.ts`
 picks the look from the level.
@@ -88,11 +90,45 @@ stays a flat, see-through tint: it's the design's thinner "seen" fog.
 
 ### Art still missing
 
-- **Treasury**, **Mage Guild** and **Trading Post**: they appear in the castle mockup but have
-  no separate files. The kingdom screen shows a plain tile for the Treasury until one exists.
-- **Walls**: the wall painted around the kingdom scene can stand for them, with the level
-  shown in the building sheet.
-- **The kingdom scene**: needs a version of the castle view with only the landscape, without the
-  portrait, resource bar, buttons, tab bar or plot markers.
+- **Treasury**: the gold chest from the resource icons stands in until it has its own
+  painting.
+- **Mage Guild**, **Trading Post**, **Cartographers' Guild** and **Order of the Dawn**: no
+  paintings yet. Their plots show a lock until they can be built.
+- **Walls**: the wall and gate painted into the scene stand for them. The level shows on the gate.
 - **Tab icons and the portrait**: they're cut from the mockup. Separate exports would be
   sharper.
+
+## The kingdom scene
+
+`mobile/src/lib/kingdomScene.ts` places every building on the painting (`SPOTS`, in the
+painting's pixels) and decides what each spot shows. `mobile/src/components/kingdom-scene.tsx`
+draws it.
+
+| Spot | Building | Unlocks at Ruler level |
+| --- | --- | --- |
+| The castle on the hill (painted) | Keep | 1 |
+| The gate (painted) | Walls | 1 |
+| Top left, under the Keep | Treasury | 1 |
+| Middle left | Barracks | 1 |
+| Lower middle, above the pond | Tavern | 3 |
+| The round plot by the gate | Watchtower | 3 |
+| Right, by the wall | Stable | 5 |
+| Top right | Mage Guild | 5 |
+| Right of the stairs | Trading Post | 10 |
+| Lower right | Cartographers' Guild | 15 |
+| Far top right | Order of the Dawn | 20 |
+
+What a spot shows:
+
+- **A gold +** on an empty plot that can be built. It glows, breathes and bobs only while it can
+  be built right now; otherwise it's still and dimmed.
+- **The building and its level** once built, with a pulsing gold ▲ when the next level can be
+  built right now.
+- **A grey lock** with "Lv N" until the Ruler reaches that level, or "Soon" when the game
+  can't build that building yet (Watchtower, Tavern and the later ones need server support
+  first).
+
+Only what the player can act on right now moves, so the scene points at the next step without
+nagging. One shared animation drives every marker on the native thread. It stops while the
+Kingdom tab is hidden and with the phone's Reduce Motion setting. Every spot is a button of at
+least 48 dp with a spoken label.

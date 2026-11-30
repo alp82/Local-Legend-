@@ -1,47 +1,34 @@
-// The kingdom screen: the weekly Mist surge (Monday's result, the forecast,
-// and Rest), four plots (Keep, Treasury, Walls, Barracks), the day's
-// construction, and Pikemen. Placeholder layout under the shared top bar; Keep and
-// Barracks use the art from UI Assets/, Treasury and Walls a plain tile.
+// The kingdom screen: the painted town (components/kingdom-scene.tsx) under the shared top
+// bar. Each building spot shows a glowing + to build, the building with its level, or a lock.
+// Tapping one opens its sheet: what it does, the next level's cost, and Build. The Barracks'
+// sheet recruits Pikemen. Two pills under the top bar give the day's construction and the
+// Mist's forecast; the forecast opens the weekly Mist surge (Monday's result, Rest).
 
-import { useState } from 'react';
-import { ActivityIndicator, Image, type ImageSourcePropType, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { type ReactNode, useEffect, useState } from 'react';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { GameHud } from '@/components/game-hud';
+import { GameHud, RESOURCES } from '@/components/game-hud';
+import { BUILDING_ART, KingdomScene } from '@/components/kingdom-scene';
 import { UI } from '@/components/theme';
 import { useKingdom } from '@/hooks/use-kingdom';
 import { affordablePikemen, artTier, formatResources, nextLevel, pikemenCost, shortfall, type Blocker } from '@/lib/kingdom';
 import {
   buildBuilding,
-  PLOTS,
   recruitPikemen,
   setRest,
   type BuildResult,
-  type PlotId,
+  type KingdomState,
   type RecruitResult,
 } from '@/lib/kingdomApi';
-import { rules, type Resources } from '@/lib/rules.generated';
+import { BUILDING_BLURBS, isPlot, SCENE, SPOTS, spotState, type SpotState } from '@/lib/kingdomScene';
+import { type BuildingId, rules, type Resources } from '@/lib/rules.generated';
 import { isThisWeeksResult, surgeSummary, type Surge } from '@/lib/surge';
 
-const ART: Partial<Record<PlotId, Record<1 | 2 | 3, ImageSourcePropType>>> = {
-  keep: {
-    1: require('@/assets/kingdom/keep-1.png'),
-    2: require('@/assets/kingdom/keep-2.png'),
-    3: require('@/assets/kingdom/keep-3.png'),
-  },
-  barracks: {
-    1: require('@/assets/kingdom/barracks-1.png'),
-    2: require('@/assets/kingdom/barracks-2.png'),
-    3: require('@/assets/kingdom/barracks-3.png'),
-  },
-};
-
-const TILE_COLORS: Record<PlotId, string> = {
-  keep: '#6B5B95',
-  treasury: '#B8860B',
-  walls: '#7A7F87',
-  barracks: '#8B3A3A',
-};
+/** The painting's sky, shown above it when the scene is pushed down to clear the top bar. */
+const SKY = '#9ebeea';
+/** Scene pixels of sky above the Keep's flag: the top bar may cover this much. */
+const SKY_ABOVE_KEEP = 160;
 
 function timeOf(iso: string | null) {
   if (!iso) return 'tomorrow';
@@ -101,6 +88,14 @@ function recruitBlocker(available: number, missing: Partial<Resources> | null, n
   return null;
 }
 
+/** The Mist pill's short forecast, and whether it's a warning. */
+function mistForecast(surge: Surge): { text: string; warn: boolean } {
+  const next = surge.next;
+  if (next.notYet) return { text: 'Mist: first surge next week', warn: false };
+  if (surge.rest.on || next.rested) return { text: 'Mist: resting', warn: false };
+  return next.held ? { text: 'Mist: holding', warn: false } : { text: 'Mist: at risk', warn: true };
+}
+
 function SurgeCard({ surge, gameDay, busy, onRest }: { surge: Surge; gameDay: string; busy: boolean; onRest: (on: boolean) => void }) {
   // A not_yet result only says the first surge is still to come, which the forecast already says.
   const last = isThisWeeksResult(surge.last, gameDay) && surge.last?.outcome !== 'not_yet' ? surge.last : null;
@@ -116,8 +111,8 @@ function SurgeCard({ surge, gameDay, busy, onRest }: { surge: Surge; gameDay: st
       + (next.held ? 'Your defense would hold.' : 'The Mist would break through.');
   }
   return (
-    <View style={styles.card}>
-      <Text style={styles.name}>The Mist</Text>
+    <View style={styles.section}>
+      <Text style={styles.title}>The Mist</Text>
       {summary && (
         <View accessibilityLiveRegion="polite" style={styles.surgeResult}>
           <Text style={styles.statusText}>{summary.title}</Text>
@@ -128,25 +123,177 @@ function SurgeCard({ surge, gameDay, busy, onRest }: { surge: Surge; gameDay: st
           ))}
         </View>
       )}
-      <Text style={styles.muted}>{forecast}</Text>
+      <Text style={styles.body}>{forecast}</Text>
       <Text style={styles.muted}>{`Season ${next.season}, week ${next.seasonWeek} · surge due ${timeOf(next.dueAt)}`}</Text>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ disabled: busy || (!rest.on && rest.left < 1) }}
         disabled={busy || (!rest.on && rest.left < 1)}
         onPress={() => onRest(!rest.on)}
-        style={({ pressed }) => [styles.button, styles.restButton, (busy || (!rest.on && rest.left < 1)) && styles.buttonOff, pressed && styles.pressed]}>
-        <Text style={styles.buttonText}>{rest.on ? 'Stop resting' : 'Rest'}</Text>
+        style={({ pressed }) => [styles.button, styles.secondaryButton, (busy || (!rest.on && rest.left < 1)) && styles.buttonOff, pressed && styles.pressed]}>
+        <Text style={styles.secondaryText}>{rest.on ? 'Stop resting' : 'Rest'}</Text>
       </Pressable>
       <Text style={styles.hint}>{`${rest.left} of ${rest.perSeason} Rest days left this season. While you rest, surges skip you.`}</Text>
     </View>
   );
 }
 
+/** A cost as resource icons and amounts; amounts the player can't cover are red. */
+function CostRow({ cost, balances }: { cost: Partial<Resources>; balances: Resources }) {
+  return (
+    <View style={styles.costRow} accessible accessibilityLabel={`Costs ${formatResources(cost)}`}>
+      {RESOURCES.filter((r) => (cost[r.key] ?? 0) > 0).map((r) => {
+        const amount = cost[r.key] ?? 0;
+        return (
+          <View key={r.key} style={styles.costItem}>
+            <Image source={r.icon} style={styles.costIcon} />
+            <Text style={[styles.costText, balances[r.key] < amount && styles.costShort]}>{new Intl.NumberFormat('en-US').format(amount)}</Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function Recruit({ state, busy, onRecruit }: { state: KingdomState; busy: boolean; onRecruit: (count: number) => void }) {
+  const [recruitCount, setRecruitCount] = useState(1);
+  const k = state.kingdom;
+  const pool = k.recruits.pikeman;
+  const canRecruit = affordablePikemen(k, state.resources);
+  const count = Math.max(1, Math.min(recruitCount, Math.max(1, canRecruit)));
+  const cantRecruit = canRecruit < 1 ? recruitBlocker(pool.available, shortfall(state.resources, pikemenCost(1)), k.nextRecruitsAt) : null;
+  return (
+    <View style={styles.section}>
+      <Text style={styles.subtitle}>{`Garrison: ${k.garrison.pikeman ?? 0} Pikemen`}</Text>
+      <Text style={styles.muted}>
+        {`${pool.available} recruits available`}
+        {pool.lastWeek > 0 ? ` (${pool.lastWeek} leave on Monday)` : ''}
+        {` · new recruits ${timeOf(k.nextRecruitsAt)}`}
+      </Text>
+      <View style={styles.stepper}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Fewer" onPress={() => setRecruitCount(Math.max(1, count - 1))} style={styles.stepButton}>
+          <Text style={styles.stepText}>−</Text>
+        </Pressable>
+        <Text style={styles.count}>{count}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="More" onPress={() => setRecruitCount(Math.min(Math.max(1, canRecruit), count + 1))} style={styles.stepButton}>
+          <Text style={styles.stepText}>+</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" onPress={() => setRecruitCount(Math.max(1, canRecruit))} style={styles.stepButton}>
+          <Text style={styles.stepText}>Max</Text>
+        </Pressable>
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ disabled: busy || canRecruit < 1 }}
+        disabled={busy || canRecruit < 1}
+        onPress={() => onRecruit(count)}
+        style={({ pressed }) => [styles.button, styles.secondaryButton, (busy || canRecruit < 1) && styles.buttonOff, pressed && styles.pressed]}>
+        <Text style={styles.secondaryText}>{`Recruit ${count} for ${formatResources(pikemenCost(count))}`}</Text>
+      </Pressable>
+      {cantRecruit && <Text style={styles.hint}>{cantRecruit}</Text>}
+    </View>
+  );
+}
+
+function BuildingPanel({
+  building,
+  state,
+  spot,
+  busy,
+  onBuild,
+  onRecruit,
+  onMist,
+}: {
+  building: BuildingId;
+  state: KingdomState;
+  spot: SpotState;
+  busy: boolean;
+  onBuild: (level: number) => void;
+  onRecruit: (count: number) => void;
+  onMist: () => void;
+}) {
+  const def = rules.buildings[building];
+  const level = isPlot(building) ? state.kingdom.buildings[building] : 0;
+  const next = isPlot(building) ? nextLevel(building, state.kingdom, state.resources, state.rulerLevel) : null;
+  const art = BUILDING_ART[building]?.[artTier(Math.max(1, next?.level ?? level), def.maxLevel)];
+  return (
+    <View style={styles.panelBody}>
+      <View style={styles.header}>
+        {art && <Image source={art} style={styles.headerArt} resizeMode="contain" />}
+        <View style={styles.flex}>
+          <Text style={styles.title}>{def.name}</Text>
+          <Text style={styles.muted}>
+            {spot.kind === 'locked' ? 'Locked' : level === 0 ? 'Empty plot' : `Level ${level} of ${def.maxLevel}`}
+          </Text>
+        </View>
+      </View>
+      <Text style={styles.body}>{BUILDING_BLURBS[building]}</Text>
+
+      {spot.kind === 'locked' ? (
+        <Text style={styles.lockNote}>
+          {spot.reason === 'ruler_level'
+            ? `Unlocks at Ruler level ${spot.required}. You're level ${state.rulerLevel}: walk, take detours and build to level up.`
+            : 'Coming in a later update.'}
+        </Text>
+      ) : next ? (
+        <View style={styles.section}>
+          <Text style={styles.subtitle}>{level === 0 ? 'Build' : `Level ${next.level}`}</Text>
+          <CostRow cost={next.cost} balances={state.resources} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: busy || next.blocker !== null }}
+            disabled={busy || next.blocker !== null}
+            onPress={() => onBuild(next.level)}
+            style={({ pressed }) => [styles.button, (busy || next.blocker) && styles.buttonOff, pressed && styles.pressed]}>
+            <Text style={[styles.buttonText, (busy || next.blocker) && styles.buttonTextOff]}>{level === 0 ? 'Build' : `Upgrade to level ${next.level}`}</Text>
+          </Pressable>
+          <Text style={styles.hint}>{next.blocker ? blockerText(next.blocker) : `+${next.constructionXp} XP`}</Text>
+        </View>
+      ) : (
+        <Text style={styles.hint}>Top level.</Text>
+      )}
+
+      {building === 'barracks' && level >= rules.units.pikeman.buildingLevel && <Recruit state={state} busy={busy} onRecruit={onRecruit} />}
+      {building === 'walls' && (
+        <Pressable accessibilityRole="button" onPress={onMist} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
+          <Text style={styles.linkText}>{'See this Sunday’s Mist forecast ›'}</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+function Sheet({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: ReactNode }) {
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+      <View style={styles.sheetRoot}>
+        <Pressable style={styles.backdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
+        <SafeAreaView edges={['bottom']} style={styles.panel}>
+          <View style={styles.grabber} />
+          <ScrollView contentContainerStyle={styles.panelScroll}>{children}</ScrollView>
+          <Pressable accessibilityRole="button" onPress={onClose} style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
+            <Text style={styles.secondaryText}>Close</Text>
+          </Pressable>
+        </SafeAreaView>
+      </View>
+    </Modal>
+  );
+}
+
 export default function KingdomScreen() {
   const { state, error, busy, run, reload } = useKingdom();
   const [notice, setNotice] = useState<string | null>(null);
-  const [recruitCount, setRecruitCount] = useState(1);
+  const [open, setOpen] = useState<BuildingId | 'mist' | null>(null);
+  const [topHeight, setTopHeight] = useState(0);
+  const { width } = useWindowDimensions();
+  // Push the scene down just enough that the top bar and pills cover only sky, never the Keep.
+  const sceneOffset = Math.max(0, topHeight - SKY_ABOVE_KEEP * (width / SCENE.width));
+
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), 5000);
+    return () => clearTimeout(t);
+  }, [notice]);
 
   async function rest(on: boolean) {
     setNotice(null);
@@ -159,10 +306,20 @@ export default function KingdomScreen() {
     }
   }
 
-  async function act<R extends BuildResult | RecruitResult>(call: () => Promise<R>, describe: (r: R) => string) {
+  async function build(building: BuildingId, level: number) {
+    if (!isPlot(building)) return;
     setNotice(null);
-    const r = await run(call);
-    if (r) setNotice(describe(r));
+    const r = await run(() => buildBuilding(building, level));
+    if (!r) return;
+    setNotice(buildOutcome(r));
+    // Close on success so the new building appears in the scene.
+    if (r.ok) setOpen(null);
+  }
+
+  async function recruit(count: number) {
+    setNotice(null);
+    const r = await run(() => recruitPikemen(count));
+    if (r) setNotice(recruitOutcome(r));
   }
 
   if (!state) {
@@ -177,159 +334,138 @@ export default function KingdomScreen() {
   }
 
   const k = state.kingdom;
-  const balances = state.resources;
-  const pool = k.recruits.pikeman;
-  const canRecruit = affordablePikemen(k, balances);
-  const count = Math.max(1, Math.min(recruitCount, Math.max(1, canRecruit)));
-  const cantRecruit = canRecruit < 1 ? recruitBlocker(pool.available, shortfall(balances, pikemenCost(1)), k.nextRecruitsAt) : null;
+  const states = Object.fromEntries(
+    SPOTS.map((s) => [s.building, spotState(s.building, k, state.resources, state.rulerLevel)]),
+  ) as Partial<Record<BuildingId, SpotState>>;
+  const mist = mistForecast(state.surge);
+  const canBuildToday = k.buildsToday < k.buildsPerDay;
+  const openSpot = open && open !== 'mist' ? states[open] : undefined;
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
-      <GameHud economy={state} />
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.status}>
-          <Text style={styles.statusText}>
-            {k.buildsToday < k.buildsPerDay
-              ? 'You can build once today.'
-              : `You've built today. Next construction ${timeOf(k.nextBuildAt)}.`}
-          </Text>
-          {k.caps && (
-            <Text style={styles.muted}>
-              {`Treasury holds up to ${formatResources({ gold: k.caps.goldCap, wood: k.caps.woodCap, stone: k.caps.stoneCap })}.`}
-            </Text>
-          )}
-        </View>
-
-        <SurgeCard surge={state.surge} gameDay={state.gameDay} busy={busy} onRest={rest} />
-
-        {notice && (
-          <Text style={styles.notice} accessibilityLiveRegion="polite">
-            {notice}
-          </Text>
-        )}
-        {error && <Text style={styles.error}>{error}</Text>}
-
-        <View style={styles.grid}>
-          {PLOTS.map((id) => {
-            const def = rules.buildings[id];
-            const level = k.buildings[id];
-            const next = nextLevel(id, k, balances, state.rulerLevel);
-            const art = ART[id]?.[artTier(level, def.maxLevel)];
-            return (
-              <View key={id} style={styles.plot} accessibilityLabel={`${def.name}, level ${level}`}>
-                {art ? (
-                  <Image source={art} style={[styles.art, level === 0 && styles.empty]} resizeMode="contain" />
-                ) : (
-                  <View style={[styles.tile, { backgroundColor: TILE_COLORS[id] }, level === 0 && styles.empty]}>
-                    <Text style={styles.tileText}>{def.name.slice(0, 1)}</Text>
-                  </View>
-                )}
-                <Text style={styles.name}>{def.name}</Text>
-                <Text style={styles.muted}>{level === 0 ? 'Empty plot' : `Level ${level} of ${def.maxLevel}`}</Text>
-                {next ? (
-                  <>
-                    <Text style={styles.cost}>{formatResources(next.cost)}</Text>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityState={{ disabled: busy || next.blocker !== null }}
-                      disabled={busy || next.blocker !== null}
-                      onPress={() => act(() => buildBuilding(id, next.level), buildOutcome)}
-                      style={({ pressed }) => [styles.button, (busy || next.blocker) && styles.buttonOff, pressed && styles.pressed]}>
-                      <Text style={styles.buttonText}>{level === 0 ? 'Build' : `Upgrade to ${next.level}`}</Text>
-                    </Pressable>
-                    <Text style={styles.hint}>{next.blocker ? blockerText(next.blocker) : `+${next.constructionXp} XP`}</Text>
-                  </>
-                ) : (
-                  <Text style={styles.hint}>Top level</Text>
-                )}
-              </View>
-            );
-          })}
-        </View>
-
-        <View style={styles.card}>
-          <Text style={styles.name}>Garrison</Text>
-          <Text style={styles.statusText}>{`${k.garrison.pikeman ?? 0} Pikemen`}</Text>
-          {k.buildings.barracks < rules.units.pikeman.buildingLevel ? (
-            <Text style={styles.muted}>Build a Barracks to recruit Pikemen.</Text>
-          ) : (
-            <>
-              <Text style={styles.muted}>
-                {`${pool.available} recruits available`}
-                {pool.lastWeek > 0 ? ` (${pool.lastWeek} leave on Monday)` : ''}
-                {` · new recruits ${timeOf(k.nextRecruitsAt)}`}
-              </Text>
-              <View style={styles.stepper}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Fewer"
-                  onPress={() => setRecruitCount(Math.max(1, count - 1))}
-                  style={styles.stepButton}>
-                  <Text style={styles.buttonText}>−</Text>
-                </Pressable>
-                <Text style={styles.count}>{count}</Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="More"
-                  onPress={() => setRecruitCount(Math.min(Math.max(1, canRecruit), count + 1))}
-                  style={styles.stepButton}>
-                  <Text style={styles.buttonText}>+</Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => setRecruitCount(Math.max(1, canRecruit))}
-                  style={styles.stepButton}>
-                  <Text style={styles.buttonText}>Max</Text>
-                </Pressable>
-              </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ disabled: busy || canRecruit < 1 }}
-                disabled={busy || canRecruit < 1}
-                onPress={() => act(() => recruitPikemen(count), recruitOutcome)}
-                style={({ pressed }) => [styles.button, (busy || canRecruit < 1) && styles.buttonOff, pressed && styles.pressed]}>
-                <Text style={styles.buttonText}>{`Recruit ${count} for ${formatResources(pikemenCost(count))}`}</Text>
-              </Pressable>
-              {cantRecruit && <Text style={styles.hint}>{cantRecruit}</Text>}
-            </>
-          )}
-        </View>
+    <View style={[styles.screen, styles.sky]}>
+      <ScrollView bounces={false} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: sceneOffset }}>
+        <KingdomScene states={states} onSpotPress={setOpen} />
       </ScrollView>
-    </SafeAreaView>
+
+      <SafeAreaView
+        edges={['top', 'left', 'right']}
+        style={styles.top}
+        pointerEvents="box-none"
+        onLayout={(e) => setTopHeight(e.nativeEvent.layout.height)}>
+        <GameHud economy={state} />
+        <View style={styles.pills} pointerEvents="box-none">
+          <View style={styles.pill}>
+            <Text style={styles.pillText}>{canBuildToday ? 'A construction is ready today' : `Next construction ${timeOf(k.nextBuildAt)}`}</Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint="Opens this week's Mist surge"
+            onPress={() => setOpen('mist')}
+            style={({ pressed }) => [styles.pill, mist.warn && styles.pillWarn, pressed && styles.pressed]}>
+            <Text style={styles.pillText}>{`${mist.text} ›`}</Text>
+          </Pressable>
+        </View>
+      </SafeAreaView>
+
+      {(notice || error) && (
+        <View style={styles.toastWrap} pointerEvents="none">
+          <Text style={[styles.toast, !notice && styles.toastError]} accessibilityLiveRegion="polite">
+            {notice ?? error}
+          </Text>
+        </View>
+      )}
+
+      <Sheet visible={open !== null} onClose={() => setOpen(null)}>
+        {open === 'mist' ? (
+          <SurgeCard surge={state.surge} gameDay={state.gameDay} busy={busy} onRest={rest} />
+        ) : open && openSpot ? (
+          <BuildingPanel
+            building={open}
+            state={state}
+            spot={openSpot}
+            busy={busy}
+            onBuild={(level) => build(open, level)}
+            onRecruit={recruit}
+            onMist={() => setOpen('mist')}
+          />
+        ) : null}
+      </Sheet>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: UI.ink },
+  sky: { backgroundColor: SKY },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
-  content: { paddingVertical: 12, gap: 12 },
-  status: { marginHorizontal: 12, gap: 4 },
-  statusText: { color: '#fff', fontSize: 15, fontWeight: '600' },
-  muted: { color: '#c8ccd6', fontSize: 13 },
-  notice: { marginHorizontal: 12, color: '#fff', backgroundColor: 'rgba(32,138,239,0.35)', borderRadius: 8, padding: 10 },
-  error: { marginHorizontal: 12, color: '#fff', backgroundColor: 'rgba(160,30,30,0.85)', borderRadius: 8, padding: 10 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 6 },
-  plot: {
-    width: '50%',
-    padding: 6,
-    alignItems: 'center',
-    gap: 4,
+  flex: { flex: 1 },
+  top: { position: 'absolute', top: 0, left: 0, right: 0 },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 12, paddingTop: 8 },
+  pill: {
+    backgroundColor: UI.panel,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(201,161,74,0.55)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
   },
-  art: { width: '100%', height: 130 },
-  tile: { width: 110, height: 110, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginVertical: 10 },
-  tileText: { color: '#fff', fontSize: 44, fontWeight: '800' },
-  empty: { opacity: 0.35 },
-  name: { color: '#fff', fontSize: 17, fontWeight: '700' },
-  cost: { color: '#E8B23A', fontSize: 13, textAlign: 'center' },
-  hint: { color: '#c8ccd6', fontSize: 12, textAlign: 'center', minHeight: 32 },
-  button: { backgroundColor: '#208AEF', borderRadius: 8, paddingHorizontal: 14, paddingVertical: 10, alignItems: 'center', alignSelf: 'stretch' },
-  buttonOff: { backgroundColor: '#4A5263' },
-  buttonText: { color: '#fff', fontSize: 15, fontWeight: '600' },
-  pressed: { opacity: 0.7 },
-  card: { marginHorizontal: 12, backgroundColor: 'rgba(20,28,44,0.85)', borderRadius: 12, padding: 14, gap: 8 },
+  pillWarn: { borderColor: UI.ember, backgroundColor: 'rgba(110,30,20,0.85)' },
+  pillText: { color: UI.text, fontSize: 12, fontWeight: '600' },
+  toastWrap: { position: 'absolute', left: 12, right: 12, bottom: 12 },
+  toast: {
+    color: UI.text,
+    backgroundColor: 'rgba(28,35,64,0.95)',
+    borderColor: UI.goldLine,
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 10,
+    fontSize: 14,
+    overflow: 'hidden',
+  },
+  toastError: { backgroundColor: 'rgba(160,30,30,0.92)', borderColor: UI.ember },
+  error: { color: '#fff', backgroundColor: 'rgba(160,30,30,0.85)', borderRadius: 8, padding: 10 },
+  sheetRoot: { flex: 1, justifyContent: 'flex-end' },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(8,10,20,0.45)' },
+  panel: {
+    maxHeight: '80%',
+    backgroundColor: UI.ink,
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18,
+    borderTopWidth: 2,
+    borderColor: UI.goldLine,
+    paddingHorizontal: 16,
+  },
+  grabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.25)', marginTop: 8 },
+  panelScroll: { paddingVertical: 12, gap: 14 },
+  panelBody: { gap: 14 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  headerArt: { width: 84, height: 84 },
+  section: { gap: 8 },
+  title: { color: UI.text, fontSize: 20, fontWeight: '800' },
+  subtitle: { color: UI.gold, fontSize: 15, fontWeight: '700' },
+  body: { color: UI.text, fontSize: 15, lineHeight: 21 },
+  statusText: { color: UI.text, fontSize: 15, fontWeight: '600' },
+  muted: { color: UI.muted, fontSize: 13 },
+  hint: { color: UI.muted, fontSize: 12, textAlign: 'center' },
+  lockNote: { color: UI.muted, fontSize: 14, lineHeight: 20, backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 10, padding: 12 },
   surgeResult: { gap: 4, backgroundColor: 'rgba(120,130,160,0.2)', borderRadius: 8, padding: 10 },
-  restButton: { backgroundColor: '#4E5D7A' },
+  costRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  costItem: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  costIcon: { width: 28, height: 28 },
+  costText: { color: UI.text, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  costShort: { color: '#FF8A75' },
+  button: { backgroundColor: UI.gold, borderRadius: 12, minHeight: 48, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
+  buttonOff: { backgroundColor: '#3A4260' },
+  buttonText: { color: UI.ink, fontSize: 16, fontWeight: '800' },
+  buttonTextOff: { color: UI.muted },
+  secondaryButton: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: UI.goldLine },
+  secondaryText: { color: UI.gold, fontSize: 15, fontWeight: '700' },
+  pressed: { opacity: 0.7 },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  stepButton: { backgroundColor: '#2F3A50', borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8 },
-  count: { color: '#fff', fontSize: 18, fontWeight: '700', minWidth: 36, textAlign: 'center' },
+  stepButton: { backgroundColor: '#2F3A50', borderRadius: 8, minWidth: 44, minHeight: 40, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
+  stepText: { color: UI.text, fontSize: 16, fontWeight: '700' },
+  count: { color: UI.text, fontSize: 18, fontWeight: '700', minWidth: 36, textAlign: 'center' },
+  link: { paddingVertical: 8 },
+  linkText: { color: UI.gold, fontSize: 15, fontWeight: '600' },
+  close: { alignItems: 'center', justifyContent: 'center', minHeight: 48, marginBottom: 4 },
 });
