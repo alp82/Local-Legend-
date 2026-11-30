@@ -6,7 +6,7 @@ and Rest days. It ends with a balance simulation of the first six weeks.
 
 The SQL lives in `supabase/migrations/*_mist_surge.sql`, and the tests in
 `supabase/tests/mist_surge_test.sql`. The app shows the result on the kingdom
-screen (`mobile/src/app/kingdom.tsx`, `mobile/src/lib/surge.ts`).
+screen (`mobile/src/app/(tabs)/kingdom.tsx`, `mobile/src/lib/surge.ts`).
 
 The server is the authority for every surge. The app only words what
 `get_kingdom` returns.
