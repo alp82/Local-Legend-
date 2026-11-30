@@ -70,6 +70,22 @@ design document's "Crystal vein, +4 min on your way to work."
 The game calls the main building the Keep: it gates every other building, sets the gold tax
 and draws the Mist. The Castle art is its look.
 
+### The map shows only what the game uses
+
+The sites function returns places (cafés, artworks, viewpoints, monuments…) and mines. The map
+shows only mines (Sawmill, Quarry, Gold Mine), because places are for place cards, which come
+after the MVP. Places come back by adding `'place'` to `MAP_SITE_KINDS` in
+`mobile/src/app/(tabs)/index.tsx`. Detour offers still use landmarks as spots.
+
+### The Full Mist
+
+The design calls for thick fog you can't see into. The Full Mist is a painted texture of swirling
+night clouds in the cool Mist palette, with a few faint gold glints that hint at something under it,
+as in the fog of war of the HoMM games. A soft pale edge creeps over the border of walked land, and
+mines near the border show through as faint silhouettes. `mobile/scripts/generate-mist-texture.mjs`
+paints the seamless tile. Change its `SEED` or palette and run it again to repaint it. Light Mist
+stays a flat, see-through tint: it's the design's thinner "seen" fog.
+
 ### Art still missing
 
 - **Treasury**, **Mage Guild** and **Trading Post**: they appear in the castle mockup but have

@@ -92,11 +92,17 @@ function prepareTerritory(claimed: TerritoryGeoJSON | undefined) {
   return { fogJson, fogBuildMs, fogJsonMs, claimedJson: claimed ? JSON.stringify(claimed) : EMPTY_JSON, ...geometryStats(claimed) };
 }
 
+/**
+ * Which kinds of site the map shows. Only mines (Sawmill, Quarry, Gold Mine) are part of the
+ * game for now. Places (cafés, artworks, viewpoints…) come back with place cards.
+ */
+const MAP_SITE_KINDS: ReadonlySet<Site['kind']> = new Set(['mine']);
+
 /** Sites as map features; the icon, label and draw priority are worked out here. */
 function sitesJson(sites: Site[]): string {
   return JSON.stringify({
     type: 'FeatureCollection',
-    features: sites.map((s) => {
+    features: sites.filter((s) => MAP_SITE_KINDS.has(s.kind)).map((s) => {
       const owned = s.visibility === 'owned';
       return {
         type: 'Feature',

@@ -57,12 +57,26 @@ export const WORLD = JSON.stringify({
 /** How thick the Mist is: `full` hides everything under it, `light` lets the map show through. */
 export type MistLevel = 'full' | 'light' | 'off';
 
-/** Mist opacity by zoom for a level, scaled by `k` (0..1) for the reveal fade. */
-function fogOpacity(level: MistLevel, k = 1): NonNullable<FillLayerSpecification['paint']>['fill-opacity'] {
-  if (level === 'off') return 0;
-  if (level === 'full') return k;
+type FillOpacity = NonNullable<FillLayerSpecification['paint']>['fill-opacity'];
+
+/** The flat, see-through Light Mist's opacity by zoom, scaled by `k` (0..1) for the reveal fade. */
+function fogOpacity(level: MistLevel, k = 1): FillOpacity {
+  if (level !== 'light') return 0;
   return ['interpolate', ['linear'], ['zoom'], FADE_END, FOG_OPACITY_FAR * k, FADE_START, FOG_OPACITY * k];
 }
+
+/** The painted Full Mist's opacity: solid, fading with `k` during a reveal. */
+function mistPatternOpacity(level: MistLevel, k = 1): FillOpacity {
+  return level === 'full' ? k : 0;
+}
+
+/**
+ * The Full Mist's texture: swirling night clouds with a few gold glints, repeated over all
+ * unwalked land (scripts/generate-mist-texture.mjs).
+ */
+const MIST_IMAGES = { 'mist-pattern': require('@/assets/overlays/mist-pattern.png') };
+/** Pale mist curling over the border of walked land, under the Full Mist only. */
+const MIST_EDGE = '#C9C6DD';
 
 export const ParchmentLayer = memo(function ParchmentLayer() {
   return (
@@ -80,11 +94,29 @@ export const ParchmentLayer = memo(function ParchmentLayer() {
   );
 });
 
+// Both Mist looks are always mounted and switched by opacity: changing a layer's paint
+// between a color and a pattern in place isn't reliable.
 export const FogLayer = memo(function FogLayer({ data, level }: { data: string; level: MistLevel }) {
   return (
-    <GeoJSONSource id="fog" data={data}>
-      <Layer type="fill" id="fog-fill" paint={{ 'fill-color': FOG_COLOR, 'fill-opacity': fogOpacity(level) }} />
-    </GeoJSONSource>
+    <>
+      <Images images={MIST_IMAGES} />
+      <GeoJSONSource id="fog" data={data}>
+        <Layer type="fill" id="fog-fill" paint={{ 'fill-color': FOG_COLOR, 'fill-opacity': fogOpacity(level) }} />
+        <Layer type="fill" id="fog-pattern" paint={{ 'fill-pattern': 'mist-pattern', 'fill-opacity': mistPatternOpacity(level) }} />
+        {/* Half of this soft line spills over walked land, so the Mist seems to creep in. */}
+        <Layer
+          type="line"
+          id="fog-edge"
+          layout={{ 'line-join': 'round' }}
+          paint={{
+            'line-color': MIST_EDGE,
+            'line-width': ['interpolate', ['linear'], ['zoom'], 12, 6, 15, 16, 18, 36],
+            'line-blur': ['interpolate', ['linear'], ['zoom'], 12, 5, 15, 14, 18, 30],
+            'line-opacity': level === 'full' ? 0.55 : 0,
+          }}
+        />
+      </GeoJSONSource>
+    </>
   );
 });
 
@@ -93,6 +125,7 @@ export const RevealLayer = memo(function RevealLayer({ data, level, k }: { data:
   return (
     <GeoJSONSource id="reveal" data={data}>
       <Layer type="fill" id="reveal-fill" paint={{ 'fill-color': FOG_COLOR, 'fill-opacity': fogOpacity(level, k) }} />
+      <Layer type="fill" id="reveal-pattern" paint={{ 'fill-pattern': 'mist-pattern', 'fill-opacity': mistPatternOpacity(level, k) }} />
     </GeoJSONSource>
   );
 });
