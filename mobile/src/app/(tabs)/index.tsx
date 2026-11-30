@@ -2,7 +2,7 @@ import { Camera, type CameraRef, Map, NativeUserLocation } from '@maplibre/mapli
 import { Link } from 'expo-router';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
   DetoursLayer,
@@ -17,7 +17,8 @@ import {
 } from '@/components/map-layers';
 import { LegendMapLayer } from '@/components/legend-map-layer';
 import { PerfReadout, type PerfStats } from '@/components/perf-readout';
-import { ResourceBar } from '@/components/resource-bar';
+import { GameHud, todayText } from '@/components/game-hud';
+import { UI } from '@/components/theme';
 import { useDetours } from '@/hooks/use-detours';
 import { useEconomy } from '@/hooks/use-economy';
 import { useLegendMap } from '@/hooks/use-legend-map';
@@ -320,6 +321,9 @@ export default function MapScreen() {
 
   const cam = useFollowCamera(cameraRef, canShowLocation);
   const economy = useEconomy();
+  // The map's own controls sit just below the top bar and the button row.
+  const insets = useSafeAreaInsets();
+  const belowHud = insets.top + HUD_HEIGHT;
   // While the Legend map shows, the map can't zoom out past where the painting ends.
   const legendMapActive = !!legendMap.tiles && legendMap.visible;
   const minZoom = useZoomFloor(cameraRef, legendMapActive, view?.zoom ?? null);
@@ -338,8 +342,8 @@ export default function MapScreen() {
         mapStyle={STYLE_URL}
         logo={false}
         attribution
-        attributionPosition={{ top: 174, left: 12 }}
-        compassPosition={{ top: 182, right: 12 }}
+        attributionPosition={{ top: belowHud, left: 12 }}
+        compassPosition={{ top: belowHud + 8, right: 12 }}
         onDidFinishLoadingMap={() => setMapError(null)}
         onDidFailLoadingMap={() => setMapError('The map failed to load. Check your internet connection.')}
         onRegionWillChange={cam.onRegionWillChange}
@@ -367,7 +371,9 @@ export default function MapScreen() {
         {canShowLocation && <NativeUserLocation />}
       </Map>
 
-      <SafeAreaView style={styles.overlay} pointerEvents="box-none">
+      <SafeAreaView style={styles.overlay} edges={['top', 'left', 'right']} pointerEvents="box-none">
+        <GameHud economy={economy.economy} error={economy.error} />
+
         <View style={styles.topRow} pointerEvents="box-none">
           <View style={styles.statusPill}>
             <Text style={styles.statusText}>
@@ -385,11 +391,6 @@ export default function MapScreen() {
             style={styles.roundButton}>
             <Text style={styles.roundButtonText}>{MIST_LABEL[mist]}</Text>
           </Pressable>
-          <Link href="/kingdom" asChild>
-            <Pressable accessibilityRole="button" style={styles.roundButton}>
-              <Text style={styles.roundButtonText}>Kingdom</Text>
-            </Pressable>
-          </Link>
           <Link href="/debug" asChild>
             <Pressable accessibilityRole="button" style={styles.roundButton}>
               <Text style={styles.roundButtonText}>Debug</Text>
@@ -397,9 +398,17 @@ export default function MapScreen() {
           </Link>
         </View>
 
-        <ResourceBar economy={economy.economy} error={economy.error} />
-
         <View style={styles.middle} pointerEvents="box-none">
+          {economy.economy && (
+            <View style={styles.loadingPill}>
+              <Text style={styles.smallText}>{todayText(economy.economy)}</Text>
+            </View>
+          )}
+          {economy.error && economy.economy && (
+            <Text style={styles.error} numberOfLines={2}>
+              {`Economy: ${economy.error}`}
+            </Text>
+          )}
           {sitesState.loading && !debug.fakeTerritory && (
             <View style={styles.loadingPill}>
               <ActivityIndicator size="small" color="#fff" />
@@ -528,16 +537,22 @@ export default function MapScreen() {
   );
 }
 
+/** The top bar plus the button row under it, in dp below the safe area. */
+const HUD_HEIGHT = 150;
+
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: MAP_BACKGROUND },
   map: { flex: 1 },
   overlay: { ...StyleSheet.absoluteFill, justifyContent: 'space-between' },
-  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 12, gap: 8 },
-  statusPill: { backgroundColor: 'rgba(20,28,44,0.75)', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6 },
+  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 12, paddingTop: 8, gap: 8 },
+  statusPill: { backgroundColor: UI.panel, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6 },
   statusText: { color: '#fff', fontSize: 13, fontWeight: '600' },
+  smallText: { color: UI.muted, fontSize: 12 },
   roundButton: {
-    backgroundColor: 'rgba(20,28,44,0.85)',
+    backgroundColor: UI.panel,
     borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(201,161,74,0.55)',
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
@@ -548,12 +563,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     alignSelf: 'flex-start',
-    backgroundColor: 'rgba(20,28,44,0.75)',
+    backgroundColor: UI.panel,
     borderRadius: 16,
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
-  bottom: { padding: 16, paddingBottom: 36, gap: 10 },
+  bottom: { padding: 16, paddingBottom: 28, gap: 10 },
   flex: { flex: 1 },
   siteCardRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   siteName: { color: '#111', fontSize: 17, fontWeight: '700' },

@@ -1,13 +1,14 @@
 // The kingdom screen: the weekly Mist surge (Monday's result, the forecast,
 // and Rest), four plots (Keep, Treasury, Walls, Barracks), the day's
-// construction, and Pikemen. Placeholder layout; Keep and Barracks use the art
-// from UI Assets/, Treasury and Walls a plain tile.
+// construction, and Pikemen. Placeholder layout under the shared top bar; Keep and
+// Barracks use the art from UI Assets/, Treasury and Walls a plain tile.
 
 import { useState } from 'react';
 import { ActivityIndicator, Image, type ImageSourcePropType, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { ResourceBar } from '@/components/resource-bar';
+import { GameHud } from '@/components/game-hud';
+import { UI } from '@/components/theme';
 import { useKingdom } from '@/hooks/use-kingdom';
 import { affordablePikemen, artTier, formatResources, nextLevel, pikemenCost, shortfall, type Blocker } from '@/lib/kingdom';
 import {
@@ -166,8 +167,11 @@ export default function KingdomScreen() {
 
   if (!state) {
     return (
-      <SafeAreaView style={styles.center} edges={['bottom']}>
-        {error ? <Text style={styles.error}>{error}</Text> : <ActivityIndicator color="#fff" />}
+      <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+        <GameHud economy={null} />
+        <View style={styles.center}>
+          {error ? <Text style={styles.error}>{error}</Text> : <ActivityIndicator color="#fff" />}
+        </View>
       </SafeAreaView>
     );
   }
@@ -180,10 +184,9 @@ export default function KingdomScreen() {
   const cantRecruit = canRecruit < 1 ? recruitBlocker(pool.available, shortfall(balances, pikemenCost(1)), k.nextRecruitsAt) : null;
 
   return (
-    <SafeAreaView style={styles.screen} edges={['bottom']}>
+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
+      <GameHud economy={state} />
       <ScrollView contentContainerStyle={styles.content}>
-        <ResourceBar economy={state} error={null} />
-
         <View style={styles.status}>
           <Text style={styles.statusText}>
             {k.buildsToday < k.buildsPerDay
@@ -297,8 +300,8 @@ export default function KingdomScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#1B2333' },
-  center: { flex: 1, backgroundColor: '#1B2333', alignItems: 'center', justifyContent: 'center', padding: 16 },
+  screen: { flex: 1, backgroundColor: UI.ink },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
   content: { paddingVertical: 12, gap: 12 },
   status: { marginHorizontal: 12, gap: 4 },
   statusText: { color: '#fff', fontSize: 15, fontWeight: '600' },
