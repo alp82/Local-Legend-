@@ -1,6 +1,7 @@
-// The bottom tab bar, laid out like the kingdom mockup in UI Assets/: Map, Army, Kingdom,
-// Battle, Store. Map and Kingdom are screens; the other three show as coming soon until
-// they exist. Tab screens stay mounted when you switch, so the map keeps its state.
+// The bottom tab bar, styled like the kingdom mockup in UI Assets/, with the design
+// document's four tabs: Map, Kingdom, Army, Chronicle (see docs/art.md for why not Battle
+// and Store). Army and Chronicle show as coming soon until they exist. Tab screens stay
+// mounted when you switch, so the map keeps its state.
 
 import { TabList, TabSlot, TabTrigger, type TabTriggerSlotProps, Tabs } from 'expo-router/ui';
 import { Image, type ImageSourcePropType, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -10,10 +11,9 @@ import { UI } from '@/components/theme';
 
 const ICONS = {
   map: require('@/assets/ui/tab-map.png'),
-  army: require('@/assets/ui/tab-army.png'),
   kingdom: require('@/assets/ui/tab-kingdom.png'),
-  battle: require('@/assets/ui/tab-battle.png'),
-  store: require('@/assets/ui/tab-store.png'),
+  army: require('@/assets/ui/tab-army.png'),
+  chronicle: require('@/assets/ui/tab-chronicle.png'),
 } satisfies Record<string, ImageSourcePropType>;
 
 type TabButtonProps = Omit<TabTriggerSlotProps, 'ref'> & { icon: ImageSourcePropType; label: string };
@@ -53,12 +53,11 @@ export default function TabsLayout() {
           <TabTrigger name="map" href="/" asChild>
             <TabButton icon={ICONS.map} label="Map" />
           </TabTrigger>
-          <SoonTab icon={ICONS.army} label="Army" />
           <TabTrigger name="kingdom" href="/kingdom" asChild>
             <TabButton icon={ICONS.kingdom} label="Kingdom" />
           </TabTrigger>
-          <SoonTab icon={ICONS.battle} label="Battle" />
-          <SoonTab icon={ICONS.store} label="Store" />
+          <SoonTab icon={ICONS.army} label="Army" />
+          <SoonTab icon={ICONS.chronicle} label="Chronicle" />
         </View>
       </TabList>
     </Tabs>
