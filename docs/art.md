@@ -20,7 +20,10 @@ code and the design document stay consistent.
 | Inside castle view - clean | **The kingdom scene**, with a spot for every building | `kingdom/scene.jpg` | Kingdom screen |
 | Castle 1–3 | **Keep**, looks for levels 1–4, 5–7 and 8–10. The scene paints the Keep on its hill, so this art shows in the Keep's sheet | `kingdom/keep-*` | Keep's sheet |
 | Barracks 1–3 | **Barracks** (Pikemen) | `kingdom/barracks-*` | Kingdom scene |
-| Resources - gold | Also the **Treasury** until it has its own painting | `kingdom/treasury` | Kingdom scene |
+| Treasury 1–3 | **Treasury** (storage caps, Ruler 1) | `kingdom/treasury-*` | Kingdom scene |
+| Mage guilde 1–3 | **Mage Guild** (spells, Ruler 5) | `kingdom/mage-guild-*` | Its card; on its plot once it can be built |
+| Trading 1–3 | **Trading Post** (trades, Ruler 10) | `kingdom/trading-post-*` | Its card; on its plot once it can be built |
+| Cartographer guild 1–3 | **Cartographers' Guild** (wider walking strip, Ruler 15) | `kingdom/cartographers-guild-*` | Its card; on its plot once it can be built |
 | Archery 1–3 | No building in the rules: the spreadsheet trains Archers at the Barracks. Kept for later | `kingdom/archery-range-*` | Not yet |
 | Stables 1–3 | **Stable** (bike strip, Ruler 5) | `kingdom/stable-*` | Once it can be built |
 | Fantasy Tavern 1–3 | **Tavern** (richer offers, Ruler 3) | `kingdom/tavern-*` | Once it can be built |
@@ -90,10 +93,7 @@ stays a flat, see-through tint: it's the design's thinner "seen" fog.
 
 ### Art still missing
 
-- **Treasury**: the gold chest from the resource icons stands in until it has its own
-  painting.
-- **Mage Guild**, **Trading Post**, **Cartographers' Guild** and **Order of the Dawn**: no
-  paintings yet. Their plots show a lock until they can be built.
+- **Order of the Dawn**: no painting yet. Its card shows a lock until it has one.
 - **Walls**: the wall and gate painted into the scene stand for them. The level shows on the gate.
 - **Tab icons and the portrait**: they're cut from the mockup. Separate exports would be
   sharper.

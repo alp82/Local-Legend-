@@ -37,9 +37,24 @@ const SCENE_IMAGE = require('@/assets/kingdom/scene.jpg');
 /** Building art by level tier. Buildings without art show only their marker. */
 export const BUILDING_ART: Partial<Record<BuildingId, Record<1 | 2 | 3, ImageSourcePropType>>> = {
   treasury: {
-    1: require('@/assets/kingdom/treasury.png'),
-    2: require('@/assets/kingdom/treasury.png'),
-    3: require('@/assets/kingdom/treasury.png'),
+    1: require('@/assets/kingdom/treasury-1.png'),
+    2: require('@/assets/kingdom/treasury-2.png'),
+    3: require('@/assets/kingdom/treasury-3.png'),
+  },
+  tradingPost: {
+    1: require('@/assets/kingdom/trading-post-1.png'),
+    2: require('@/assets/kingdom/trading-post-2.png'),
+    3: require('@/assets/kingdom/trading-post-3.png'),
+  },
+  mageGuild: {
+    1: require('@/assets/kingdom/mage-guild-1.png'),
+    2: require('@/assets/kingdom/mage-guild-2.png'),
+    3: require('@/assets/kingdom/mage-guild-3.png'),
+  },
+  cartographersGuild: {
+    1: require('@/assets/kingdom/cartographers-guild-1.png'),
+    2: require('@/assets/kingdom/cartographers-guild-2.png'),
+    3: require('@/assets/kingdom/cartographers-guild-3.png'),
   },
   barracks: {
     1: require('@/assets/kingdom/barracks-1.png'),
