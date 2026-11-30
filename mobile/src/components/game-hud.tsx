@@ -10,7 +10,7 @@ import type { Resources } from '@/lib/rules.generated';
 
 import { UI } from './theme';
 
-const RESOURCES: { key: keyof Resources; label: string; icon: ImageSourcePropType }[] = [
+export const RESOURCES: { key: keyof Resources; label: string; icon: ImageSourcePropType }[] = [
   { key: 'gold', label: 'Gold', icon: require('@/assets/ui/resource-gold.png') },
   { key: 'wood', label: 'Wood', icon: require('@/assets/ui/resource-wood.png') },
   { key: 'stone', label: 'Stone', icon: require('@/assets/ui/resource-stone.png') },
