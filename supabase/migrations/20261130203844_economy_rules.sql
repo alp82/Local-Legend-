@@ -6,6 +6,9 @@
 -- from the same numbers the app shows. When the rules change, the script adds
 -- a new migration that replaces this function.
 
+-- Every migration sets a lock timeout for the session (docs/deploy.md).
+set lock_timeout = '3s';
+
 create schema if not exists private;
 
 create or replace function private.economy_rules()

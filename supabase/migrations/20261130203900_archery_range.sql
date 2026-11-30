@@ -4,6 +4,8 @@
 -- the weekly recruit pool and the surge's garrison power pick it up from the rules.
 -- This migration only lets players build it and recruit Archers.
 
+set lock_timeout = '3s';
+
 create or replace function private.kingdom_settings(
   out plots text[],              -- Buildings on the kingdom screen. Only these can be built.
   out recruitable_units text[],  -- Units players can recruit for now.
