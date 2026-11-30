@@ -145,6 +145,25 @@ stretches to the phone's height, and the bottom (1300–1672 px), so the paintin
 corners keep their shape on any phone. Once one look wins, every building can use it by adding it
 to `SCREEN_THEMES` in `mobile/src/app/(tabs)/kingdom.tsx`.
 
+### Unit cards and recruiting
+
+Every unit gets a collectible card. `UI Assets/Unit card - Pikeman.png` is the first. The app
+(`mobile/src/components/unit-card.tsx`) fills its empty slots: the name on the ribbon, the type
+on the gold plaque, power and garrison in the two boxes, and the passive and a joke on the
+parchment. Numbers come from the rules, and the type, passive and joke from
+`mobile/src/lib/units.ts`. A new unit's card needs only its painting, in the same frame with the
+same empty slots, added to `UNIT_CARD_ART`.
+
+**Where units are recruited:** on the unit's card, and only there, so there's one buy button with
+one set of rules. Two places open the card:
+
+- **The Barracks**, under "Trained here": the units it trains, with what you have and what's
+  ready.
+- **The Army tab**: your whole collection, and your garrison's power against Sunday's surge.
+
+Units without a painted card show as locked cards. So far only Pikemen can be recruited: the
+server's recruit call and the garrison know no other unit yet.
+
 ### Home on the map
 
 Home shows as the Keep's painting (Castle 1) with a "Home" label. Home is where the server

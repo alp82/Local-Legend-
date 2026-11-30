@@ -1,3 +1,4 @@
+import { useNavigation } from 'expo-router';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { AppState } from 'react-native';
 
@@ -11,8 +12,8 @@ function message(error: unknown) {
 }
 
 /**
- * The player's economy and kingdom, loaded on mount and when the app comes
- * back to the foreground (which also pays the Keep tax after 4 a.m.).
+ * The player's economy and kingdom, loaded on mount, when the screen comes into view, and
+ * when the app comes back to the foreground (which also pays the Keep tax after 4 a.m.).
  * `run` performs a construction or recruitment and shows its result.
  */
 export function useKingdom() {
@@ -51,11 +52,19 @@ export function useKingdom() {
     load();
   });
 
+  // Tabs stay mounted, so reload when this screen comes back into view: the Kingdom and Army
+  // tabs each hold a copy, and recruiting or building in one must show in the other.
+  const navigation = useNavigation();
+
   useEffect(() => {
     onEvent();
     const sub = AppState.addEventListener('change', (s) => s === 'active' && onEvent());
-    return () => sub.remove();
-  }, []);
+    const unfocus = navigation.addListener('focus', () => onEvent());
+    return () => {
+      sub.remove();
+      unfocus();
+    };
+  }, [navigation]);
 
   return { state, error, busy, run, reload: load };
 }

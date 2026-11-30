@@ -1,0 +1,67 @@
+// What each unit's card says. Numbers come from the rules (lib/rules.generated.ts); the type,
+// the passive and the joke come from the design document (section 11). Only Pikemen can be
+// recruited so far: the server's recruit call and the garrison know no other unit yet.
+
+import type { Kingdom } from './kingdomApi';
+import { rules, type UnitId } from './rules.generated';
+
+export type UnitInfo = {
+  /** Shown on the card's gold plaque. */
+  type: string;
+  /** A rule that's in the game, shown first on the parchment. */
+  passive: { name: string; text: string } | null;
+  /** One line in the game's voice. */
+  joke: string;
+};
+
+export const UNIT_INFO: Record<UnitId, UnitInfo> = {
+  pikeman: {
+    type: 'Infantry',
+    passive: { name: 'Stand firm', text: 'Loses half as many as other units when the Mist breaks through.' },
+    joke: 'Has held this corner since Tuesday. Nobody told him he can leave.',
+  },
+  archer: {
+    type: 'Ranged',
+    passive: null,
+    joke: 'Can hit a pigeon at two hundred paces. The pigeon has filed a complaint.',
+  },
+  knight: {
+    type: 'Cavalry',
+    passive: null,
+    joke: 'Rides into the Mist without fear, and without directions.',
+  },
+  battlemage: {
+    type: 'Magic',
+    passive: null,
+    joke: 'Nine years studying fire. Mostly uses it to dry socks.',
+  },
+  dragon: {
+    type: 'Legendary',
+    passive: null,
+    joke: 'Technically a pet. Do not tell the Treasury what it eats.',
+  },
+};
+
+/** Units the game can recruit today. The others show as coming soon. */
+export const RECRUITABLE: readonly UnitId[] = ['pikeman'];
+
+export type UnitStatus =
+  /** Recruitable now (its building is high enough). */
+  | { kind: 'ready' }
+  /** Its building isn't built, or not high enough yet. */
+  | { kind: 'locked'; building: string; level: number }
+  /** In the rules, but the game can't recruit it yet. */
+  | { kind: 'coming_soon'; building: string; level: number };
+
+export function unitStatus(unit: UnitId, kingdom: Kingdom): UnitStatus {
+  const u = rules.units[unit];
+  const building = rules.buildings[u.building].name;
+  if (!RECRUITABLE.includes(unit)) return { kind: 'coming_soon', building, level: u.buildingLevel };
+  const have = (kingdom.buildings as Record<string, number>)[u.building] ?? 0;
+  return have >= u.buildingLevel ? { kind: 'ready' } : { kind: 'locked', building, level: u.buildingLevel };
+}
+
+/** How many of a unit the player owns. */
+export function garrisonOf(unit: UnitId, kingdom: Kingdom): number {
+  return (kingdom.garrison as Partial<Record<UnitId, number>>)[unit] ?? 0;
+}

@@ -13,8 +13,11 @@ import { BuildingScreen, type ScreenStat, type ScreenTheme } from '@/components/
 import { GameHud, RESOURCES } from '@/components/game-hud';
 import { BUILDING_ART, KingdomScene } from '@/components/kingdom-scene';
 import { UI } from '@/components/theme';
+import { UnitRows } from '@/components/unit-list';
+import { UnitView } from '@/components/unit-view';
 import { useKingdom } from '@/hooks/use-kingdom';
-import { affordablePikemen, artTier, formatResources, nextLevel, pikemenCost, shortfall, type Blocker, weeklyPikemen } from '@/lib/kingdom';
+import { timeOf } from '@/lib/format';
+import { artTier, formatResources, nextLevel, type Blocker, weeklyPikemen } from '@/lib/kingdom';
 import {
   buildBuilding,
   recruitPikemen,
@@ -24,19 +27,13 @@ import {
   type RecruitResult,
 } from '@/lib/kingdomApi';
 import { BUILDING_BLURBS, isPlot, SCENE, SPOTS, spotState, type SpotState } from '@/lib/kingdomScene';
-import { type BuildingId, rules, type Resources } from '@/lib/rules.generated';
+import { type BuildingId, rules, type UnitId } from '@/lib/rules.generated';
 import { isThisWeeksResult, surgeSummary, type Surge } from '@/lib/surge';
 
 /** The painting's sky, shown above it when the scene is pushed down to clear the top bar. */
 const SKY = '#9ebeea';
 /** Scene pixels of sky above the Keep's flag: the top bar may cover this much. */
 const SKY_ABOVE_KEEP = 160;
-
-function timeOf(iso: string | null) {
-  if (!iso) return 'tomorrow';
-  const d = new Date(iso);
-  return d.toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
-}
 
 function blockerText(b: Blocker) {
   switch (b.reason) {
@@ -81,13 +78,6 @@ function recruitOutcome(r: RecruitResult) {
     case 'not_enough':
       return `Missing ${formatResources(r.missing)}.`;
   }
-}
-
-/** Why no Pikeman can be recruited now, or null when at least one can. */
-function recruitBlocker(available: number, missing: Partial<Resources> | null, nextRecruitsAt: string | null) {
-  if (available < 1) return `No recruits left this week. New recruits arrive ${timeOf(nextRecruitsAt)}.`;
-  if (missing) return `Missing ${formatResources(missing)} to recruit a Pikeman.`;
-  return null;
 }
 
 /** The Mist pill's short forecast, and whether it's a warning. */
@@ -140,45 +130,10 @@ function SurgeCard({ surge, gameDay, busy, onRest }: { surge: Surge; gameDay: st
   );
 }
 
-function Recruit({ state, busy, onRecruit }: { state: KingdomState; busy: boolean; onRecruit: (count: number) => void }) {
-  const [recruitCount, setRecruitCount] = useState(1);
-  const k = state.kingdom;
-  const pool = k.recruits.pikeman;
-  const canRecruit = affordablePikemen(k, state.resources);
-  const count = Math.max(1, Math.min(recruitCount, Math.max(1, canRecruit)));
-  const cantRecruit = canRecruit < 1 ? recruitBlocker(pool.available, shortfall(state.resources, pikemenCost(1)), k.nextRecruitsAt) : null;
-  return (
-    <View style={styles.section}>
-      <Text style={styles.subtitle}>{`Garrison: ${k.garrison.pikeman ?? 0} Pikemen`}</Text>
-      <Text style={styles.muted}>
-        {`${pool.available} recruits available`}
-        {pool.lastWeek > 0 ? ` (${pool.lastWeek} leave on Monday)` : ''}
-        {` · new recruits ${timeOf(k.nextRecruitsAt)}`}
-      </Text>
-      <View style={styles.stepper}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Fewer" onPress={() => setRecruitCount(Math.max(1, count - 1))} style={styles.stepButton}>
-          <Text style={styles.stepText}>−</Text>
-        </Pressable>
-        <Text style={styles.count}>{count}</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="More" onPress={() => setRecruitCount(Math.min(Math.max(1, canRecruit), count + 1))} style={styles.stepButton}>
-          <Text style={styles.stepText}>+</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" onPress={() => setRecruitCount(Math.max(1, canRecruit))} style={styles.stepButton}>
-          <Text style={styles.stepText}>Max</Text>
-        </Pressable>
-      </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ disabled: busy || canRecruit < 1 }}
-        disabled={busy || canRecruit < 1}
-        onPress={() => onRecruit(count)}
-        style={({ pressed }) => [styles.button, styles.secondaryButton, (busy || canRecruit < 1) && styles.buttonOff, pressed && styles.pressed]}>
-        <Text style={styles.secondaryText}>{`Recruit ${count} for ${formatResources(pikemenCost(count))}`}</Text>
-      </Pressable>
-      {cantRecruit && <Text style={styles.hint}>{cantRecruit}</Text>}
-    </View>
-  );
-}
+/** Units the Barracks trains, in the order they unlock. */
+const BARRACKS_UNITS = (Object.keys(rules.units) as UnitId[])
+  .filter((id) => rules.units[id].building === 'barracks')
+  .sort((a, b) => rules.units[a].buildingLevel - rules.units[b].buildingLevel);
 
 /** Buildings shown full screen on a painted background instead of the card (a look being tried). */
 const SCREEN_THEMES: Partial<Record<BuildingId, ScreenTheme>> = { treasury: 'terrace', barracks: 'balcony' };
@@ -225,9 +180,10 @@ function KingdomBuildingCard({
   busy: boolean;
   onClose: () => void;
   onBuild: (level: number) => void;
-  onRecruit: (count: number) => void;
+  onRecruit: (count: number) => Promise<string | null>;
   onMist: () => void;
 }) {
+  const [unit, setUnit] = useState<UnitId | null>(null);
   const def = rules.buildings[building];
   const place = SPOTS.find((s) => s.building === building);
   const level = isPlot(building) ? state.kingdom.buildings[building] : 0;
@@ -272,8 +228,14 @@ function KingdomBuildingCard({
         balances={state.resources}
         xp={xp}
         action={action}
-        hint={hint}>
-        {building === 'barracks' && level >= rules.units.pikeman.buildingLevel && <Recruit state={state} busy={busy} onRecruit={onRecruit} />}
+        hint={hint}
+        overlay={unit && <UnitView unit={unit} state={state} busy={busy} onRecruit={onRecruit} onClose={() => setUnit(null)} />}>
+        {building === 'barracks' && (
+          <View style={styles.section}>
+            <Text style={styles.subtitle}>Trained here</Text>
+            <UnitRows units={BARRACKS_UNITS} kingdom={state.kingdom} onOpen={setUnit} />
+          </View>
+        )}
       </BuildingScreen>
     );
   }
@@ -294,7 +256,6 @@ function KingdomBuildingCard({
       xp={xp}
       action={action}
       hint={hint}>
-      {building === 'barracks' && level >= rules.units.pikeman.buildingLevel && <Recruit state={state} busy={busy} onRecruit={onRecruit} />}
       {building === 'walls' && (
         <Pressable accessibilityRole="button" onPress={onMist} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
           <Text style={styles.linkText}>{'See this Sunday’s Mist forecast ›'}</Text>
@@ -357,10 +318,9 @@ export default function KingdomScreen() {
     if (r.ok) setOpen(null);
   }
 
-  async function recruit(count: number) {
-    setNotice(null);
+  async function recruit(count: number): Promise<string | null> {
     const r = await run(() => recruitPikemen(count));
-    if (r) setNotice(recruitOutcome(r));
+    return r ? recruitOutcome(r) : null;
   }
 
   if (!state) {
