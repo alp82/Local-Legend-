@@ -174,9 +174,29 @@ export const GridLayer = memo(function GridLayer({ data }: { data: string }) {
 });
 
 /**
+ * The painted mines from UI Assets/, used as their map icons (feature property `painted`).
+ * Keyed by `mine-<site subtype>`; see `mineIcon`.
+ */
+const MINE_ICONS = {
+  'mine-sawmill': require('@/assets/map/sawmill-1.png'),
+  'mine-quarry': require('@/assets/map/quarry-1.png'),
+  'mine-gold_mine': require('@/assets/map/gold-mine-1.png'),
+};
+
+/** The painted icon for a mine site, or null to use its placeholder badge. */
+export function mineIcon(subtype: string): string | null {
+  const key = `mine-${subtype}`;
+  return key in MINE_ICONS ? key : null;
+}
+
+/** Painted mines are about 100 dp wide at 1x; this shows them about 40 to 70 dp wide. */
+const PAINTED_SCALE = 0.62;
+
+/**
  * Site icons. Badges are round (places) or square (mines) and anchored at their center
- * (`icon-anchor: center`), so the coordinate is the middle of the badge. Owned sites
- * show their name from z15; silhouettes are faint and nameless.
+ * (`icon-anchor: center`), so the coordinate is the middle of the badge. Mines with a painting
+ * show it instead of a badge. Owned sites show their name from z15; silhouettes are faint and
+ * nameless.
  */
 export const SitesLayer = memo(function SitesLayer({
   data,
@@ -188,6 +208,7 @@ export const SitesLayer = memo(function SitesLayer({
   return (
     <>
       <Images images={OVERLAY_ICONS} />
+      <Images images={MINE_ICONS} />
       <GeoJSONSource
         id="sites"
         data={data}
@@ -203,7 +224,17 @@ export const SitesLayer = memo(function SitesLayer({
           layout={{
             'icon-image': ['get', 'icon'],
             'icon-anchor': 'center',
-            'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.55, 14, 0.8, 16, 1],
+            'icon-size': [
+              'interpolate',
+              ['linear'],
+              ['zoom'],
+              11,
+              ['case', ['get', 'painted'], 0.55 * PAINTED_SCALE * 0.7, 0.55],
+              14,
+              ['case', ['get', 'painted'], 0.8 * PAINTED_SCALE * 0.8, 0.8],
+              16,
+              ['case', ['get', 'painted'], PAINTED_SCALE, 1],
+            ],
             'icon-allow-overlap': ['step', ['zoom'], false, 16, true],
             'symbol-sort-key': ['get', 'rank'],
             'text-field': ['step', ['zoom'], '', 15, ['get', 'label']],

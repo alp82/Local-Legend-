@@ -8,6 +8,7 @@ import {
   DetoursLayer,
   FogLayer,
   GridLayer,
+  mineIcon,
   type MistLevel,
   ParchmentLayer,
   RevealLayer,
@@ -18,6 +19,8 @@ import {
 import { LegendMapLayer } from '@/components/legend-map-layer';
 import { PerfReadout, type PerfStats } from '@/components/perf-readout';
 import { GameHud, todayText } from '@/components/game-hud';
+import { MineCard } from '@/components/mine-card';
+import { mineForSite } from '@/lib/mines';
 import { UI } from '@/components/theme';
 import { useDetours } from '@/hooks/use-detours';
 import { useEconomy } from '@/hooks/use-economy';
@@ -104,11 +107,14 @@ function sitesJson(sites: Site[]): string {
     type: 'FeatureCollection',
     features: sites.filter((s) => MAP_SITE_KINDS.has(s.kind)).map((s) => {
       const owned = s.visibility === 'owned';
+      const painted = s.kind === 'mine' ? mineIcon(s.subtype) : null;
       return {
         type: 'Feature',
         properties: {
           id: s.id,
-          icon: siteType(s.kind, s.subtype).icon,
+          icon: painted ?? siteType(s.kind, s.subtype).icon,
+          painted: painted !== null,
+          subtype: s.subtype,
           type: siteType(s.kind, s.subtype).label,
           kind: s.kind,
           name: s.name,
@@ -133,7 +139,7 @@ function getFakeWorld(center: { lat: number; lng: number }) {
 const NEXT_MIST: Record<MistLevel, MistLevel> = { light: 'full', full: 'off', off: 'light' };
 const MIST_LABEL: Record<MistLevel, string> = { full: 'Mist: Full', light: 'Mist: Light', off: 'Mist: Off' };
 
-type SelectedSite ={ name: string | null; type: string; kind: string; owned: boolean };
+type SelectedSite = { name: string | null; type: string; kind: string; subtype: string; owned: boolean };
 
 export default function MapScreen() {
   const prevClaimed = useRef<TerritoryGeoJSON | null>(null);
@@ -219,6 +225,7 @@ export default function MapScreen() {
       name: typeof p.name === 'string' ? p.name : null,
       type: String(p.type ?? ''),
       kind: String(p.kind ?? ''),
+      subtype: String(p.subtype ?? ''),
       owned: p.vis === 'owned',
     });
   }
@@ -327,6 +334,7 @@ export default function MapScreen() {
 
   const cam = useFollowCamera(cameraRef, canShowLocation);
   const economy = useEconomy();
+  const selectedMine = selected?.kind === 'mine' ? mineForSite(selected.subtype) : null;
   // The map's own controls sit just below the top bar and the button row.
   const insets = useSafeAreaInsets();
   const belowHud = insets.top + HUD_HEIGHT;
@@ -448,7 +456,18 @@ export default function MapScreen() {
             </Pressable>
           )}
 
-          {selected && (
+          {selected && selectedMine && (
+            <MineCard
+              mine={selectedMine}
+              siteName={selected.name}
+              owned={selected.owned}
+              rulerLevel={economy.economy?.rulerLevel ?? 1}
+              balances={economy.economy?.resources}
+              onClose={() => setSelected(null)}
+            />
+          )}
+
+          {selected && !selectedMine && (
             <View style={styles.card}>
               <View style={styles.siteCardRow}>
                 <View style={styles.flex}>
