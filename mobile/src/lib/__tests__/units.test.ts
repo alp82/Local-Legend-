@@ -41,7 +41,7 @@ describe('unitStatus', () => {
   });
 
   it('shows units the server cannot recruit yet as coming soon, with where they will train', () => {
-    for (const id of ['knight', 'battlemage', 'dragon'] as UnitId[]) {
+    for (const id of ['knight', 'battlemage', 'angel'] as UnitId[]) {
       const u = rules.units[id];
       expect(unitStatus(id, kingdom())).toEqual({ kind: 'coming_soon', building: rules.buildings[u.building].name, level: u.buildingLevel });
     }

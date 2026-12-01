@@ -28,7 +28,7 @@ describe('SPOTS', () => {
     expect(new Set(ids).size).toBe(ids.length);
     const placed = new Set<BuildingId>(ids);
     const missing = (Object.keys(rules.buildings) as BuildingId[]).filter((b) => !placed.has(b));
-    expect(missing.sort()).toEqual(['dragonRoost', 'grailWonder', 'orderOfTheDawn']);
+    expect(missing.sort()).toEqual(['dawnGate', 'grailWonder', 'orderOfTheDawn']);
     for (const s of SPOTS) {
       expect(s.x).toBeGreaterThan(0);
       expect(s.x).toBeLessThan(SCENE.width);

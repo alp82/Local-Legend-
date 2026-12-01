@@ -32,6 +32,7 @@ const CARD_PICTURES: Partial<Record<UnitId, ImageSourcePropType>> = {
   archer: require('@/assets/units/archer-card.jpg'),
   knight: require('@/assets/units/knight-card.jpg'),
   battlemage: require('@/assets/units/battlemage-card.jpg'),
+  angel: require('@/assets/units/angel-card.jpg'),
 };
 
 /** Whether a unit has a card to show: painted, or drawn in code around its picture. */
@@ -40,7 +41,7 @@ export function hasUnitCard(unit: UnitId): boolean {
 }
 
 /** A glyph for the portrait of a unit with no picture yet. */
-export const PLAIN_GLYPH: Record<UnitId, string> = { pikeman: '🛡️', archer: '🏹', knight: '🐎', battlemage: '🔥', dragon: '🐉' };
+export const PLAIN_GLYPH: Record<UnitId, string> = { pikeman: '🛡️', archer: '🏹', knight: '🐎', battlemage: '🔥', angel: '🕊️' };
 
 /** The card's frame drawn in code, with the same slots, for a unit whose card isn't painted yet. */
 function PlainFrame({ unit, width, s }: { unit: UnitId; width: number; s: number }) {

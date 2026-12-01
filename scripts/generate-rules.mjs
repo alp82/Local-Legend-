@@ -290,11 +290,11 @@ const BUILDING_IDS = {
   'Trading Post': 'tradingPost',
   "Cartographers' Guild": 'cartographersGuild',
   'Order of the Dawn': 'orderOfTheDawn',
-  'Dragon Roost': 'dragonRoost',
+  'Dawn Gate': 'dawnGate',
   'Grail Wonder': 'grailWonder',
 };
 const MINE_IDS = { 'Gold Mine': 'goldMine', Quarry: 'quarry', Sawmill: 'sawmill' };
-const UNIT_IDS = { Pikeman: 'pikeman', Archer: 'archer', Knight: 'knight', Battlemage: 'battlemage', Dragon: 'dragon' };
+const UNIT_IDS = { Pikeman: 'pikeman', Archer: 'archer', Knight: 'knight', Battlemage: 'battlemage', Angel: 'angel' };
 const SPELL_IDS = { Lure: 'lure', Scry: 'scry', Ward: 'ward', Rally: 'rally', 'Far Sight': 'farSight' };
 const RESOURCES = ['gold', 'wood', 'stone', 'crystal', 'gems'];
 
@@ -319,7 +319,7 @@ const EFFECT_COLUMNS = {
   "Cartographers': new-ground gold bonus": ['cartographersGuild', 'newGroundGoldBonus'],
   'Order: beacons': ['orderOfTheDawn', 'beacons'],
   'Order: beacon radius (m)': ['orderOfTheDawn', 'beaconRadiusM'],
-  'Dragon Roost: dragons/week': ['dragonRoost', 'dragonsPerWeek'],
+  'Dawn Gate: angels/week': ['dawnGate', 'angelsPerWeek'],
 };
 /** Checked against the Building Costs table instead of copied. */
 const EFFECT_COLUMNS_CHECKED = { 'Keep: needs Ruler level': ['keep', 'requiredRulerLevel'] };
@@ -742,10 +742,10 @@ export type BuildingId =
   | 'tradingPost'
   | 'cartographersGuild'
   | 'orderOfTheDawn'
-  | 'dragonRoost'
+  | 'dawnGate'
   | 'grailWonder';
 export type MineId = 'goldMine' | 'quarry' | 'sawmill';
-export type UnitId = 'pikeman' | 'archer' | 'knight' | 'battlemage' | 'dragon';
+export type UnitId = 'pikeman' | 'archer' | 'knight' | 'battlemage' | 'angel';
 export type SpellId = 'lure' | 'scry' | 'ward' | 'rally' | 'farSight';
 /** Terrain under a walked km. Each terrain pays one resource on top of gold. */
 export type Terrain = 'builtUp' | 'park' | 'waterside' | 'hills';
@@ -768,7 +768,7 @@ export interface BuildingEffects {
   tradingPost: { rateImprovement: number; freeTicketsPerWeek: number };
   cartographersGuild: { walkingStripM: number; newGroundGoldBonus: number };
   orderOfTheDawn: { beacons: number; beaconRadiusM: number };
-  dragonRoost: { dragonsPerWeek: number };
+  dawnGate: { angelsPerWeek: number };
   /** The sheet describes the Grail's effects only in text (\`description\`). */
   grailWonder: Record<string, never>;
 }

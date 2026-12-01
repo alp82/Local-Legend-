@@ -32,12 +32,14 @@ export const UNIT_PORTRAITS: Partial<Record<UnitId, ImageSourcePropType>> = {
   archer: require('@/assets/units/archer-portrait.jpg'),
   knight: require('@/assets/units/knight-portrait.jpg'),
   battlemage: require('@/assets/units/battlemage-portrait.jpg'),
+  angel: require('@/assets/units/angel-portrait.jpg'),
 };
 export const UNIT_THUMBS: Partial<Record<UnitId, ImageSourcePropType>> = {
   pikeman: require('@/assets/units/pikeman-thumb.jpg'),
   archer: require('@/assets/units/archer-thumb.jpg'),
   knight: require('@/assets/units/knight-thumb.jpg'),
   battlemage: require('@/assets/units/battlemage-thumb.jpg'),
+  angel: require('@/assets/units/angel-thumb.jpg'),
 };
 const UNIT_EMBLEMS: Partial<Record<UnitId, ImageSourcePropType>> = {
   pikeman: require('@/assets/units/pikeman-emblem.png'),

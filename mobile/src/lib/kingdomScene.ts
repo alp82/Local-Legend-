@@ -21,7 +21,7 @@ export type Spot = {
  * Nine fenced plots for nine buildings, plus the painted Keep and gate. Earlier unlocks sit
  * closer to the path from the gate; the mockup's placements are kept where it had them
  * (Treasury top left, Mage Guild's dome top right, Stable on the right). The Archery Range has
- * the far top-right plot; the Order of the Dawn, Dragon Roost and Grail (Ruler 20+) get theirs
+ * the far top-right plot; the Order of the Dawn, Dawn Gate and Grail (Ruler 20+) get theirs
  * when the scene grows.
  */
 export const SPOTS: Spot[] = [
@@ -77,6 +77,6 @@ export const BUILDING_BLURBS: Record<BuildingId, string> = {
   tradingPost: 'Trade one resource for another with the game.',
   cartographersGuild: 'Widens the strip of land you claim as you walk.',
   orderOfTheDawn: 'Raises beacons at places you visit every week, keeping the Mist away from them.',
-  dragonRoost: 'Home of the realm’s mightiest defenders.',
+  dawnGate: 'Where Angels descend to guard the realm. The Mist grows weaker while one is home.',
   grailWonder: 'The legendary wonder at the end of the road.',
 };
