@@ -36,10 +36,10 @@ export const UNIT_INFO: Record<UnitId, UnitInfo> = {
     passive: null,
     joke: 'Nine years studying fire. Mostly uses it to dry socks.',
   },
-  dragon: {
-    type: 'Legendary',
+  angel: {
+    type: 'Light',
     passive: null,
-    joke: 'Technically a pet. Do not tell the Treasury what it eats.',
+    joke: 'Came down from the heavens to defend your kingdom. Still surprised by the potholes.',
   },
 };
 

@@ -174,7 +174,6 @@ const UNIT_ART = {
   archer: { file: 'Unit - Archer.png', portrait: [150, 0, 840, 949], thumb: [290, 0, 400, 400], card: [60, 0, 980, 725] },
   battlemage: { file: 'Unit - Battlemage.png', portrait: [110, 0, 890, 1006], thumb: [340, 10, 400, 400], card: [80, 0, 960, 711] },
   knight: { file: 'Unit - Knight.png', portrait: [40, 0, 1020, 1152], thumb: [300, 30, 400, 400], card: [0, 0, 1086, 804] },
-  // The Angel isn't in the economy sheet yet (it has a Dragon); its art is ready for when it is.
   angel: { file: 'Unit - Angel.png', portrait: [20, 0, 1040, 1175], thumb: [360, 100, 440, 440], card: [0, 40, 1086, 804] },
 };
 /** Sizes in dp at 1x: the portrait fills the frame's art area above the laurels (322 × 364 template px). */

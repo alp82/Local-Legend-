@@ -22,10 +22,10 @@ export type BuildingId =
   | 'tradingPost'
   | 'cartographersGuild'
   | 'orderOfTheDawn'
-  | 'dragonRoost'
+  | 'dawnGate'
   | 'grailWonder';
 export type MineId = 'goldMine' | 'quarry' | 'sawmill';
-export type UnitId = 'pikeman' | 'archer' | 'knight' | 'battlemage' | 'dragon';
+export type UnitId = 'pikeman' | 'archer' | 'knight' | 'battlemage' | 'angel';
 export type SpellId = 'lure' | 'scry' | 'ward' | 'rally' | 'farSight';
 /** Terrain under a walked km. Each terrain pays one resource on top of gold. */
 export type Terrain = 'builtUp' | 'park' | 'waterside' | 'hills';
@@ -48,7 +48,7 @@ export interface BuildingEffects {
   tradingPost: { rateImprovement: number; freeTicketsPerWeek: number };
   cartographersGuild: { walkingStripM: number; newGroundGoldBonus: number };
   orderOfTheDawn: { beacons: number; beaconRadiusM: number };
-  dragonRoost: { dragonsPerWeek: number };
+  dawnGate: { angelsPerWeek: number };
   /** The sheet describes the Grail's effects only in text (`description`). */
   grailWonder: Record<string, never>;
 }
@@ -1694,10 +1694,10 @@ export const rules: Rules = {
         }
       ]
     },
-    "dragonRoost": {
-      "id": "dragonRoost",
-      "name": "Dragon Roost",
-      "description": "Dragons: 1, 2 or 3 a week.",
+    "dawnGate": {
+      "id": "dawnGate",
+      "name": "Dawn Gate",
+      "description": "Angels: 1, 2 or 3 a week.",
       "unlockRulerLevel": 25,
       "maxLevel": 3,
       "startLevel": 0,
@@ -1715,7 +1715,7 @@ export const rules: Rules = {
           "requiredKeepLevel": 1,
           "requiredRulerLevel": 25,
           "effects": {
-            "dragonsPerWeek": 1
+            "angelsPerWeek": 1
           }
         },
         {
@@ -1731,7 +1731,7 @@ export const rules: Rules = {
           "requiredKeepLevel": 2,
           "requiredRulerLevel": 25,
           "effects": {
-            "dragonsPerWeek": 2
+            "angelsPerWeek": 2
           }
         },
         {
@@ -1747,7 +1747,7 @@ export const rules: Rules = {
           "requiredKeepLevel": 3,
           "requiredRulerLevel": 25,
           "effects": {
-            "dragonsPerWeek": 3
+            "angelsPerWeek": 3
           }
         }
       ]
@@ -2160,10 +2160,10 @@ export const rules: Rules = {
       },
       "power": 15
     },
-    "dragon": {
-      "id": "dragon",
-      "name": "Dragon",
-      "building": "dragonRoost",
+    "angel": {
+      "id": "angel",
+      "name": "Angel",
+      "building": "dawnGate",
       "buildingLevel": 1,
       "recruitsPerWeek": 1,
       "cost": {

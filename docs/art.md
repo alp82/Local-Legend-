@@ -94,7 +94,7 @@ stays a flat, see-through tint: it's the design's thinner "seen" fog.
 ### Art still missing
 
 - **Order of the Dawn**: no painting yet, and no plot: the Archery Range has it. It gets one,
-  with the Dragon Roost and the Grail, when the scene grows.
+  with the Dawn Gate and the Grail, when the scene grows.
 - **Walls**: the wall and gate painted into the scene stand for them. The level shows on the gate.
 - **Tab icons and the portrait**: they're cut from the mockup. Separate exports would be
   sharper.
@@ -169,10 +169,11 @@ sky and castles from the kingdom painting, so every unit looks alike everywhere:
 - **portrait** (head to waist): the unit screen's gold frame, above its laurels and shield;
 - **thumb** (head and shoulders): the building screens' "Trained here" rows, in a gold frame;
 - **card** (wider): the Army tab's card for a unit without a painted card (Archer, Knight,
-  Battlemage). The Pikeman keeps its painted card.
+  Battlemage, Angel). The Pikeman keeps its painted card.
 
-The crop boxes are in `UNIT_ART` in the script. The Angel's art is cut too, but the economy sheet
-has a Dragon (Dragon Roost) as its fifth unit, not an Angel, so the app doesn't show it yet.
+The crop boxes are in `UNIT_ART` in the script. The fifth unit line is the Angels, trained at the
+Dawn Gate, as in the design document. The economy sheet called them Dragons (Dragon Roost) until
+the Angel art arrived; migration `20261201032900_angels.sql` renames any saved rows.
 
 ### Unit cards and recruiting
 
@@ -193,10 +194,10 @@ with one set of rules. Two places open it:
 
 A unit you can recruit but whose card isn't painted yet (the Archer, for now) gets a card frame
 drawn in code with the same slots. Units the server can't recruit yet (Knights, Battlemages,
-Dragons) show as locked cards.
+Angels) show their card with a badge saying what unlocks them.
 
 **Where units train:** Pikemen, Knights and Battlemages at the Barracks (levels 1, 5 and 7),
-Archers at the Archery Range (level 1), Dragons at the Dragon Roost. The Archery Range is the
+Archers at the Archery Range (level 1), Angels at the Dawn Gate. The Archery Range is the
 design document's own building (section 9): 1,400 gold, 9 wood and 8 stone, three levels, from
 Ruler level 7.
 
