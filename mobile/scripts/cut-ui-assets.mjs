@@ -12,11 +12,13 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { circleMask, crop, cutNavy, cutWhite, readPng, resize, square, trim, writePng } from './png.mjs';
+import { circleMask, crop, cutNavy, cutWhite, featherEllipse, readPng, resize, square, trim, writePng } from './png.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const art = join(root, '..', 'UI Assets');
 const MOCKUP = 'Inside castle view - with building.png';
+const UNIT_EXAMPLE = 'Example - unit screen.png';
+const BUILDING_EXAMPLE = 'Example - building screen.png';
 
 const cutout = (i) => trim(cutWhite(i));
 /** Square icons: [source file, size in dp at 1x, prepare(image) → square image]. */
@@ -35,6 +37,21 @@ const ICONS = {
   'tab-chronicle': [MOCKUP, 34, (i) => square(trim(cutNavy(crop(i, 859, 107, 50, 33))))],
   // The face inside the portrait's gold frame.
   'ruler-portrait': [MOCKUP, 60, (i) => circleMask(crop(i, 34, 16, 100, 100))],
+  // Icons for the unit and building screens, cut from the filled-in examples (1086 × 1448 and
+  // 1024 × 1536), which have no separate files for them.
+  'icon-swords': [UNIT_EXAMPLE, 32, (i) => square(trim(cutNavy(crop(i, 515, 398, 70, 66))))],
+  'icon-shield': [UNIT_EXAMPLE, 32, (i) => square(trim(cutNavy(crop(i, 782, 400, 60, 64))))],
+  'icon-castle': [UNIT_EXAMPLE, 32, (i) => square(trim(cutNavy(crop(i, 518, 512, 62, 62))))],
+  'icon-calendar': [UNIT_EXAMPLE, 32, (i) => square(trim(cutNavy(crop(i, 146, 826, 52, 54))))],
+  'icon-hourglass': [UNIT_EXAMPLE, 32, (i) => square(trim(cutNavy(crop(i, 700, 826, 46, 54))))],
+  'icon-coins': [UNIT_EXAMPLE, 32, (i) => square(trim(cutNavy(crop(i, 366, 1112, 80, 70))))],
+};
+
+/** Unit portraits, cut from the examples with their gold frames: [source, crop box, size in dp]. */
+const PORTRAITS = {
+  'pikeman-portrait': [UNIT_EXAMPLE, [92, 192, 362, 416], [161, 185]],
+  'pikeman-thumb': [BUILDING_EXAMPLE, [100, 1252, 166, 164], [74, 73]],
+  'pikeman-emblem': [UNIT_EXAMPLE, [896, 188, 86, 104], [40, 48]],
 };
 
 /** Painted scenes: [output name, source file]. Each is resized by SCENE_SCALE. */
@@ -108,6 +125,21 @@ mkdirSync(uiDir, { recursive: true });
 for (const [name, [file, size, prepare]] of Object.entries(ICONS)) {
   write(uiDir, name, prepare(source(file)), size, size);
   console.log(`ui/${name}: ${size} dp`);
+}
+
+// The Walls are painted into the kingdom scene, so their building screen shows the gate cut
+// from it, fading out at the edges.
+{
+  const gate = featherEllipse(crop(source('Inside castle view - clean.png'), 150, 1150, 480, 360), 0.55);
+  write(join(root, 'assets', 'kingdom'), 'walls-gate', gate, 160, 120);
+  console.log('kingdom/walls-gate: 160 × 120 dp');
+}
+
+const unitsDir = join(root, 'assets', 'units');
+mkdirSync(unitsDir, { recursive: true });
+for (const [name, [file, [x, y, w, h], [w1, h1]]] of Object.entries(PORTRAITS)) {
+  write(unitsDir, name, crop(source(file), x, y, w, h), w1, h1);
+  console.log(`units/${name}: ${w1} × ${h1} dp`);
 }
 
 for (const [folder, list] of Object.entries(SCENES)) {

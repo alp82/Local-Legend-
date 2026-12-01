@@ -1,6 +1,7 @@
 // A full-screen building view on a painted background (UI Assets/Building screen - *.png): the
 // building stands on the plaza at the top, and its details fill the framed panel below.
-// Two looks are being tried side by side: 'terrace' (Treasury) and 'balcony' (Barracks).
+// The Treasury uses it ('terrace'); the buildings that fight the Mist use the combat building
+// screen (components/combat-building-screen.tsx) instead.
 //
 // Each background is cut into a top, a plain middle and a bottom slice (assets/kingdom/screens/).
 // The middle stretches to the phone's height, so the painted top and the frame's corners keep
@@ -27,7 +28,7 @@ import type { CardAction } from './building-card';
 import { RESOURCES } from './game-hud';
 import { UI } from './theme';
 
-export type ScreenTheme = 'terrace' | 'balcony';
+export type ScreenTheme = 'terrace';
 
 const W = 941;
 const TOP_H = 1100;
@@ -57,15 +58,6 @@ const THEMES: Record<
     panelTop: 800,
     panelBottom: 100,
     color: '#1C2749',
-  },
-  balcony: {
-    top: require('@/assets/kingdom/screens/balcony-top.jpg'),
-    mid: require('@/assets/kingdom/screens/balcony-mid.jpg'),
-    bottom: require('@/assets/kingdom/screens/balcony-bottom.jpg'),
-    plaza: { x: 490, y: 515 },
-    panelTop: 830,
-    panelBottom: 110,
-    color: '#1B2548',
   },
 };
 

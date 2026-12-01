@@ -286,6 +286,22 @@ export function resize(img, width, height) {
   return { width, height, data: out };
 }
 
+/** Fades the image out toward a centered ellipse's edge: fully opaque inside `inner` (0..1 of the radius). */
+export function featherEllipse(img, inner = 0.6) {
+  const { width: w, height: h } = img;
+  const out = Buffer.from(img.data);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const dx = (x + 0.5 - w / 2) / (w / 2);
+      const dy = (y + 0.5 - h / 2) / (h / 2);
+      const d = Math.hypot(dx, dy);
+      const k = d <= inner ? 1 : Math.max(0, 1 - (d - inner) / (1 - inner));
+      out[(y * w + x) * 4 + 3] = Math.round(out[(y * w + x) * 4 + 3] * k * k * (3 - 2 * k));
+    }
+  }
+  return { width: w, height: h, data: out };
+}
+
 /** Makes everything outside a centered circle transparent, with a 1 px soft edge. */
 export function circleMask(img) {
   const { width: w, height: h } = img;

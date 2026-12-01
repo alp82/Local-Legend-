@@ -5,16 +5,17 @@
 // bar give the day's construction and the Mist's forecast, which opens the weekly Mist surge.
 
 import { type ReactNode, useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, type ImageSourcePropType, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BuildingCard } from '@/components/building-card';
 import { BuildingScreen, type ScreenStat, type ScreenTheme } from '@/components/building-screen';
+import { type CombatRow, CombatBuildingScreen, type CombatStat, SCREEN_ICONS } from '@/components/combat-building-screen';
 import { GameHud, RESOURCES } from '@/components/game-hud';
 import { BUILDING_ART, KingdomScene } from '@/components/kingdom-scene';
 import { UI } from '@/components/theme';
-import { UnitRows } from '@/components/unit-list';
-import { UnitView } from '@/components/unit-view';
+import { PLAIN_GLYPH } from '@/components/unit-card';
+import { UNIT_THUMBS, UnitScreen } from '@/components/unit-screen';
 import { useKingdom } from '@/hooks/use-kingdom';
 import { timeOf } from '@/lib/format';
 import { artTier, formatResources, nextLevel, type Blocker, weeklyRecruits } from '@/lib/kingdom';
@@ -28,7 +29,7 @@ import {
 } from '@/lib/kingdomApi';
 import { BUILDING_BLURBS, isPlot, SCENE, SPOTS, spotState, type SpotState } from '@/lib/kingdomScene';
 import { type BuildingId, rules, type UnitId } from '@/lib/rules.generated';
-import { recruitOutcome, unitPlural } from '@/lib/units';
+import { garrisonOf, isRecruitable, recruitOutcome, unitPlural, unitStatus } from '@/lib/units';
 import { isThisWeeksResult, surgeSummary, type Surge } from '@/lib/surge';
 
 /** The painting's sky, shown above it when the scene is pushed down to clear the top bar. */
@@ -126,15 +127,76 @@ function unitsTrainedAt(building: BuildingId): UnitId[] {
     .sort((a, b) => rules.units[a].buildingLevel - rules.units[b].buildingLevel);
 }
 
-/**
- * Buildings shown full screen on a painted background instead of the card (a look being tried).
- * The buildings that train units use the balcony, with their units listed under "Trained here".
- */
-const SCREEN_THEMES: Partial<Record<BuildingId, ScreenTheme>> = { treasury: 'terrace', barracks: 'balcony', archeryRange: 'balcony' };
+/** The Treasury keeps its full-screen terrace look. */
+const SCREEN_THEMES: Partial<Record<BuildingId, ScreenTheme>> = { treasury: 'terrace' };
+
+/** Buildings that fight the Mist open the combat building screen (UI Assets/Template - building screen.png). */
+const COMBAT: Partial<Record<BuildingId, ImageSourcePropType>> = {
+  barracks: SCREEN_ICONS.swords,
+  archeryRange: SCREEN_ICONS.swords,
+  walls: SCREEN_ICONS.shield,
+  watchtower: SCREEN_ICONS.castle,
+};
+
+const WALLS_GATE = require('@/assets/kingdom/walls-gate.png');
+
+/** What a combat building does at `level` and at `nextLvl`. A building not built yet previews level 1. */
+function combatStats(building: BuildingId, level: number, nextLvl: number | null): CombatStat[] {
+  const units = unitsTrainedAt(building);
+  if (units.length > 0) {
+    return units
+      .filter((u) => rules.units[u].buildingLevel <= Math.max(level, nextLvl ?? 1))
+      .map((u) => ({
+        label: `${unitPlural(u)} a week`,
+        now: String(weeklyRecruits(u, level)),
+        next: nextLvl ? String(weeklyRecruits(u, nextLvl)) : null,
+      }));
+  }
+  if (building === 'walls') {
+    const def = (l: number) => (l > 0 ? fmt.format(rules.buildings.walls.levels[l - 1].effects.defense) : '0');
+    return [{ label: 'Defense against the Mist', now: def(level), next: nextLvl ? def(nextLvl) : null }];
+  }
+  if (building === 'watchtower') {
+    const fx = (l: number) => rules.buildings.watchtower.levels[l - 1].effects;
+    const preview = nextLvl ?? (level === 0 ? 1 : null);
+    const pct = (v: number) => `+${Math.round(v * 100)}%`;
+    return [
+      { label: 'Detour offers a day', now: level > 0 ? String(fx(level).offersPerDay) : '—', next: preview ? String(fx(preview).offersPerDay) : null },
+      { label: 'Surge defense', now: level > 0 ? pct(fx(level).defenseBonus) : '—', next: preview ? pct(fx(preview).defenseBonus) : null },
+    ];
+  }
+  return [];
+}
+
+/** The rows under Upgrade: the units a building trains, each opening its own screen. */
+function unitRows(building: BuildingId, kingdom: KingdomState['kingdom'], onOpen: (unit: UnitId) => void): CombatRow[] {
+  return unitsTrainedAt(building).map((id) => {
+    const status = unitStatus(id, kingdom);
+    const available = isRecruitable(id) ? (kingdom.recruits[id]?.available ?? 0) : 0;
+    return {
+      key: id,
+      title: rules.units[id].name,
+      thumb: UNIT_THUMBS[id] ?? null,
+      glyph: PLAIN_GLYPH[id],
+      pills: [
+        { icon: SCREEN_ICONS.swords, text: `Power ${rules.units[id].power}` },
+        { icon: SCREEN_ICONS.shield, text: `${garrisonOf(id, kingdom)} in garrison` },
+      ],
+      note:
+        status.kind === 'ready'
+          ? `${available} ready to recruit`
+          : status.kind === 'locked'
+            ? `${status.building} level ${status.level} needed`
+            : `${status.building} level ${status.level} · coming soon`,
+      ready: status.kind === 'ready',
+      onPress: () => onOpen(id),
+    };
+  });
+}
 
 const fmt = new Intl.NumberFormat('en-US');
 
-/** What the building does now and at its next level, for the full-screen view. */
+/** What the Treasury holds now and at its next level, for its terrace screen. */
 function buildingStats(building: BuildingId, level: number, nextLvl: number | null): ScreenStat[] {
   if (building === 'treasury') {
     const caps = (l: number) => (l > 0 ? rules.buildings.treasury.levels[l - 1].effects : null);
@@ -150,15 +212,7 @@ function buildingStats(building: BuildingId, level: number, nextLvl: number | nu
       };
     });
   }
-  // Units a week for each unit the building trains that it has unlocked (or unlocks next). The
-  // garrison shows in the "Trained here" list below.
-  return unitsTrainedAt(building)
-    .filter((u) => rules.units[u].buildingLevel <= Math.max(level, nextLvl ?? 0))
-    .map((u) => ({
-      label: `${unitPlural(u)} a week`,
-      now: String(weeklyRecruits(u, level)),
-      next: nextLvl ? String(weeklyRecruits(u, nextLvl)) : null,
-    }));
+  return [];
 }
 
 /** The building's card: its painting, Lv. N → Lv. N+1, the cost, and Build or Upgrade. */
@@ -210,8 +264,56 @@ function KingdomBuildingCard({
       ? undefined
       : { label: level === 0 ? 'Build' : 'Upgrade', onPress: () => onBuild(next.level), disabled: busy || next.blocker !== null };
 
-  // Trying two full-screen looks: the Treasury on the terrace; the Barracks and Archery Range on
-  // the balcony.
+  const combatIcon = COMBAT[building];
+  if (combatIcon) {
+    let levelFrom: string;
+    let levelTo: string;
+    if (spot.kind === 'locked') [levelFrom, levelTo] = spot.reason === 'ruler_level' ? ['Locked', `Ruler ${spot.required}`] : ['Lv 0', 'Soon'];
+    else if (!next) [levelFrom, levelTo] = [`Lv ${level}`, 'MAX'];
+    else if (level === 0) [levelFrom, levelTo] = ['Empty', 'Lv 1'];
+    else [levelFrom, levelTo] = [`Lv ${level}`, `Lv ${next.level}`];
+    const surge = state.surge.next;
+    const rows: CombatRow[] =
+      building === 'walls'
+        ? [
+            {
+              key: 'mist',
+              title: 'This Sunday’s surge',
+              glyph: '⚔️',
+              pills: surge.notYet
+                ? [{ icon: SCREEN_ICONS.shield, text: 'First surge next week' }]
+                : [
+                    { icon: SCREEN_ICONS.swords, text: `Mist ${Math.round(surge.strength)}` },
+                    { icon: SCREEN_ICONS.shield, text: `You ${Math.round(surge.defense)}` },
+                  ],
+              note: surge.notYet ? 'Tap for the forecast and Rest' : surge.held ? 'Your defense would hold' : 'The Mist would break through',
+              ready: !surge.notYet && surge.held,
+              onPress: onMist,
+            },
+          ]
+        : unitRows(building, state.kingdom, setUnit);
+    return (
+      <CombatBuildingScreen
+        onClose={onClose}
+        title={def.name}
+        levelFrom={levelFrom}
+        levelTo={levelTo}
+        art={building === 'walls' ? WALLS_GATE : BUILDING_ART[building]?.[artTier(Math.max(1, next?.level ?? level), def.maxLevel)]}
+        icon={combatIcon}
+        stats={combatStats(building, level, next?.level ?? null)}
+        cost={cost}
+        balances={state.resources}
+        xp={xp}
+        action={action}
+        hint={hint}
+        rowsTitle={unitsTrainedAt(building).length > 0 ? 'TRAINED HERE' : undefined}
+        rows={rows}
+        overlay={unit && <UnitScreen unit={unit} state={state} busy={busy} onRecruit={onRecruit} onClose={() => setUnit(null)} />}
+      />
+    );
+  }
+
+  // The Treasury keeps its full-screen terrace look.
   const screenTheme = SCREEN_THEMES[building];
   if (screenTheme) {
     return (
@@ -228,14 +330,7 @@ function KingdomBuildingCard({
         xp={xp}
         action={action}
         hint={hint}
-        overlay={unit && <UnitView unit={unit} state={state} busy={busy} onRecruit={onRecruit} onClose={() => setUnit(null)} />}>
-        {unitsTrainedAt(building).length > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.subtitle}>Trained here</Text>
-            <UnitRows units={unitsTrainedAt(building)} kingdom={state.kingdom} onOpen={setUnit} />
-          </View>
-        )}
-      </BuildingScreen>
+      />
     );
   }
 
