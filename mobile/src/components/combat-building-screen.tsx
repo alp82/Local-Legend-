@@ -242,7 +242,9 @@ export function CombatBuildingScreen({
                   onPress={row.onPress}
                   style={({ pressed }) => [styles.row, { height: rowH, borderRadius: 26 * s, padding: 20 * s, gap: 26 * s }, pressed && styles.pressed]}>
                   {row.thumb ? (
-                    <Image source={row.thumb} style={{ width: 150 * s, height: 150 * s }} />
+                    <View style={[styles.thumbFrame, { width: 150 * s, height: 150 * s, borderRadius: 14 * s, overflow: 'hidden' }]}>
+                      <Image source={row.thumb} style={{ width: '100%', height: '100%' }} />
+                    </View>
                   ) : (
                     <View style={[styles.thumbFrame, styles.center, { width: 150 * s, height: 150 * s, borderRadius: 14 * s }]}>
                       <Text style={{ fontSize: f(70) }}>{row.glyph ?? '❔'}</Text>

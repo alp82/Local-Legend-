@@ -26,7 +26,20 @@ const SLOTS = {
 const INK = '#3D2B1F';
 const CREAM = '#F6E7C1';
 
-/** A glyph for the portrait of a unit whose card isn't painted yet. */
+/** The unit's picture for a card drawn in code (scripts/cut-ui-assets.mjs). */
+const CARD_PICTURES: Partial<Record<UnitId, ImageSourcePropType>> = {
+  pikeman: require('@/assets/units/pikeman-card.jpg'),
+  archer: require('@/assets/units/archer-card.jpg'),
+  knight: require('@/assets/units/knight-card.jpg'),
+  battlemage: require('@/assets/units/battlemage-card.jpg'),
+};
+
+/** Whether a unit has a card to show: painted, or drawn in code around its picture. */
+export function hasUnitCard(unit: UnitId): boolean {
+  return !!UNIT_CARD_ART[unit] || !!CARD_PICTURES[unit];
+}
+
+/** A glyph for the portrait of a unit with no picture yet. */
 export const PLAIN_GLYPH: Record<UnitId, string> = { pikeman: '🛡️', archer: '🏹', knight: '🐎', battlemage: '🔥', dragon: '🐉' };
 
 /** The card's frame drawn in code, with the same slots, for a unit whose card isn't painted yet. */
@@ -34,9 +47,15 @@ function PlainFrame({ unit, width, s }: { unit: UnitId; width: number; s: number
   const slot = (b: { x: number; y: number; w: number; h: number }) => ({ position: 'absolute' as const, left: b.x * s, top: b.y * s, width: b.w * s, height: b.h * s });
   return (
     <View style={[styles.plain, { width, height: CARD.height * s, borderRadius: 40 * s, borderWidth: Math.max(2, 10 * s) }]}>
-      <View style={[styles.portrait, { left: 70 * s, top: 70 * s, right: 70 * s, height: 700 * s, borderRadius: 30 * s }]}>
-        <Text style={{ fontSize: 260 * s }}>{PLAIN_GLYPH[unit]}</Text>
-        <Text style={[styles.soon, { fontSize: Math.max(8, 30 * s) }]}>Card painting coming soon</Text>
+      <View style={[styles.portrait, { left: 70 * s, top: 70 * s, right: 70 * s, height: 700 * s, borderRadius: 30 * s, overflow: 'hidden' }]}>
+        {CARD_PICTURES[unit] ? (
+          <Image source={CARD_PICTURES[unit]} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+        ) : (
+          <>
+            <Text style={{ fontSize: 260 * s }}>{PLAIN_GLYPH[unit]}</Text>
+            <Text style={[styles.soon, { fontSize: Math.max(8, 30 * s) }]}>Card painting coming soon</Text>
+          </>
+        )}
       </View>
       <View style={[slot(SLOTS.ribbon), styles.plainRibbon, { borderRadius: 16 * s }]} />
       <View style={[slot(SLOTS.left), styles.plainBox, { borderRadius: 16 * s }]} />

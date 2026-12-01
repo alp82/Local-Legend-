@@ -1,7 +1,7 @@
 // The Army tab: your unit cards, and your garrison's power against this Sunday's surge. Units
-// with a painted card show it; the others are locked cards until they're painted and the game
-// can recruit them. Tapping a card opens the unit's screen with recruiting (components/unit-screen.tsx),
-// the same view the Barracks opens.
+// with a painted card show it; the others get a card drawn around their picture, or a locked card
+// with no art yet, and units you can't recruit yet carry a badge saying why. Tapping a card opens
+// the unit's screen with recruiting (components/unit-screen.tsx), the same view the Barracks opens.
 
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -9,7 +9,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GameHud } from '@/components/game-hud';
 import { UI } from '@/components/theme';
-import { UNIT_CARD_ART, UnitCard } from '@/components/unit-card';
+import { hasUnitCard, UnitCard } from '@/components/unit-card';
 import { UnitScreen } from '@/components/unit-screen';
 import { useKingdom } from '@/hooks/use-kingdom';
 import { recruitUnits } from '@/lib/kingdomApi';
@@ -66,8 +66,14 @@ export default function ArmyScreen() {
         <View style={styles.grid}>
           {UNITS.map((id) => {
             const status = unitStatus(id, k);
-            // Painted cards always show; a unit you can recruit gets a drawn card until it has one.
-            const hasCard = !!UNIT_CARD_ART[id] || status.kind === 'ready';
+            // Every unit with art shows its card; one you can't recruit yet carries a badge saying why.
+            const hasCard = hasUnitCard(id);
+            const badge =
+              status.kind === 'locked'
+                ? `🔒 Needs ${status.building}`
+                : status.kind === 'coming_soon'
+                  ? `🔒 ${status.building} Lv ${status.level} · soon`
+                  : null;
             return (
               <Pressable
                 key={id}
@@ -76,7 +82,16 @@ export default function ArmyScreen() {
                 onPress={() => setOpen(id)}
                 style={({ pressed }) => [pressed && styles.pressed]}>
                 {hasCard ? (
-                  <UnitCard unit={id} garrison={garrisonOf(id, k)} width={cardW} />
+                  <View>
+                    <UnitCard unit={id} garrison={garrisonOf(id, k)} width={cardW} />
+                    {badge && (
+                      <View style={styles.badge} pointerEvents="none">
+                        <Text style={styles.badgeText} numberOfLines={1}>
+                          {badge}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
                 ) : (
                   <LockedCard
                     unit={id}
@@ -133,6 +148,19 @@ const styles = StyleSheet.create({
     gap: 4,
     padding: 10,
   },
+  badge: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    right: 8,
+    alignItems: 'center',
+    paddingVertical: 4,
+    borderRadius: 10,
+    backgroundColor: 'rgba(14,20,40,0.85)',
+    borderWidth: 1,
+    borderColor: 'rgba(201,161,74,0.6)',
+  },
+  badgeText: { color: UI.text, fontSize: 11, fontWeight: '700' },
   lockIcon: { fontSize: 30, opacity: 0.7 },
   lockedName: { color: UI.text, fontSize: 17, fontWeight: '800' },
   lockedType: { color: UI.gold, fontSize: 12, fontWeight: '700', letterSpacing: 1 },

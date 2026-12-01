@@ -12,7 +12,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { circleMask, crop, cutNavy, cutWhite, featherEllipse, readPng, resize, square, trim, writePng } from './png.mjs';
+import { circleMask, cover, crop, cutNavy, cutWhite, dim, fadeBottom, featherEllipse, over, readPng, resize, square, trim, writePng } from './png.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const art = join(root, '..', 'UI Assets');
@@ -49,8 +49,6 @@ const ICONS = {
 
 /** Unit portraits, cut from the examples with their gold frames: [source, crop box, size in dp]. */
 const PORTRAITS = {
-  'pikeman-portrait': [UNIT_EXAMPLE, [92, 192, 362, 416], [161, 185]],
-  'pikeman-thumb': [BUILDING_EXAMPLE, [100, 1252, 166, 164], [74, 73]],
   'pikeman-emblem': [UNIT_EXAMPLE, [896, 188, 86, 104], [40, 48]],
 };
 
@@ -113,6 +111,32 @@ function write(dir, name, image, w1, h1) {
   }
 }
 
+// Opaque pictures (the unit art over its backdrop) are far smaller as JPEG. Node has no JPEG
+// encoder, so this uses jimp-compact, which Expo's tooling already installs (it's in
+// package-lock.json). Without node_modules it falls back to PNG.
+let Jimp = null;
+try {
+  const m = await import('jimp-compact');
+  Jimp = m.default ?? m;
+} catch {
+  console.warn('jimp-compact not found (run npm install in mobile/): writing unit pictures as PNG.');
+}
+
+/** Like `write`, but JPEG when jimp-compact is there. Returns the extension written. */
+async function writePicture(dir, name, image, w1, h1) {
+  if (!Jimp) {
+    write(dir, name, image, w1, h1);
+    return 'png';
+  }
+  for (const scale of [1, 2, 3]) {
+    const suffix = scale === 1 ? '' : `@${scale}x`;
+    const px = resize(image, w1 * scale, h1 * scale);
+    const jpg = await new Jimp({ data: px.data, width: px.width, height: px.height }).quality(84).getBufferAsync(Jimp.MIME_JPEG);
+    writeFileSync(join(dir, `${name}${suffix}.jpg`), jpg);
+  }
+  return 'jpg';
+}
+
 const sources = new Map();
 function source(file) {
   if (!sources.has(file)) sources.set(file, readPng(readFileSync(join(art, file))));
@@ -136,6 +160,45 @@ for (const [name, [file, size, prepare]] of Object.entries(ICONS)) {
 }
 
 const unitsDir = join(root, 'assets', 'units');
+
+// Unit art (UI Assets/Unit - *.png, 1086 × 1448 with transparent backgrounds), cut three ways so
+// every unit looks the same everywhere: each crop of the figure stands over the sky and castles
+// of the kingdom painting, dimmed so the figure stands out.
+//   portrait: the unit screen's gold frame, above its laurels (the bottom fades into its navy);
+//   thumb: the square in a building's "Trained here" rows;
+//   card: the Army tab's card for a unit without a painted card.
+// Boxes are [x, y, w, h] in the unit's image, chosen to frame head to waist (portrait, card) or
+// head and shoulders (thumb).
+const UNIT_ART = {
+  pikeman: { file: 'Unit - Pikeman.png', portrait: [60, 0, 980, 1107], thumb: [250, 80, 580, 580], card: [0, 0, 1086, 804] },
+  archer: { file: 'Unit - Archer.png', portrait: [150, 0, 840, 949], thumb: [290, 0, 400, 400], card: [60, 0, 980, 725] },
+  battlemage: { file: 'Unit - Battlemage.png', portrait: [110, 0, 890, 1006], thumb: [340, 10, 400, 400], card: [80, 0, 960, 711] },
+  knight: { file: 'Unit - Knight.png', portrait: [40, 0, 1020, 1152], thumb: [300, 30, 400, 400], card: [0, 0, 1086, 804] },
+  // The Angel isn't in the economy sheet yet (it has a Dragon); its art is ready for when it is.
+  angel: { file: 'Unit - Angel.png', portrait: [20, 0, 1040, 1175], thumb: [360, 100, 440, 440], card: [0, 40, 1086, 804] },
+};
+/** Sizes in dp at 1x: the portrait fills the frame's art area above the laurels (322 × 364 template px). */
+const UNIT_SIZES = { portrait: [161, 182], thumb: [74, 74], card: [180, 133] };
+const PANEL_NAVY = [10, 29, 58];
+{
+  const sky = source('Inside castle view - clean.png');
+  const backdrop = crop(sky, 0, 0, 941, 520);
+  const dir = join(root, 'assets', 'units');
+  mkdirSync(dir, { recursive: true });
+  for (const [unit, def] of Object.entries(UNIT_ART)) {
+    const figure = source(def.file);
+    for (const [kind, [w1, h1]] of Object.entries(UNIT_SIZES)) {
+      const [x, y, w, h] = def[kind];
+      const W3 = w1 * 3;
+      const H3 = h1 * 3;
+      let image = over(dim(cover(backdrop, W3, H3), 0.78), cover(crop(figure, x, y, w, h), W3, H3));
+      if (kind === 'portrait') image = fadeBottom(image, PANEL_NAVY, 0.16);
+      await writePicture(dir, `${unit}-${kind}`, image, w1, h1);
+    }
+    console.log(`units/${unit}: portrait, thumb, card`);
+  }
+}
+
 mkdirSync(unitsDir, { recursive: true });
 for (const [name, [file, [x, y, w, h], [w1, h1]]] of Object.entries(PORTRAITS)) {
   write(unitsDir, name, crop(source(file), x, y, w, h), w1, h1);
