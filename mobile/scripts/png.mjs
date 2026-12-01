@@ -318,3 +318,50 @@ export function circleMask(img) {
   }
   return { width: w, height: h, data: out };
 }
+
+/** Scales to cover `w` × `h` and crops the middle, like CSS background-size: cover. */
+export function cover(img, w, h) {
+  const k = Math.max(w / img.width, h / img.height);
+  const sw = Math.round(img.width * k);
+  const sh = Math.round(img.height * k);
+  const scaled = resize(img, Math.max(w, sw), Math.max(h, sh));
+  return crop(scaled, Math.floor((scaled.width - w) / 2), Math.floor((scaled.height - h) / 2), w, h);
+}
+
+/** Draws `top` over `base` (same size), alpha over. */
+export function over(base, top) {
+  const out = Buffer.from(base.data);
+  for (let i = 0; i < out.length; i += 4) {
+    const a = top.data[i + 3] / 255;
+    if (a === 0) continue;
+    const b = out[i + 3] / 255;
+    const oa = a + b * (1 - a);
+    for (let c = 0; c < 3; c++) out[i + c] = Math.round((top.data[i + c] * a + out[i + c] * b * (1 - a)) / oa);
+    out[i + 3] = Math.round(oa * 255);
+  }
+  return { width: base.width, height: base.height, data: out };
+}
+
+/** Multiplies the color by `k` (0..1), keeping alpha: a darker, quieter backdrop. */
+export function dim(img, k) {
+  const out = Buffer.from(img.data);
+  for (let i = 0; i < out.length; i += 4) for (let c = 0; c < 3; c++) out[i + c] = Math.round(out[i + c] * k);
+  return { width: img.width, height: img.height, data: out };
+}
+
+/** Blends the bottom `share` of the image smoothly into `rgb`. */
+export function fadeBottom(img, rgb, share) {
+  const { width: w, height: h } = img;
+  const out = Buffer.from(img.data);
+  const start = Math.floor(h * (1 - share));
+  for (let y = start; y < h; y++) {
+    const t = (y - start) / Math.max(1, h - start);
+    const k = t * t * (3 - 2 * t);
+    for (let x = 0; x < w; x++) {
+      const o = (y * w + x) * 4;
+      for (let c = 0; c < 3; c++) out[o + c] = Math.round(out[o + c] * (1 - k) + rgb[c] * k);
+      out[o + 3] = 255;
+    }
+  }
+  return { width: w, height: h, data: out };
+}

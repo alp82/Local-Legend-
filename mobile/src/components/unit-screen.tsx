@@ -26,11 +26,18 @@ const NAVY = '#01162F';
 const INK = '#3D2B1F';
 const CREAM = '#F6E7C1';
 
+/** Unit art cut from UI Assets/Unit - *.png by scripts/cut-ui-assets.mjs (portrait, thumb, card). */
 export const UNIT_PORTRAITS: Partial<Record<UnitId, ImageSourcePropType>> = {
-  pikeman: require('@/assets/units/pikeman-portrait.png'),
+  pikeman: require('@/assets/units/pikeman-portrait.jpg'),
+  archer: require('@/assets/units/archer-portrait.jpg'),
+  knight: require('@/assets/units/knight-portrait.jpg'),
+  battlemage: require('@/assets/units/battlemage-portrait.jpg'),
 };
 export const UNIT_THUMBS: Partial<Record<UnitId, ImageSourcePropType>> = {
-  pikeman: require('@/assets/units/pikeman-thumb.png'),
+  pikeman: require('@/assets/units/pikeman-thumb.jpg'),
+  archer: require('@/assets/units/archer-thumb.jpg'),
+  knight: require('@/assets/units/knight-thumb.jpg'),
+  battlemage: require('@/assets/units/battlemage-thumb.jpg'),
 };
 const UNIT_EMBLEMS: Partial<Record<UnitId, ImageSourcePropType>> = {
   pikeman: require('@/assets/units/pikeman-emblem.png'),
@@ -47,7 +54,8 @@ const ICONS = {
 
 type Box = { x: number; y: number; w: number; h: number };
 const SLOTS = {
-  portrait: { x: 72, y: 236, w: 322, h: 418 },
+  // The frame's art area above its laurels and shield, which stay painted below the portrait.
+  portrait: { x: 72, y: 236, w: 322, h: 364 },
   emblem: { x: 782, y: 212, w: 82, h: 104 },
   name: { x: 430, y: 228, w: 340, h: 74 },
   ribbon: { x: 446, y: 355, w: 238, h: 48 },
@@ -132,7 +140,7 @@ export function UnitScreen({
           </View>
 
           <View style={[at(SLOTS.name), styles.left]} accessibilityRole="header">
-            <Text style={[styles.name, { fontSize: f(58) }]} numberOfLines={1} adjustsFontSizeToFit>
+            <Text style={[styles.name, { fontSize: f(Math.min(58, (58 * 8) / Math.max(8, u.name.length))) }]} numberOfLines={1} adjustsFontSizeToFit>
               {u.name}
             </Text>
           </View>

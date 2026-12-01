@@ -160,6 +160,20 @@ portrait yet (the Archer) shows its glyph in the frame.
 The Treasury keeps its terrace screen (`UI Assets/Building screen - terrace.png`,
 `mobile/src/components/building-screen.tsx`); the other buildings keep their popup card.
 
+### Unit art
+
+`UI Assets/Unit - Pikeman.png`, `- Archer`, `- Knight`, `- Battlemage` and `- Angel` (tier 1, transparent
+backgrounds) are cut three ways by `mobile/scripts/cut-ui-assets.mjs`, each over the same dimmed
+sky and castles from the kingdom painting, so every unit looks alike everywhere:
+
+- **portrait** (head to waist): the unit screen's gold frame, above its laurels and shield;
+- **thumb** (head and shoulders): the building screens' "Trained here" rows, in a gold frame;
+- **card** (wider): the Army tab's card for a unit without a painted card (Archer, Knight,
+  Battlemage). The Pikeman keeps its painted card.
+
+The crop boxes are in `UNIT_ART` in the script. The Angel's art is cut too, but the economy sheet
+has a Dragon (Dragon Roost) as its fifth unit, not an Angel, so the app doesn't show it yet.
+
 ### Unit cards and recruiting
 
 Every unit gets a collectible card. `UI Assets/Unit card - Pikeman.png` is the first. The app
