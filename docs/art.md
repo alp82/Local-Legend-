@@ -129,22 +129,36 @@ What a spot shows:
   can't build that building yet (Watchtower, Tavern and the later ones need server support
   first).
 
-### Full-screen building views (being tried)
+### Building and unit screens (the standard design)
 
-Two painted backgrounds are being compared, one building each:
+Two painted templates set the standard look. `UI Assets/Example - building screen.png` and
+`Example - unit screen.png` show them filled in; the icons and the Pikeman's framed portrait are
+cut from those examples (`mobile/scripts/cut-ui-assets.mjs`).
 
-| Background in UI Assets | Look | Building |
-| --- | --- | --- |
-| Building screen - terrace | A terrace with a compass rose, and a gold-framed panel | Treasury |
-| Building screen - balcony | A balcony looking out to the castle, and a panel with fleur-de-lis ornaments | Barracks |
+**Building screen** (`Template - building screen.png`, `mobile/src/components/combat-building-screen.tsx`),
+used for the buildings that fight the Mist: the Barracks, the Archery Range, the Walls and the
+Watchtower. From the top:
 
-The building stands on the compass rose. Its name, level step, what it does now and at the next
-level (storage caps, Pikemen a week), the cost and the Upgrade button sit in the panel below.
-`mobile/src/components/building-screen.tsx` draws it. Each background is cut into three JPEGs
-(`mobile/assets/kingdom/screens/`): the top (0–1100 px), a plain middle (1100–1300 px) that
-stretches to the phone's height, and the bottom (1300–1672 px), so the painting and the frame's
-corners keep their shape on any phone. Once one look wins, every building can use it by adding it
-to `SCREEN_THEMES` in `mobile/src/app/(tabs)/kingdom.tsx`.
+- the building on the plaza (the Walls: their gate, cut from the kingdom painting);
+- its name on the plate, and `Lv 2 → Lv 3` (or `MAX`, `Empty → Lv 1`, `Locked · Ruler 7`);
+- what it does now → next, by the octagon icon: units a week, Walls defense, Watchtower offers
+  and surge defense;
+- the cost, with every resource it needs and the XP, then Upgrade (greyed out with the reason
+  under it);
+- rows below: the units it trains (portrait, power, how many you have, what's ready), each
+  opening the unit's screen, or for the Walls, this Sunday's surge.
+
+The template is cut in three: the top down to just below Upgrade, a plain strip that stretches to
+hold however many rows there are, and the frame's bottom.
+
+**Unit screen** (`Template - unit screen.png`, `mobile/src/components/unit-screen.tsx`): the
+portrait in its gold frame, the name and emblem, the type on the gold ribbon, power and how many
+you own, where it's trained, the passive and a joke on the parchment, this week's recruits and when
+more arrive, a −/count/+/MAX stepper, and Recruit with its gold cost. A unit without a painted
+portrait yet (the Archer) shows its glyph in the frame.
+
+The Treasury keeps its terrace screen (`UI Assets/Building screen - terrace.png`,
+`mobile/src/components/building-screen.tsx`); the other buildings keep their popup card.
 
 ### Unit cards and recruiting
 
@@ -155,12 +169,13 @@ parchment. Numbers come from the rules, and the type, passive and joke from
 `mobile/src/lib/units.ts`. A new unit's card needs only its painting, in the same frame with the
 same empty slots, added to `UNIT_CARD_ART`.
 
-**Where units are recruited:** on the unit's card, and only there, so there's one buy button with
-one set of rules. Two places open the card:
+**Where units are recruited:** on the unit's screen, and only there, so there's one buy button
+with one set of rules. Two places open it:
 
-- **The Barracks**, under "Trained here": the units it trains, with what you have and what's
-  ready.
-- **The Army tab**: your whole collection, and your garrison's power against Sunday's surge.
+- **The Barracks and the Archery Range**, under "Trained here": the units they train, with what
+  you have and what's ready.
+- **The Army tab**: your whole collection as cards, and your garrison's power against Sunday's
+  surge.
 
 A unit you can recruit but whose card isn't painted yet (the Archer, for now) gets a card frame
 drawn in code with the same slots. Units the server can't recruit yet (Knights, Battlemages,

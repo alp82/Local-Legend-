@@ -1,6 +1,6 @@
 // The Army tab: your unit cards, and your garrison's power against this Sunday's surge. Units
 // with a painted card show it; the others are locked cards until they're painted and the game
-// can recruit them. Tapping a card opens it full size with recruiting (components/unit-view.tsx),
+// can recruit them. Tapping a card opens the unit's screen with recruiting (components/unit-screen.tsx),
 // the same view the Barracks opens.
 
 import { useState } from 'react';
@@ -10,7 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { GameHud } from '@/components/game-hud';
 import { UI } from '@/components/theme';
 import { UNIT_CARD_ART, UnitCard } from '@/components/unit-card';
-import { UnitView } from '@/components/unit-view';
+import { UnitScreen } from '@/components/unit-screen';
 import { useKingdom } from '@/hooks/use-kingdom';
 import { recruitUnits } from '@/lib/kingdomApi';
 import { rules, type UnitId } from '@/lib/rules.generated';
@@ -97,7 +97,7 @@ export default function ArmyScreen() {
       </ScrollView>
 
       {open && (
-        <UnitView
+        <UnitScreen
           unit={open}
           state={state}
           busy={busy}
