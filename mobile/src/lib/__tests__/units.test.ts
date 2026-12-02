@@ -40,6 +40,16 @@ describe('unitStatus', () => {
     });
   });
 
+  it('trains each unit at its own building: only Pikemen at the Barracks', () => {
+    const at = (id: UnitId) => [rules.units[id].building, rules.units[id].buildingLevel];
+    expect(at('pikeman')).toEqual(['barracks', 1]);
+    expect(at('archer')).toEqual(['archeryRange', 1]);
+    expect(at('knight')).toEqual(['stable', 3]);
+    expect(at('battlemage')).toEqual(['mageGuild', 5]);
+    expect(at('angel')).toEqual(['dawnGate', 1]);
+    expect(rules.buildings.tradingPost.unlockRulerLevel).toBe(5);
+  });
+
   it('shows units the server cannot recruit yet as coming soon, with where they will train', () => {
     for (const id of ['knight', 'battlemage', 'angel'] as UnitId[]) {
       const u = rules.units[id];

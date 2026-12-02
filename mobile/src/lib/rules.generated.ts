@@ -36,7 +36,7 @@ export interface BuildingEffects {
   keep: { goldTaxPerDay: number; mineSlots: number };
   treasury: { goldCap: number; woodCap: number; stoneCap: number };
   walls: { defense: number };
-  /** Barracks levels unlock units; see `Unit.building` and `recruitment`. */
+  /** Pikemen, and more weekly recruits per level; see `Unit.building` and `recruitment`. */
   barracks: Record<string, never>;
   /** Archery Range levels add weekly Archers; see `recruitment`. */
   archeryRange: Record<string, never>;
@@ -104,6 +104,9 @@ export interface Unit {
   cost: Resources;
   /** Counts toward surge defense and siege damage. */
   power: number;
+  /** Shown on the unit's card and screen (the design document's Tier I stats). */
+  attack: number;
+  defense: number;
 }
 
 export interface Spell {
@@ -812,7 +815,7 @@ export const rules: Rules = {
     "barracks": {
       "id": "barracks",
       "name": "Barracks",
-      "description": "L1 Pikemen, L5 Knights, L7 Battlemages; other levels +25% weekly recruits.",
+      "description": "Pikemen at L1; each level above adds +25% weekly recruits (see Units).",
       "unlockRulerLevel": 1,
       "maxLevel": 7,
       "startLevel": 0,
@@ -921,7 +924,7 @@ export const rules: Rules = {
       "id": "archeryRange",
       "name": "Archery Range",
       "description": "Archers at L1; each level above adds +25% weekly recruits (see Units).",
-      "unlockRulerLevel": 7,
+      "unlockRulerLevel": 3,
       "maxLevel": 3,
       "startLevel": 0,
       "levels": [
@@ -936,7 +939,7 @@ export const rules: Rules = {
           },
           "constructionXp": 75,
           "requiredKeepLevel": 1,
-          "requiredRulerLevel": 7,
+          "requiredRulerLevel": 3,
           "effects": {}
         },
         {
@@ -950,7 +953,7 @@ export const rules: Rules = {
           },
           "constructionXp": 90,
           "requiredKeepLevel": 2,
-          "requiredRulerLevel": 7,
+          "requiredRulerLevel": 4,
           "effects": {}
         },
         {
@@ -1237,7 +1240,7 @@ export const rules: Rules = {
     "stable": {
       "id": "stable",
       "name": "Stable",
-      "description": "Bike rides claim a wider strip and count more toward harvest.",
+      "description": "Knights from L3; each level above adds +25% weekly recruits. Bike rides claim a wider strip and count more toward harvest.",
       "unlockRulerLevel": 5,
       "maxLevel": 5,
       "startLevel": 0,
@@ -1332,7 +1335,7 @@ export const rules: Rules = {
     "mageGuild": {
       "id": "mageGuild",
       "name": "Mage Guild",
-      "description": "One new spell per level (see Spells).",
+      "description": "Battlemages from L5. One new spell per level (see Spells).",
       "unlockRulerLevel": 5,
       "maxLevel": 5,
       "startLevel": 0,
@@ -1413,7 +1416,7 @@ export const rules: Rules = {
       "id": "tradingPost",
       "name": "Trading Post",
       "description": "Trade with the game using tickets; better rates and more free tickets per level.",
-      "unlockRulerLevel": 10,
+      "unlockRulerLevel": 5,
       "maxLevel": 5,
       "startLevel": 0,
       "levels": [
@@ -1428,7 +1431,7 @@ export const rules: Rules = {
           },
           "constructionXp": 75,
           "requiredKeepLevel": 1,
-          "requiredRulerLevel": 10,
+          "requiredRulerLevel": 5,
           "effects": {
             "rateImprovement": 0,
             "freeTicketsPerWeek": 2
@@ -1445,7 +1448,7 @@ export const rules: Rules = {
           },
           "constructionXp": 90,
           "requiredKeepLevel": 2,
-          "requiredRulerLevel": 10,
+          "requiredRulerLevel": 5,
           "effects": {
             "rateImprovement": 0.08,
             "freeTicketsPerWeek": 2
@@ -1462,7 +1465,7 @@ export const rules: Rules = {
           },
           "constructionXp": 105,
           "requiredKeepLevel": 3,
-          "requiredRulerLevel": 10,
+          "requiredRulerLevel": 7,
           "effects": {
             "rateImprovement": 0.16,
             "freeTicketsPerWeek": 3
@@ -2113,7 +2116,9 @@ export const rules: Rules = {
         "crystal": 0,
         "gems": 0
       },
-      "power": 1
+      "power": 1,
+      "attack": 2,
+      "defense": 6
     },
     "archer": {
       "id": "archer",
@@ -2128,13 +2133,15 @@ export const rules: Rules = {
         "crystal": 0,
         "gems": 0
       },
-      "power": 3
+      "power": 3,
+      "attack": 14,
+      "defense": 10
     },
     "knight": {
       "id": "knight",
       "name": "Knight",
-      "building": "barracks",
-      "buildingLevel": 5,
+      "building": "stable",
+      "buildingLevel": 3,
       "recruitsPerWeek": 5,
       "cost": {
         "gold": 400,
@@ -2143,13 +2150,15 @@ export const rules: Rules = {
         "crystal": 0,
         "gems": 0
       },
-      "power": 8
+      "power": 8,
+      "attack": 44,
+      "defense": 20
     },
     "battlemage": {
       "id": "battlemage",
       "name": "Battlemage",
-      "building": "barracks",
-      "buildingLevel": 7,
+      "building": "mageGuild",
+      "buildingLevel": 5,
       "recruitsPerWeek": 3,
       "cost": {
         "gold": 700,
@@ -2158,7 +2167,9 @@ export const rules: Rules = {
         "crystal": 1,
         "gems": 0
       },
-      "power": 15
+      "power": 15,
+      "attack": 50,
+      "defense": 70
     },
     "angel": {
       "id": "angel",
@@ -2173,7 +2184,9 @@ export const rules: Rules = {
         "crystal": 0,
         "gems": 2
       },
-      "power": 60
+      "power": 60,
+      "attack": 260,
+      "defense": 220
     }
   },
   "recruitment": {

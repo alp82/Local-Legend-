@@ -74,10 +74,10 @@ describe('spotState', () => {
 });
 
 describe('the Archery Range', () => {
-  it('has a plot, locked until Ruler level 7, then ready to build', () => {
+  it('has a plot, locked until Ruler level 3, then ready to build', () => {
     expect(SPOTS.some((s) => s.building === 'archeryRange')).toBe(true);
     const required = rules.buildings.archeryRange.unlockRulerLevel;
-    expect(required).toBe(7);
+    expect(required).toBe(3);
     expect(spotState('archeryRange', kingdom(), rich, required - 1)).toEqual({ kind: 'locked', reason: 'ruler_level', required });
     expect(spotState('archeryRange', kingdom(), rich, required)).toEqual({ kind: 'build', ready: true });
   });

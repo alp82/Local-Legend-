@@ -130,10 +130,15 @@ function unitsTrainedAt(building: BuildingId): UnitId[] {
 /** The Treasury keeps its full-screen terrace look. */
 const SCREEN_THEMES: Partial<Record<BuildingId, ScreenTheme>> = { treasury: 'terrace' };
 
-/** Buildings that fight the Mist open the combat building screen (UI Assets/Template - building screen.png). */
+/**
+ * Buildings that fight the Mist, or train units that do, open the combat building screen
+ * (UI Assets/Template - building screen.png).
+ */
 const COMBAT: Partial<Record<BuildingId, ImageSourcePropType>> = {
   barracks: SCREEN_ICONS.swords,
   archeryRange: SCREEN_ICONS.swords,
+  stable: SCREEN_ICONS.swords,
+  mageGuild: SCREEN_ICONS.swords,
   walls: SCREEN_ICONS.shield,
   watchtower: SCREEN_ICONS.castle,
 };
@@ -142,15 +147,27 @@ const WALLS_GATE = require('@/assets/kingdom/walls-gate.png');
 
 /** What a combat building does at `level` and at `nextLvl`. A building not built yet previews level 1. */
 function combatStats(building: BuildingId, level: number, nextLvl: number | null): CombatStat[] {
+  const preview = nextLvl ?? (level === 0 ? 1 : null);
+  // The Stable and the Mage Guild also do something besides training units.
+  const extra: CombatStat[] = [];
+  if (building === 'stable') {
+    const strip = (l: number) => `${rules.buildings.stable.levels[l - 1].effects.bikeStripM} m`;
+    extra.push({ label: 'Bike strip each side', now: level > 0 ? strip(level) : '—', next: preview ? strip(preview) : null });
+  }
+  if (building === 'mageGuild') {
+    const spells = (l: number) => String(Object.values(rules.spells).filter((sp) => sp.mageGuildLevel <= l).length);
+    extra.push({ label: 'Spells known', now: spells(level), next: preview ? spells(preview) : null });
+  }
   const units = unitsTrainedAt(building);
   if (units.length > 0) {
-    return units
+    const trained = units
       .filter((u) => rules.units[u].buildingLevel <= Math.max(level, nextLvl ?? 1))
       .map((u) => ({
         label: `${unitPlural(u)} a week`,
         now: String(weeklyRecruits(u, level)),
         next: nextLvl ? String(weeklyRecruits(u, nextLvl)) : null,
       }));
+    return [...trained, ...extra];
   }
   if (building === 'walls') {
     const def = (l: number) => (l > 0 ? fmt.format(rules.buildings.walls.levels[l - 1].effects.defense) : '0');
@@ -158,7 +175,6 @@ function combatStats(building: BuildingId, level: number, nextLvl: number | null
   }
   if (building === 'watchtower') {
     const fx = (l: number) => rules.buildings.watchtower.levels[l - 1].effects;
-    const preview = nextLvl ?? (level === 0 ? 1 : null);
     const pct = (v: number) => `+${Math.round(v * 100)}%`;
     return [
       { label: 'Detour offers a day', now: level > 0 ? String(fx(level).offersPerDay) : '—', next: preview ? String(fx(preview).offersPerDay) : null },
@@ -179,15 +195,16 @@ function unitRows(building: BuildingId, kingdom: KingdomState['kingdom'], onOpen
       thumb: UNIT_THUMBS[id] ?? null,
       glyph: PLAIN_GLYPH[id],
       pills: [
-        { icon: SCREEN_ICONS.swords, text: `Power ${rules.units[id].power}` },
-        { icon: SCREEN_ICONS.shield, text: `${garrisonOf(id, kingdom)} in garrison` },
+        { icon: SCREEN_ICONS.swords, text: `Attack ${rules.units[id].attack}` },
+        { icon: SCREEN_ICONS.shield, text: `Defense ${rules.units[id].defense}` },
       ],
-      note:
+      note: `${garrisonOf(id, kingdom)} owned · ${
         status.kind === 'ready'
           ? `${available} ready to recruit`
           : status.kind === 'locked'
             ? `${status.building} level ${status.level} needed`
-            : `${status.building} level ${status.level} · coming soon`,
+            : `level ${status.level} · coming soon`
+      }`,
       ready: status.kind === 'ready',
       onPress: () => onOpen(id),
     };

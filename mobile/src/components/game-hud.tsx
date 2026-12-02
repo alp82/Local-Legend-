@@ -117,15 +117,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   levelText: { color: UI.text, fontSize: 13, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  // The XP bar: a visible track, so a little progress reads as a bar and not as a dot.
   xpTrack: {
-    marginTop: 3,
+    marginTop: 4,
     width: PORTRAIT_SIZE,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: UI.panel,
+    height: 7,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(232,196,106,0.6)',
+    backgroundColor: 'rgba(255,255,255,0.12)',
     overflow: 'hidden',
   },
-  xpFill: { height: 5, backgroundColor: UI.gold },
+  xpFill: { height: '100%', minWidth: 3, backgroundColor: UI.gold },
   resources: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingTop: 4 },
   pill: {
     flexDirection: 'row',
