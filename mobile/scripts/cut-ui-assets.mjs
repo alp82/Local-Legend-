@@ -47,11 +47,6 @@ const ICONS = {
   'icon-coins': [UNIT_EXAMPLE, 32, (i) => square(trim(cutNavy(crop(i, 366, 1112, 80, 70))))],
 };
 
-/** Unit portraits, cut from the examples with their gold frames: [source, crop box, size in dp]. */
-const PORTRAITS = {
-  'pikeman-emblem': [UNIT_EXAMPLE, [896, 188, 86, 104], [40, 48]],
-};
-
 /** Painted scenes: [output name, source file]. Each is resized by SCENE_SCALE. */
 const SCENES = {
   kingdom: [
@@ -159,7 +154,6 @@ for (const [name, [file, size, prepare]] of Object.entries(ICONS)) {
   console.log('kingdom/walls-gate: 160 × 120 dp');
 }
 
-const unitsDir = join(root, 'assets', 'units');
 
 // Unit art (UI Assets/Unit - *.png, 1086 × 1448 with transparent backgrounds), cut three ways so
 // every unit looks the same everywhere: each crop of the figure stands over the sky and castles
@@ -198,10 +192,27 @@ const PANEL_NAVY = [10, 29, 58];
   }
 }
 
-mkdirSync(unitsDir, { recursive: true });
-for (const [name, [file, [x, y, w, h], [w1, h1]]] of Object.entries(PORTRAITS)) {
-  write(unitsDir, name, crop(source(file), x, y, w, h), w1, h1);
-  console.log(`units/${name}: ${w1} × ${h1} dp`);
+// The unit screen's template (UI Assets/Template - unit screen.png, 941 × 1672) down to its closing
+// ornament (the plain navy under it is left out), and 3-row strips of the plain bands between its
+// sections (template rows 866, 1012, 1158 and 1404), which the app stretches to share out a tall
+// phone's extra height. Plus the portrait frame's two cut top corners, clear inside the frame,
+// drawn over the portrait so it never shows past them.
+{
+  const template = source('Template - unit screen.png');
+  const dir = join(root, 'assets', 'kingdom', 'screens');
+  await writePicture(dir, 'unit-screen', crop(template, 0, 0, 941, 1536), 314, 512);
+  for (const y of [866, 1012, 1158, 1404]) await writePicture(dir, `unit-screen-gap-${y}`, crop(template, 0, y, 941, 3), 314, 1);
+  // inside(x, y) > 0 inside the frame's opening, in template pixels; the corners are cut 29 px.
+  const corner = (x0, inside) => {
+    const c = crop(template, x0, 222, 51, 51);
+    for (let y = 0; y < 51; y++) {
+      for (let x = 0; x < 51; x++) c.data[(y * 51 + x) * 4 + 3] = Math.round(255 * Math.min(1, Math.max(0, 0.5 - inside(x0 + x, 222 + y))));
+    }
+    return c;
+  };
+  write(dir, 'unit-frame-tl', corner(56, (x, y) => Math.min(x - 71, y - 236, (x - 71 + y - 236 - 29) / Math.SQRT2)), 17, 17);
+  write(dir, 'unit-frame-tr', corner(355, (x, y) => Math.min(391 - x, y - 236, (391 - x + y - 236 - 28) / Math.SQRT2)), 17, 17);
+  console.log('kingdom/screens/unit-screen, unit-screen-gap-*, unit-frame-{tl,tr}');
 }
 
 for (const [folder, list] of Object.entries(SCENES)) {

@@ -13,7 +13,7 @@ returns.
 ## Plots
 
 Five buildings can be built: the Keep, the Treasury, the Walls, the Barracks,
-and the Archery Range (from Ruler level 7). Every player starts with a level 1
+and the Archery Range (from Ruler level 3). Every player starts with a level 1
 Keep. `private.kingdom_settings()` lists them; the other buildings in the sheet
 show on the kingdom screen but can't be built yet. Where each one stands in the
 painted scene, and its art, is in [Art](art.md).

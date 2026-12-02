@@ -24,7 +24,7 @@ code and the design document stay consistent.
 | Mage guilde 1–3 | **Mage Guild** (spells, Ruler 5) | `kingdom/mage-guild-*` | Its card; on its plot once it can be built |
 | Trading 1–3 | **Trading Post** (trades, Ruler 10) | `kingdom/trading-post-*` | Its card; on its plot once it can be built |
 | Cartographer guild 1–3 | **Cartographers' Guild** (wider walking strip, Ruler 15) | `kingdom/cartographers-guild-*` | Its card; on its plot once it can be built |
-| Archery 1–3 | **Archery Range** (Archers, Ruler 7) | `kingdom/archery-range-*` | Kingdom scene |
+| Archery 1–3 | **Archery Range** (Archers, Ruler 3) | `kingdom/archery-range-*` | Kingdom scene |
 | Stables 1–3 | **Stable** (bike strip, Ruler 5) | `kingdom/stable-*` | Once it can be built |
 | Fantasy Tavern 1–3 | **Tavern** (richer offers, Ruler 3) | `kingdom/tavern-*` | Once it can be built |
 | Watchtower 1–3 | **Watchtower** (offers a day, surge warning, Ruler 3) | `kingdom/watchtower-*` | Once it can be built |
@@ -117,7 +117,7 @@ draws it.
 | Top right | Mage Guild | 5 |
 | Right of the stairs | Trading Post | 10 |
 | Lower right | Cartographers' Guild | 15 |
-| Far top right | Archery Range | 7 |
+| Far top right | Archery Range | 3 |
 
 What a spot shows:
 
@@ -132,30 +132,35 @@ What a spot shows:
 ### Building and unit screens (the standard design)
 
 Two painted templates set the standard look. `UI Assets/Example - building screen.png` and
-`Example - unit screen.png` show them filled in; the icons and the Pikeman's framed portrait are
-cut from those examples (`mobile/scripts/cut-ui-assets.mjs`).
+`Example - unit screen.png` show them filled in; the icons are cut from those examples
+(`mobile/scripts/cut-ui-assets.mjs`).
 
 **Building screen** (`Template - building screen.png`, `mobile/src/components/combat-building-screen.tsx`),
-used for the buildings that fight the Mist: the Barracks, the Archery Range, the Walls and the
-Watchtower. From the top:
+used for the buildings that fight the Mist or train units that do: the Barracks, the Archery
+Range, the Stable, the Mage Guild, the Walls and the Watchtower. From the top:
 
 - the building on the plaza (the Walls: their gate, cut from the kingdom painting);
 - its name on the plate, and `Lv 2 → Lv 3` (or `MAX`, `Empty → Lv 1`, `Locked · Ruler 7`);
 - what it does now → next, by the octagon icon: units a week, Walls defense, Watchtower offers
-  and surge defense;
+  and surge defense, the Stable's bike strip, the Mage Guild's spells;
 - the cost, with every resource it needs and the XP, then Upgrade (greyed out with the reason
   under it);
-- rows below: the units it trains (portrait, power, how many you have, what's ready), each
+- rows below: the units it trains (portrait, Attack, Defense, how many you own, what's ready), each
   opening the unit's screen, or for the Walls, this Sunday's surge.
 
 The template is cut in three: the top down to just below Upgrade, a plain strip that stretches to
 hold however many rows there are, and the frame's bottom.
 
 **Unit screen** (`Template - unit screen.png`, `mobile/src/components/unit-screen.tsx`): the
-portrait in its gold frame, the name and emblem, the type on the gold ribbon, power and how many
-you own, where it's trained, the passive and a joke on the parchment, this week's recruits and when
-more arrive, a −/count/+/MAX stepper, and Recruit with its gold cost. A unit without a painted
-portrait yet (the Archer) shows its glyph in the frame.
+portrait in its gold frame with how many you own on the frame's shield, the name with the unit's
+tier (I) on the shield beside it, the type on the gold ribbon, Attack and Defense, the garrison
+power the unit gives you, its passive on the parchment (or its joke, for a unit without one), this
+week's recruits and when more arrive, a −/count/+/MAX stepper, and Recruit with its gold cost.
+Back sits above the frame. The template scales to the phone's width (or height, on short
+screens); a tall phone's extra height is shared out between its sections by stretching thin
+strips of the plain bands between them, so the frame always reaches the bottom. The frame's cut
+top corners are drawn over the portrait (`unit-frame-tl/tr`), so the picture never shows past
+them.
 
 The Treasury keeps its terrace screen (`UI Assets/Building screen - terrace.png`,
 `mobile/src/components/building-screen.tsx`); the other buildings keep their popup card.
@@ -168,8 +173,7 @@ sky and castles from the kingdom painting, so every unit looks alike everywhere:
 
 - **portrait** (head to waist): the unit screen's gold frame, above its laurels and shield;
 - **thumb** (head and shoulders): the building screens' "Trained here" rows, in a gold frame;
-- **card** (wider): the Army tab's card for a unit without a painted card (Archer, Knight,
-  Battlemage, Angel). The Pikeman keeps its painted card.
+- **card** (wider): the picture on the unit's Army tab card.
 
 The crop boxes are in `UNIT_ART` in the script. The fifth unit line is the Angels, trained at the
 Dawn Gate, as in the design document. The economy sheet called them Dragons (Dragon Roost) until
@@ -177,29 +181,28 @@ the Angel art arrived; migration `20261201032900_angels.sql` renames any saved r
 
 ### Unit cards and recruiting
 
-Every unit gets a collectible card. `UI Assets/Unit card - Pikeman.png` is the first. The app
-(`mobile/src/components/unit-card.tsx`) fills its empty slots: the name on the ribbon, the type
-on the gold plaque, power and garrison in the two boxes, and the passive and a joke on the
-parchment. Numbers come from the rules, and the type, passive and joke from
-`mobile/src/lib/units.ts`. A new unit's card needs only its painting, in the same frame with the
-same empty slots, added to `UNIT_CARD_ART`.
+Every unit's Army tab card uses the same frame, drawn in code
+(`mobile/src/components/unit-card.tsx`): its picture with how many you own in the corner, the
+name on a ribbon, the type, Attack and Defense, and a footer line: how many are ready to recruit,
+or what unlocks the unit ("🔒 Needs Archery Range", "🔒 Stable Lv 3 · soon"). Attack and Defense
+are the design document's Tier I stats, from the Units sheet; Power, which counts in surges, isn't
+on the card. The painted `UI Assets/Unit card - Pikeman.png` isn't used: every unit looks the
+same.
 
 **Where units are recruited:** on the unit's screen, and only there, so there's one buy button
 with one set of rules. Two places open it:
 
-- **The Barracks and the Archery Range**, under "Trained here": the units they train, with what
-  you have and what's ready.
+- **The building that trains it**, under "Trained here": the units it trains, with what you
+  have and what's ready.
 - **The Army tab**: your whole collection as cards, and your garrison's power against Sunday's
   surge.
 
-A unit you can recruit but whose card isn't painted yet (the Archer, for now) gets a card frame
-drawn in code with the same slots. Units the server can't recruit yet (Knights, Battlemages,
-Angels) show their card with a badge saying what unlocks them.
-
-**Where units train:** Pikemen, Knights and Battlemages at the Barracks (levels 1, 5 and 7),
-Archers at the Archery Range (level 1), Angels at the Dawn Gate. The Archery Range is the
-design document's own building (section 9): 1,400 gold, 9 wood and 8 stone, three levels, from
-Ruler level 7.
+**Where units train:** each unit at its own building. Pikemen at the Barracks (level 1),
+Archers at the Archery Range (level 1), Knights at the Stable (level 3), Battlemages at the Mage
+Guild (level 5) and Angels at the Dawn Gate. The Archery Range opens at Ruler level 3 and the
+Trading Post at Ruler level 5, earlier than the design document's 7, so both come early. A
+building can't be a higher level than the Keep, so Knights come at about Ruler 7 and Battlemages
+at about Ruler 13.
 
 ### Home on the map
 

@@ -487,7 +487,7 @@ function buildRules(wb, sourceName) {
   for (const r of mineRows) if (!(r.Mine in MINE_IDS)) idFor(MINE_IDS, r.Mine, 'mine', r, 'Mine');
 
   // Units.
-  const unitRows = table(wb, 'Units', 'Unit', ['Unit', 'Building needed', 'At level', 'Recruits per week (base)', 'Gold', 'Crystal', 'Gems', 'Power']);
+  const unitRows = table(wb, 'Units', 'Unit', ['Unit', 'Building needed', 'At level', 'Recruits per week (base)', 'Gold', 'Crystal', 'Gems', 'Power', 'Attack', 'Defense']);
   const units = {};
   for (const u of unitRows) {
     if (!u['Building needed']) continue; // the notes row under the table
@@ -506,6 +506,8 @@ function buildRules(wb, sourceName) {
       recruitsPerWeek: num(u, 'Recruits per week (base)', { int: true }),
       cost: { gold: num(u, 'Gold', { int: true }), wood: 0, stone: 0, crystal: num(u, 'Crystal', { int: true }), gems: num(u, 'Gems', { int: true }) },
       power: num(u, 'Power'),
+      attack: num(u, 'Attack', { int: true, min: 0 }),
+      defense: num(u, 'Defense', { int: true, min: 0 }),
     };
   }
   for (const [name, id] of Object.entries(UNIT_IDS)) if (!units[id]) fail(`Units: "${name}" is missing.`);
@@ -756,7 +758,7 @@ export interface BuildingEffects {
   keep: { goldTaxPerDay: number; mineSlots: number };
   treasury: { goldCap: number; woodCap: number; stoneCap: number };
   walls: { defense: number };
-  /** Barracks levels unlock units; see \`Unit.building\` and \`recruitment\`. */
+  /** Pikemen, and more weekly recruits per level; see \`Unit.building\` and \`recruitment\`. */
   barracks: Record<string, never>;
   /** Archery Range levels add weekly Archers; see \`recruitment\`. */
   archeryRange: Record<string, never>;
@@ -824,6 +826,9 @@ export interface Unit {
   cost: Resources;
   /** Counts toward surge defense and siege damage. */
   power: number;
+  /** Shown on the unit's card and screen (the design document's Tier I stats). */
+  attack: number;
+  defense: number;
 }
 
 export interface Spell {
