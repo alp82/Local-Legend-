@@ -151,7 +151,7 @@ never lost, and the lead radius (100 m) and bonus (25%).
 
 ## Not done yet
 
-- Scouts from the Watchtower who find camps (camps are visible to everyone
-  now).
+- Scouts from the Watchtower find camps: see [Scouts](scouts.md). A warband
+  or stronghold shows only once found.
 - More than one army out at a time.
 - Gold Mine conquest, which can share marches and battles.

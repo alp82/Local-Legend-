@@ -33,6 +33,8 @@ export type Camp = {
   defense: number;
   loot: Loot;
   defeated: boolean;
+  /** Found by a scout (a warband or stronghold shows only once found, or inside the Watchtower's sight). */
+  scouted?: boolean;
   /** An army is marching on it or back from it. */
   targeted: boolean;
 };
