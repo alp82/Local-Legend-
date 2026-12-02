@@ -21,7 +21,7 @@ export const CACHE_ART: Record<RewardKind | 'collected', ImageSourcePropType> = 
   collected: require('@/assets/map/cache-collected.png'),
 };
 
-const LOOT: Record<keyof Resources, { label: string; icon: ImageSourcePropType }> = {
+export const LOOT: Record<keyof Resources, { label: string; icon: ImageSourcePropType }> = {
   gold: { label: 'Gold', icon: require('@/assets/ui/loot-gold.png') },
   wood: { label: 'Wood', icon: require('@/assets/ui/loot-wood.png') },
   stone: { label: 'Stone', icon: require('@/assets/ui/loot-stone.png') },

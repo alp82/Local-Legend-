@@ -12,6 +12,7 @@ import type { Economy } from './economyApi';
 import { deviceTimeZone } from './economyApi';
 import { ensureSession } from './playerState';
 import type { Resources, UnitId } from './rules.generated';
+import type { Army } from './armyApi';
 import type { Rest, Surge } from './surge';
 import { supabase, supabaseConfigError } from './supabase';
 
@@ -49,7 +50,7 @@ export type Kingdom = {
   nextRecruitsAt: string;
 };
 
-export type KingdomState = Economy & { kingdom: Kingdom; surge: Surge };
+export type KingdomState = Economy & { kingdom: Kingdom; surge: Surge; army?: Army };
 
 export type BuildFailure =
   | { reason: 'already_built' | 'not_next_level' | 'max_level'; level: number }
@@ -127,7 +128,7 @@ export async function setRest(on: boolean): Promise<SetRestResult> {
 const RETRY_DELAYS_MS = [500, 2000];
 
 /** Runs `call`, retrying on network failures. Errors the server returned (with a Postgres code) aren't retried. */
-async function withRetries<T>(call: () => Promise<T>): Promise<T> {
+export async function withRetries<T>(call: () => Promise<T>): Promise<T> {
   await ensureSession();
   for (let attempt = 0; ; attempt++) {
     try {
@@ -141,7 +142,7 @@ async function withRetries<T>(call: () => Promise<T>): Promise<T> {
   }
 }
 
-function client() {
+export function client() {
   if (!supabase) throw new Error(supabaseConfigError ?? 'Supabase is not configured.');
   return supabase;
 }

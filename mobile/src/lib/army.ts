@@ -1,0 +1,133 @@
+// What the app shows about Mist camps and marches: names, where a camp is, and
+// a preview of a march before it's sent, using the same formulas as the server
+// (supabase/migrations/*_mist_camps.sql, private.fight and private.send_army)
+// with the settings the server sends. The server fights the real battle.
+
+import type { ArmyRules, Camp, CampKind, March } from './armyApi';
+import { rules, type UnitId } from './rules.generated';
+
+export const CAMP_NAMES: Record<CampKind, string> = {
+  raiders: 'Mist raiders',
+  warband: 'Orc warband',
+  stronghold: 'Mist stronghold',
+};
+
+export const CAMP_BLURBS: Record<CampKind, string> = {
+  raiders: 'A handful of Mist-born raiders, camped close to home. Easy pickings for a few Pikemen.',
+  warband: 'Orcs who came out of the Mist to loot the realm. Bring Archers.',
+  stronghold: 'A fortified camp deep in the Mist. Its spoils are worth a real army.',
+};
+
+const SPOT_PLACES: Record<string, string> = {
+  place: 'by a landmark',
+  park: 'in a park',
+  square: 'on a square',
+  path: 'on a footway',
+};
+
+/** Where the camp is: "at Planty Park", "in a park". */
+export function campPlace(camp: Pick<Camp, 'name' | 'spotKind'>): string {
+  if (camp.name) return `at ${camp.name}`;
+  return SPOT_PLACES[camp.spotKind ?? ''] ?? 'in the Mist';
+}
+
+export type Units = Partial<Record<UnitId, number>>;
+
+/** The army's Attack: each unit's Attack times how many go. */
+export function attackOf(units: Units): number {
+  return (Object.keys(units) as UnitId[]).reduce((sum, u) => sum + (units[u] ?? 0) * rules.units[u].attack, 0);
+}
+
+export function unitCount(units: Units): number {
+  return (Object.values(units) as number[]).reduce((sum, n) => sum + (n ?? 0), 0);
+}
+
+/** Minutes to march `distanceM` one way, at the slowest sent unit's speed; null with no units. */
+export function marchMinutes(units: Units, distanceM: number, army: ArmyRules): number | null {
+  const speeds = (Object.keys(units) as UnitId[]).filter((u) => (units[u] ?? 0) > 0).map((u) => army.unitSpeedKmh[u] ?? 4);
+  if (speeds.length === 0) return null;
+  return Math.round(distanceM / ((Math.min(...speeds) * 1000) / 60));
+}
+
+export type BattlePreview = { won: boolean; attack: number; lossShare: number; lost: Units };
+
+/** The battle as the server would fight it now; `led`: the player leads the charge. */
+export function previewBattle(units: Units, defense: number, army: ArmyRules, led = false): BattlePreview {
+  const attack = Math.round(attackOf(units) * (1 + (led ? army.leadBonus : 0)) * 100) / 100;
+  const won = attack > 0 && attack >= defense;
+  const lossShare = won
+    ? Math.min(army.winLossMax, Math.max(army.winLossMin, army.winLossScale * (defense / Math.max(attack, 1)) ** 2))
+    : army.defeatLoss;
+  const lost: Units = {};
+  for (const u of Object.keys(units) as UnitId[]) {
+    const n = units[u] ?? 0;
+    if (n > 0) lost[u] = army.neverLost.includes(u) ? 0 : Math.floor(n * lossShare);
+  }
+  return { won, attack, lossShare, lost };
+}
+
+export type MarchPhase = {
+  status: March['status'];
+  /** Where the army is along home → camp: 0 at home, 1 at the camp. */
+  along: number;
+  /** When the current leg ends (ISO time), or null once home. */
+  until: string | null;
+};
+
+/** Where a march is at `now`: out to the camp, back home, or home. */
+export function marchPhase(march: March, now: number): MarchPhase {
+  const t0 = Date.parse(march.departedAt);
+  const t1 = Date.parse(march.arriveAt);
+  const t2 = Date.parse(march.returnAt);
+  if (now >= t2 || march.status === 'home') return { status: 'home', along: 0, until: null };
+  if (now < t1) return { status: 'marching', along: Math.max(0, (now - t0) / Math.max(1, t1 - t0)), until: march.arriveAt };
+  return { status: 'returning', along: Math.max(0, 1 - (now - t1) / Math.max(1, t2 - t1)), until: march.returnAt };
+}
+
+/** "12 Pikemen and 5 Archers". */
+export function unitsText(units: Units): string {
+  const parts = (Object.keys(units) as UnitId[])
+    .filter((u) => (units[u] ?? 0) > 0)
+    .map((u) => {
+      const n = units[u] ?? 0;
+      const name = rules.units[u].name;
+      return `${n} ${n === 1 ? name : name.endsWith('man') ? `${name.slice(0, -3)}men` : `${name}s`}`;
+    });
+  if (parts.length <= 1) return parts[0] ?? 'no units';
+  return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+}
+
+const fmt = new Intl.NumberFormat('en-US');
+
+/** Camps as map features: the icon by kind (grey once defeated), labeled with their Defense. */
+export function campsJson(camps: Camp[]): string {
+  return JSON.stringify({
+    type: 'FeatureCollection',
+    features: camps.map((c) => ({
+      type: 'Feature',
+      properties: {
+        id: c.id,
+        icon: c.defeated ? `camp-${c.kind}-defeated` : `camp-${c.kind}`,
+        label: c.defeated ? '✓' : `🛡 ${fmt.format(c.defense)}`,
+        defeated: c.defeated,
+      },
+      geometry: { type: 'Point', coordinates: [c.lng, c.lat] },
+    })),
+  });
+}
+
+/** The march as map features: the route home → camp and the army along it, or nothing once home. */
+export function marchJson(march: March | null, camps: Camp[], home: { lat: number; lng: number } | null, now: number): string {
+  const camp = march && camps.find((c) => c.id === march.campId);
+  const phase = march ? marchPhase(march, now) : null;
+  if (!march || !camp || !home || !phase || phase.status === 'home') return JSON.stringify({ type: 'FeatureCollection', features: [] });
+  const lng = home.lng + (camp.lng - home.lng) * phase.along;
+  const lat = home.lat + (camp.lat - home.lat) * phase.along;
+  return JSON.stringify({
+    type: 'FeatureCollection',
+    features: [
+      { type: 'Feature', properties: { kind: 'route' }, geometry: { type: 'LineString', coordinates: [[home.lng, home.lat], [camp.lng, camp.lat]] } },
+      { type: 'Feature', properties: { kind: 'army' }, geometry: { type: 'Point', coordinates: [lng, lat] } },
+    ],
+  });
+}

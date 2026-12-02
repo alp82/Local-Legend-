@@ -394,6 +394,95 @@ export const DetoursLayer = memo(function DetoursLayer({
   );
 });
 
+/**
+ * Mist camps (scripts/cut-ui-assets.mjs draws them): raiders, a warband and a stronghold, grey
+ * once defeated, each labeled with its Defense. While an army is out, a dashed line runs from
+ * home to its camp and the army's badge moves along it (`army`: features of kind 'route' and
+ * 'army', from lib/army.ts's marchJson). Camps always draw, at every zoom.
+ */
+const CAMP_ICONS = {
+  'camp-raiders': require('@/assets/map/camp-raiders.png'),
+  'camp-warband': require('@/assets/map/camp-warband.png'),
+  'camp-stronghold': require('@/assets/map/camp-stronghold.png'),
+  'camp-raiders-defeated': require('@/assets/map/camp-raiders-defeated.png'),
+  'camp-warband-defeated': require('@/assets/map/camp-warband-defeated.png'),
+  'camp-stronghold-defeated': require('@/assets/map/camp-stronghold-defeated.png'),
+  'march-army': require('@/assets/map/march-army.png'),
+};
+
+export const CampsLayer = memo(function CampsLayer({
+  data,
+  army,
+  onPress,
+}: {
+  data: string;
+  army: string;
+  onPress: (feature: GeoJSON.Feature) => void;
+}) {
+  return (
+    <>
+      <Images images={CAMP_ICONS} />
+      <GeoJSONSource id="march" data={army}>
+        <Layer
+          type="line"
+          id="march-route"
+          filter={['==', ['get', 'kind'], 'route']}
+          layout={{ 'line-cap': 'round' }}
+          paint={{ 'line-color': '#2563C9', 'line-width': 3, 'line-dasharray': [1.5, 1.5], 'line-opacity': 0.85 }}
+        />
+      </GeoJSONSource>
+      <GeoJSONSource
+        id="camps"
+        data={data}
+        hitbox={{ top: 16, right: 16, bottom: 16, left: 16 }}
+        onPress={(e: NativeSyntheticEvent<PressEventWithFeatures>) => {
+          e.stopPropagation();
+          const feature = e.nativeEvent.features[0];
+          if (feature) onPress(feature);
+        }}>
+        <Layer
+          type="symbol"
+          id="camps-symbol"
+          layout={{
+            'icon-image': ['get', 'icon'],
+            'icon-anchor': 'bottom',
+            'icon-offset': [0, 8],
+            'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.5, 15, 0.85, 17, 1.1],
+            'icon-allow-overlap': true,
+            'icon-ignore-placement': true,
+            'text-field': ['get', 'label'],
+            'text-font': ['Noto Sans Bold'],
+            'text-size': 12,
+            'text-anchor': 'top',
+            'text-offset': [0, 0.5],
+            'text-allow-overlap': true,
+            'text-ignore-placement': true,
+          }}
+          paint={{
+            'icon-opacity': ['case', ['get', 'defeated'], 0.75, 1],
+            'text-color': '#ffffff',
+            'text-halo-color': '#3a2f4a',
+            'text-halo-width': 2,
+          }}
+        />
+      </GeoJSONSource>
+      <GeoJSONSource id="march-army" data={army}>
+        <Layer
+          type="symbol"
+          id="march-army-symbol"
+          filter={['==', ['get', 'kind'], 'army']}
+          layout={{
+            'icon-image': 'march-army',
+            'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.55, 16, 0.9],
+            'icon-allow-overlap': true,
+            'icon-ignore-placement': true,
+          }}
+        />
+      </GeoJSONSource>
+    </>
+  );
+});
+
 export const TrackLayer = memo(function TrackLayer({ data }: { data: string }) {
   return (
     <GeoJSONSource id="track" data={data}>
