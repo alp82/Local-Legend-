@@ -10,7 +10,7 @@ const TITLES: Record<RewardKind, string> = {
   gem: 'Gem cache',
 };
 
-/** Pennant colors by reward kind, matching the resource bar. */
+/** Cache colors by reward kind, matching the resource bar: the chest's glow on the map and its card. */
 export const REWARD_COLORS: Record<RewardKind, string> = {
   common: '#E8B23A',
   crystal: '#8FD3F4',
@@ -74,6 +74,12 @@ export function offerDistance(offer: Pick<DetourOffer, 'offRouteM'>, source: Det
   return source ? `${meters} ${MEASURED_FROM[source]}` : `${meters} away`;
 }
 
+/** The cache card's line on where it is: "At Smok Wawelski, 81 m off your usual route". */
+export function cachePlace(offer: Pick<DetourOffer, 'name' | 'spotKind' | 'spotSubtype' | 'offRouteM'>, source: Detours['source']): string {
+  const place = offerPlace(offer);
+  return `${place.charAt(0).toUpperCase()}${place.slice(1)}, ${offerDistance(offer, source)}`;
+}
+
 /**
  * Offers as map features: a point per offer, and a line from the route to it
  * so the player sees which way to step off. Collected offers stay on the map,
@@ -94,6 +100,7 @@ export function detoursJson(offers: DetourOffer[]): string {
         id: o.id,
         kind: 'offer',
         label: offerLabel(o),
+        icon: collected ? 'cache-collected' : `cache-${o.rewardKind}`,
         color: REWARD_COLORS[o.rewardKind],
         collected,
       },
