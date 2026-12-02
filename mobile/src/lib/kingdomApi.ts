@@ -13,6 +13,7 @@ import { deviceTimeZone } from './economyApi';
 import { ensureSession } from './playerState';
 import type { Resources, UnitId } from './rules.generated';
 import type { Army } from './armyApi';
+import type { Scouts } from './scoutsApi';
 import type { Rest, Surge } from './surge';
 import { supabase, supabaseConfigError } from './supabase';
 
@@ -50,7 +51,7 @@ export type Kingdom = {
   nextRecruitsAt: string;
 };
 
-export type KingdomState = Economy & { kingdom: Kingdom; surge: Surge; army?: Army };
+export type KingdomState = Economy & { kingdom: Kingdom; surge: Surge; army?: Army; scouts?: Scouts };
 
 export type BuildFailure =
   | { reason: 'already_built' | 'not_next_level' | 'max_level'; level: number }

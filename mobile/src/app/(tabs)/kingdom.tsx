@@ -14,6 +14,7 @@ import { type CombatRow, CombatBuildingScreen, type CombatStat, SCREEN_ICONS } f
 import { GameHud, RESOURCES } from '@/components/game-hud';
 import { BUILDING_ART, KingdomScene } from '@/components/kingdom-scene';
 import { UI } from '@/components/theme';
+import { DIRECTION_NAMES, reportLine, ScoutReportView, ScoutSend } from '@/components/scouts';
 import { PLAIN_GLYPH } from '@/components/unit-card';
 import { UNIT_THUMBS, UnitScreen } from '@/components/unit-screen';
 import { useKingdom } from '@/hooks/use-kingdom';
@@ -30,6 +31,7 @@ import {
 import { BUILDING_BLURBS, isPlot, SCENE, SPOTS, spotState, type SpotState } from '@/lib/kingdomScene';
 import { type BuildingId, rules, type UnitId } from '@/lib/rules.generated';
 import { garrisonOf, isRecruitable, recruitOutcome, unitPlural, unitStatus } from '@/lib/units';
+import { type Direction, type ScoutMission, type Scouts, sendScout } from '@/lib/scoutsApi';
 import { isThisWeeksResult, surgeSummary, type Surge } from '@/lib/surge';
 
 /** The painting's sky, shown above it when the scene is pushed down to clear the top bar. */
@@ -184,6 +186,42 @@ function combatStats(building: BuildingId, level: number, nextLvl: number | null
   return [];
 }
 
+/** The Watchtower's rows: send a scout, the scouts out, and the latest reports. */
+function scoutRows(scouts: Scouts, onSend: () => void, onReport: (m: ScoutMission) => void): CombatRow[] {
+  const home = scouts.total - scouts.out;
+  const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return [
+    {
+      key: 'send',
+      title: 'Send a scout',
+      glyph: '🧭',
+      pills: [
+        { icon: SCREEN_ICONS.castle, text: `${home} of ${scouts.total} home` },
+        { icon: SCREEN_ICONS.swords, text: `${fmt.format(scouts.costGold)} gold` },
+      ],
+      note: `${(scouts.rangeM / 1000).toFixed(1)} km out and back · ${scouts.tripMinutes} min`,
+      ready: home > 0,
+      onPress: onSend,
+    },
+    ...scouts.missions.map((m) => ({
+      key: `out-${m.id}`,
+      title: `Scout heading ${DIRECTION_NAMES[m.direction]}`,
+      glyph: '🥾',
+      pills: [],
+      note: `Back at ${time(m.returnAt)}`,
+      onPress: () => {},
+    })),
+    ...scouts.reports.map((m) => ({
+      key: `report-${m.id}`,
+      title: `Report from the ${DIRECTION_NAMES[m.direction]}`,
+      glyph: m.result?.lost ? '💀' : '📜',
+      pills: [],
+      note: reportLine(m),
+      onPress: () => onReport(m),
+    })),
+  ];
+}
+
 /** The rows under Upgrade: the units a building trains, each opening its own screen. */
 function unitRows(building: BuildingId, kingdom: KingdomState['kingdom'], onOpen: (unit: UnitId) => void): CombatRow[] {
   return unitsTrainedAt(building).map((id) => {
@@ -241,6 +279,7 @@ function KingdomBuildingCard({
   onClose,
   onBuild,
   onRecruit,
+  onScout,
   onMist,
 }: {
   building: BuildingId;
@@ -250,9 +289,12 @@ function KingdomBuildingCard({
   onClose: () => void;
   onBuild: (level: number) => void;
   onRecruit: (unit: RecruitableUnit, count: number) => Promise<string | null>;
+  onScout: (direction: Direction) => Promise<string | null>;
   onMist: () => void;
 }) {
   const [unit, setUnit] = useState<UnitId | null>(null);
+  const [scoutOpen, setScoutOpen] = useState(false);
+  const [report, setReport] = useState<ScoutMission | null>(null);
   const def = rules.buildings[building];
   const place = SPOTS.find((s) => s.building === building);
   const level = isPlot(building) ? state.kingdom.buildings[building] : 0;
@@ -308,7 +350,9 @@ function KingdomBuildingCard({
               onPress: onMist,
             },
           ]
-        : unitRows(building, state.kingdom, setUnit);
+        : building === 'watchtower' && state.scouts && level > 0
+          ? scoutRows(state.scouts, () => setScoutOpen(true), setReport)
+          : unitRows(building, state.kingdom, setUnit);
     return (
       <CombatBuildingScreen
         onClose={onClose}
@@ -323,9 +367,27 @@ function KingdomBuildingCard({
         xp={xp}
         action={action}
         hint={hint}
-        rowsTitle={unitsTrainedAt(building).length > 0 ? 'TRAINED HERE' : undefined}
+        rowsTitle={unitsTrainedAt(building).length > 0 ? 'TRAINED HERE' : building === 'watchtower' && level > 0 ? 'SCOUTS' : undefined}
         rows={rows}
-        overlay={unit && <UnitScreen unit={unit} state={state} busy={busy} onRecruit={onRecruit} onClose={() => setUnit(null)} />}
+        overlay={
+          unit ? (
+            <UnitScreen unit={unit} state={state} busy={busy} onRecruit={onRecruit} onClose={() => setUnit(null)} />
+          ) : scoutOpen && state.scouts ? (
+            <ScoutSend
+              scouts={state.scouts}
+              gold={state.resources.gold}
+              busy={busy}
+              onSend={async (d) => {
+                const line = await onScout(d);
+                if (!line) setScoutOpen(false);
+                return line;
+              }}
+              onClose={() => setScoutOpen(false)}
+            />
+          ) : report ? (
+            <ScoutReportView mission={report} onClose={() => setReport(null)} />
+          ) : null
+        }
       />
     );
   }
@@ -434,6 +496,21 @@ export default function KingdomScreen() {
     return r ? recruitOutcome(r) : null;
   }
 
+  /** Sends a scout, then reloads the kingdom (gold, and the scout out). A line on failure, null once sent. */
+  async function scout(direction: Direction): Promise<string | null> {
+    try {
+      const r = await sendScout(direction);
+      reload();
+      if (r.ok) return null;
+      if (r.reason === 'no_scouts') return 'Every scout is out.';
+      if (r.reason === 'not_enough') return `Missing ${formatResources(r.missing)}.`;
+      if (r.reason === 'no_home') return 'Claim some land on foot first.';
+      return 'Build a Watchtower first.';
+    } catch (e) {
+      return e instanceof Error ? e.message : 'The scout couldn’t leave.';
+    }
+  }
+
   if (!state) {
     return (
       <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
@@ -500,6 +577,7 @@ export default function KingdomScreen() {
           onClose={() => setOpen(null)}
           onBuild={(level) => build(open, level)}
           onRecruit={recruit}
+          onScout={scout}
           onMist={() => setOpen('mist')}
         />
       )}

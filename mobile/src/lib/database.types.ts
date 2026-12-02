@@ -943,6 +943,7 @@ export type Database = {
       preview_reclaim: { Args: { p_lat: number; p_lng: number }; Returns: Json };
       send_army: { Args: { p_camp: number; p_request_id: string; p_units: Json }; Returns: Json };
       send_reclaim: { Args: { p_lat: number; p_lng: number; p_request_id: string; p_units: Json }; Returns: Json };
+      send_scout: { Args: { p_direction: string; p_request_id: string }; Returns: Json };
       set_rest: { Args: { p_on: boolean }; Returns: Json };
       submit_location_batch: {
         Args: { p_batch_id: string; p_points: Json; p_session_id: string };
