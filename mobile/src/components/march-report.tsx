@@ -25,6 +25,7 @@ export function MarchReport({ march, camp, onClose }: { march: March; camp: Camp
   const home = march.status === 'home';
   const back = new Date(march.returnAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const loot = r.loot ? RESOURCE_IDS.filter((id) => (r.loot?.[id] ?? 0) > 0) : [];
+  const reclaim = march.kind === 'reclaim';
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
@@ -32,17 +33,19 @@ export function MarchReport({ march, camp, onClose }: { march: March; camp: Camp
         <Pressable style={styles.backdrop} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} />
         <View style={styles.card} accessibilityViewIsModal>
           <View style={[styles.banner, { backgroundColor: r.won ? '#1F5C3A' : '#5C1F28' }]}>
-            {camp && <Image source={CAMP_ART[camp.kind]} style={styles.art} />}
+            {camp && !reclaim && <Image source={CAMP_ART[camp.kind]} style={styles.art} />}
+            {reclaim && <Text style={styles.flag}>⚑</Text>}
             <Text style={styles.title} accessibilityRole="header">
-              {r.won ? 'Victory!' : 'Defeat'}
+              {reclaim ? (r.won ? 'Land reclaimed!' : 'The Mist held') : r.won ? 'Victory!' : 'Defeat'}
             </Text>
-            {camp && <Text style={styles.subtitle}>{`${CAMP_NAMES[camp.kind]} ${campPlace(camp)}`}</Text>}
+            {camp && !reclaim && <Text style={styles.subtitle}>{`${CAMP_NAMES[camp.kind]} ${campPlace(camp)}`}</Text>}
+            {reclaim && <Text style={styles.subtitle}>{`${fmt.format(r.cells ?? 0)} cell${r.cells === 1 ? '' : 's'} of land are yours again`}</Text>}
           </View>
 
           <View style={styles.versus}>
             <Text style={[styles.value, { color: r.won ? GREEN : UI.ember }]}>{`⚔ ${fmt.format(r.attack)}`}</Text>
-            <Text style={styles.vs}>vs</Text>
-            <Text style={styles.value}>{`🛡 ${fmt.format(r.defense)}`}</Text>
+            <Text style={styles.vs}>{reclaim ? 'needed' : 'vs'}</Text>
+            <Text style={styles.value}>{reclaim ? `⚔ ${fmt.format(r.defense)}` : `🛡 ${fmt.format(r.defense)}`}</Text>
           </View>
           {r.led && <Text style={styles.led}>You led the charge: +25% Attack</Text>}
 
@@ -96,6 +99,7 @@ const styles = StyleSheet.create({
   },
   banner: { alignItems: 'center', paddingTop: 10, paddingBottom: 12 },
   art: { width: 90, height: 90 },
+  flag: { color: UI.gold, fontSize: 44, lineHeight: 52 },
   title: { color: CREAM, fontSize: 30, fontWeight: '900', letterSpacing: 1 },
   subtitle: { color: UI.text, fontSize: 14, fontWeight: '700', marginTop: 2, paddingHorizontal: 16, textAlign: 'center' },
   versus: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 12, marginTop: 14 },

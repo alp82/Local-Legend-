@@ -66,8 +66,6 @@ export function CampCard({
   const sending = attack > 0;
   const canSend = !camp.defeated && !out && sending && !busy;
 
-  const set = (u: UnitId, n: number) => setUnits((s) => ({ ...s, [u]: Math.max(0, Math.min(garrison[u] ?? 0, n)) }));
-
   let status: string | null = null;
   if (camp.defeated) status = '✓ Defeated this week. A new camp appears on Monday.';
   else if (camp.targeted) status = 'Your army is on its way to this camp.';
@@ -119,24 +117,7 @@ export function CampCard({
             ) : (
               <>
                 <Text style={styles.section}>SEND YOUR ARMY</Text>
-                {available.map((u) => {
-                  const n = units[u] ?? 0;
-                  return (
-                    <View key={u} style={styles.unitRow}>
-                      {UNIT_THUMBS[u] ? <Image source={UNIT_THUMBS[u]} style={styles.thumb} /> : <View style={styles.thumb} />}
-                      <View style={styles.flex}>
-                        <Text style={styles.unitName}>{rules.units[u].name}</Text>
-                        <Text style={styles.unitNote}>{`⚔ ${rules.units[u].attack} each · ${garrison[u]} at home`}</Text>
-                      </View>
-                      <Step label="−" a11y={`Fewer ${rules.units[u].name}`} onPress={() => set(u, n - 1)} />
-                      <Text style={styles.count} accessibilityLabel={`${n} ${rules.units[u].name} to send`}>
-                        {n}
-                      </Text>
-                      <Step label="+" a11y={`More ${rules.units[u].name}`} onPress={() => set(u, n + 1)} />
-                      <Step label="All" a11y={`All ${rules.units[u].name}`} onPress={() => set(u, garrison[u] ?? 0)} wide />
-                    </View>
-                  );
-                })}
+                <UnitRows garrison={garrison} units={units} onChange={setUnits} />
 
                 <View style={styles.versus} accessible accessibilityLabel={`Attack ${attack} against Defense ${camp.defense}`}>
                   <Text style={[styles.versusValue, { color: sending && preview.won ? GREEN : sending ? UI.ember : UI.muted }]}>{`⚔ ${fmt.format(attack)}`}</Text>
@@ -182,6 +163,34 @@ export function CampCard({
         </View>
       </View>
     </Modal>
+  );
+}
+
+/** One row per unit in the garrison: its picture, Attack, how many are home, and −, count, +, All. */
+export function UnitRows({ garrison, units, onChange }: { garrison: Units; units: Units; onChange: (next: (prev: Units) => Units) => void }) {
+  const available = (Object.keys(rules.units) as UnitId[]).filter((u) => (garrison[u] ?? 0) > 0);
+  const set = (u: UnitId, n: number) => onChange((s) => ({ ...s, [u]: Math.max(0, Math.min(garrison[u] ?? 0, n)) }));
+  return (
+    <>
+      {available.map((u) => {
+        const n = units[u] ?? 0;
+        return (
+          <View key={u} style={styles.unitRow}>
+            {UNIT_THUMBS[u] ? <Image source={UNIT_THUMBS[u]} style={styles.thumb} /> : <View style={styles.thumb} />}
+            <View style={styles.flex}>
+              <Text style={styles.unitName}>{rules.units[u].name}</Text>
+              <Text style={styles.unitNote}>{`⚔ ${rules.units[u].attack} each · ${garrison[u]} at home`}</Text>
+            </View>
+            <Step label="−" a11y={`Fewer ${rules.units[u].name}`} onPress={() => set(u, n - 1)} />
+            <Text style={styles.count} accessibilityLabel={`${n} ${rules.units[u].name} to send`}>
+              {n}
+            </Text>
+            <Step label="+" a11y={`More ${rules.units[u].name}`} onPress={() => set(u, n + 1)} />
+            <Step label="All" a11y={`All ${rules.units[u].name}`} onPress={() => set(u, garrison[u] ?? 0)} wide />
+          </View>
+        );
+      })}
+    </>
   );
 }
 

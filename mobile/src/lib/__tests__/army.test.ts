@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { attackOf, campPlace, marchMinutes, marchPhase, previewBattle, unitsText } from '../army';
+import { attackOf, campPlace, cellsJson, marchMinutes, marchPhase, marchTarget, previewBattle, previewReclaimMarch, unitsText } from '../army';
 import type { ArmyRules, March } from '../armyApi';
 import { rules } from '../rules.generated';
 
@@ -14,6 +14,9 @@ const ARMY: ArmyRules = {
   neverLost: ['archer'],
   leadRadiusM: 100,
   leadBonus: 0.25,
+  reclaimRadiusM: 150,
+  reclaimAttackPerCell: 3,
+  reclaimLoss: 0.05,
 };
 
 describe('previewBattle', () => {
@@ -48,7 +51,10 @@ describe('marchMinutes', () => {
 describe('marchPhase', () => {
   const march: March = {
     id: 1,
+    kind: 'camp',
     campId: 1,
+    target: null,
+    cells: 0,
     units: { pikeman: 10 },
     attack: 20,
     departedAt: '2026-12-09T12:00:00Z',
@@ -71,5 +77,28 @@ describe('words', () => {
     expect(campPlace({ name: 'Planty Park', spotKind: 'park' })).toBe('at Planty Park');
     expect(campPlace({ name: null, spotKind: 'park' })).toBe('in a park');
     expect(unitsText({ pikeman: 12, archer: 1 })).toBe('12 Pikemen and 1 Archer');
+  });
+});
+
+describe('reclaiming', () => {
+  it('needs the Attack for every cell; 5% fall, never Archers', () => {
+    expect(previewReclaimMarch({ pikeman: 10 }, 33, ARMY)).toMatchObject({ enough: false, attack: 20 });
+    expect(previewReclaimMarch({ pikeman: 20, archer: 4 }, 33, ARMY)).toMatchObject({ enough: true, lost: { pikeman: 1, archer: 0 } });
+  });
+
+  it('draws each cell as a square ring around its zoom 21 tile', () => {
+    const fc = JSON.parse(cellsJson([2 ** 21 * 1048576 + 1048576]));
+    const ring: [number, number][] = fc.features[0].geometry.coordinates[0];
+    expect(ring).toHaveLength(5);
+    expect(ring[0][0]).toBeCloseTo(0, 9);
+    expect(ring[0][1]).toBeCloseTo(0, 9);
+    expect(ring[2][0]).toBeGreaterThan(0);
+    expect(ring[2][1]).toBeLessThan(0);
+  });
+
+  it('marches to the spot of a reclaim, to the camp of a raid', () => {
+    const base = { id: 1, units: {}, attack: 0, departedAt: '', arriveAt: '', returnAt: '', status: 'marching' as const, result: null, cells: 0 };
+    expect(marchTarget({ ...base, kind: 'reclaim', campId: null, target: { lat: 1, lng: 2 } }, [])).toEqual({ lat: 1, lng: 2 });
+    expect(marchTarget({ ...base, kind: 'camp', campId: 7, target: null }, [])).toBeNull();
   });
 });
