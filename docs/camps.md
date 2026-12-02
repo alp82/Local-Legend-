@@ -68,6 +68,47 @@ home) by the next call that looks at the kingdom: `get_kingdom`, `get_army`,
 `build_building`, `recruit_units`, or `send_army`. The loot is paid once per
 march (`economy_ledger` reason `camp`, unique per march).
 
+## Reclaiming land
+
+Land the player never walked stays walking-only: that's the game's promise.
+The army may reclaim only two kinds of fog, within 150 m of a spot the player
+picks on the map (`supabase/migrations/*_army_reclaim.sql`, tests in
+`supabase/tests/reclaim_test.sql`):
+
+- **Lost land:** cells a surge took (`surge_lost_cells`) that aren't claimed
+  again yet. The player walked them once.
+- **Fenced-in pockets:** unclaimed cells completely enclosed by the player's
+  own land, like a courtyard, a private garden, a rail yard or a pond, which
+  nobody can or should walk. The server finds them with a flood fill over the
+  unclaimed cells of a square window around the spot (150 m + 60 m), starting
+  from the window's edge: a cell the fill can't reach is fenced in. A pocket
+  too big for the window counts as open Mist and has to be walked.
+
+Open Mist next to the land is never reclaimable.
+
+- **Cost:** 3 Attack for every cell. A march that's too weak can't be sent.
+- **The march:** like a raid, from home to the spot and back, at the slowest
+  unit's speed, and one army out at a time. Units out don't defend in a surge.
+  Walking within 100 m of the spot during the march leads the charge (+25%).
+- **On arrival:** the cells still unclaimed (the player may have walked some)
+  become the player's again (`claimed_cells`, claimed at the arrival time). The
+  Mist fights back: 5% of each unit sent falls, never Archers.
+- **No rewards:** reclaiming pays no walking resources or XP. Only the land
+  comes back.
+
+In the app, the **⚑ Reclaim** button on the map turns the next tap into a
+spot: the cells that can be reclaimed light up in gold, a panel says how many
+(fenced-in and lost) and the Attack they need, or why nothing can be
+reclaimed there, and **Choose the army** opens the army picker.
+
+| Function | What it does |
+| -------- | ------------ |
+| `preview_reclaim(p_lat, p_lng)` | `{cells, lost, pocket, required, distanceM, radiusM}` for a spot. |
+| `send_reclaim(p_lat, p_lng, p_units, p_request_id)` | Sends the army, once per request id. Failures: `no_home`, `nothing_to_reclaim`, `army_away`, `no_units`, `not_enough_units`, `too_weak`. |
+
+The radius (150 m), window margin (60 m), Attack per cell (3) and loss (5%)
+are placeholders in `private.reclaim_settings()`.
+
 ## Marches and the surge
 
 Units on a march aren't in `player_garrison`, so the surge doesn't count them.

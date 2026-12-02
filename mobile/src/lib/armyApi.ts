@@ -1,9 +1,11 @@
-// Contract between the app and the army backend: Mist camps around home and the
-// marches that raid them. The server places every camp, owns every march
-// timer and fights every battle; the app previews a march from the rules the
-// server sends and shows what the server returns.
+// Contract between the app and the army backend: Mist camps around home, the
+// marches that raid them, and marches that reclaim lost or fenced-in land. The
+// server places every camp, owns every march timer and fights every battle;
+// the app previews a march from the rules the server sends and shows what the
+// server returns.
 // Server side: supabase/migrations/*_mist_camps.sql (get_army, send_army, and
-// the army in get_kingdom). docs/camps.md has the rules.
+// the army in get_kingdom) and *_army_reclaim.sql (preview_reclaim,
+// send_reclaim). docs/camps.md has the rules.
 
 import { randomUUID } from 'expo-crypto';
 
@@ -44,11 +46,18 @@ export type BattleResult = {
   lossShare: number;
   lost: Partial<Record<UnitId, number>>;
   loot: Loot | null;
+  /** A reclaim: the cells it reclaimed. */
+  cells?: number;
 };
 
 export type March = {
   id: number;
-  campId: number;
+  /** A raid on a camp, or reclaiming land around `target`. */
+  kind: 'camp' | 'reclaim';
+  campId: number | null;
+  target: { lat: number; lng: number } | null;
+  /** A reclaim's cells. */
+  cells: number;
   units: Partial<Record<UnitId, number>>;
   attack: number;
   departedAt: string;
@@ -68,6 +77,9 @@ export type ArmyRules = {
   neverLost: UnitId[];
   leadRadiusM: number;
   leadBonus: number;
+  reclaimRadiusM: number;
+  reclaimAttackPerCell: number;
+  reclaimLoss: number;
 };
 
 export type Army = {
@@ -82,8 +94,24 @@ export type Army = {
 };
 
 export type SendFailure =
-  | { reason: 'no_camp' | 'camp_defeated' | 'army_away' | 'no_units' }
-  | { reason: 'not_enough_units'; unit: UnitId; available: number };
+  | { reason: 'no_camp' | 'camp_defeated' | 'army_away' | 'no_units' | 'no_home' | 'nothing_to_reclaim' }
+  | { reason: 'not_enough_units'; unit: UnitId; available: number }
+  | { reason: 'too_weak'; required: number; attack: number };
+
+/** What reclaiming the land around a spot would take. */
+export type ReclaimPreview = {
+  lat: number;
+  lng: number;
+  /** Zoom 21 cell ids (x × 2^21 + y). */
+  cells: number[];
+  lost: number;
+  pocket: number;
+  /** Attack needed. */
+  required: number;
+  /** From home, or null without one. */
+  distanceM: number | null;
+  radiusM: number;
+};
 
 export type SendResult = { army: Army; economy: Economy; kingdom: Kingdom } & (
   | { ok: true; duplicate: boolean; march: March }
@@ -103,6 +131,24 @@ export async function sendArmy(camp: number, units: Partial<Record<UnitId, numbe
   const requestId = randomUUID();
   return withRetries(async () => {
     const { data, error } = await client().rpc('send_army', { p_camp: camp, p_units: units, p_request_id: requestId });
+    if (error) throw error;
+    return data as SendResult;
+  });
+}
+
+/** The lost land and fenced-in pockets the army could reclaim around a spot. */
+export async function previewReclaim(lat: number, lng: number): Promise<ReclaimPreview> {
+  await ensureSession();
+  const { data, error } = await client().rpc('preview_reclaim', { p_lat: lat, p_lng: lng });
+  if (error) throw error;
+  return data as ReclaimPreview;
+}
+
+/** Sends `units` to reclaim the land around a spot, with one request id across retries. */
+export async function sendReclaim(lat: number, lng: number, units: Partial<Record<UnitId, number>>): Promise<SendResult> {
+  const requestId = randomUUID();
+  return withRetries(async () => {
+    const { data, error } = await client().rpc('send_reclaim', { p_lat: lat, p_lng: lng, p_units: units, p_request_id: requestId });
     if (error) throw error;
     return data as SendResult;
   });

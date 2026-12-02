@@ -116,9 +116,15 @@ export function campsJson(camps: Camp[]): string {
   });
 }
 
-/** The march as map features: the route home → camp and the army along it, or nothing once home. */
+/** Where a march goes: its camp, or the spot it reclaims around. */
+export function marchTarget(march: March, camps: Camp[]): { lat: number; lng: number } | null {
+  if (march.kind === 'reclaim') return march.target;
+  return camps.find((c) => c.id === march.campId) ?? null;
+}
+
+/** The march as map features: the route home → target and the army along it, or nothing once home. */
 export function marchJson(march: March | null, camps: Camp[], home: { lat: number; lng: number } | null, now: number): string {
-  const camp = march && camps.find((c) => c.id === march.campId);
+  const camp = march && marchTarget(march, camps);
   const phase = march ? marchPhase(march, now) : null;
   if (!march || !camp || !home || !phase || phase.status === 'home') return JSON.stringify({ type: 'FeatureCollection', features: [] });
   const lng = home.lng + (camp.lng - home.lng) * phase.along;
@@ -130,4 +136,42 @@ export function marchJson(march: March | null, camps: Camp[], home: { lat: numbe
       { type: 'Feature', properties: { kind: 'army' }, geometry: { type: 'Point', coordinates: [lng, lat] } },
     ],
   });
+}
+
+const CELLS = 2 ** 21;
+
+/** A zoom 21 cell (x × 2^21 + y) as a GeoJSON ring of [lng, lat]. */
+function cellRing(cell: number): [number, number][] {
+  const x = Math.floor(cell / CELLS);
+  const y = cell % CELLS;
+  const lng = (i: number) => (i / CELLS) * 360 - 180;
+  const lat = (j: number) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * j) / CELLS))) * 180) / Math.PI;
+  return [
+    [lng(x), lat(y)],
+    [lng(x + 1), lat(y)],
+    [lng(x + 1), lat(y + 1)],
+    [lng(x), lat(y + 1)],
+    [lng(x), lat(y)],
+  ];
+}
+
+/** The cells an army could reclaim, as map polygons. */
+export function cellsJson(cells: number[]): string {
+  return JSON.stringify({
+    type: 'FeatureCollection',
+    features: cells.map((c) => ({ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [cellRing(c)] } })),
+  });
+}
+
+export type ReclaimVerdict = { enough: boolean; attack: number; lost: Units };
+
+/** Whether `units` can reclaim land needing `required` Attack, and how many would fall. */
+export function previewReclaimMarch(units: Units, required: number, army: ArmyRules): ReclaimVerdict {
+  const attack = attackOf(units);
+  const lost: Units = {};
+  for (const u of Object.keys(units) as UnitId[]) {
+    const n = units[u] ?? 0;
+    if (n > 0) lost[u] = army.neverLost.includes(u) ? 0 : Math.floor(n * army.reclaimLoss);
+  }
+  return { enough: attack > 0 && attack >= required, attack, lost };
 }

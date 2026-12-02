@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent, useState } from 'react';
 import { AppState } from 'react-native';
 
 import type { Units } from '@/lib/army';
-import { type Army, fetchArmy, sendArmy, type SendResult } from '@/lib/armyApi';
+import { type Army, fetchArmy, sendArmy, sendReclaim, type SendResult } from '@/lib/armyApi';
 import { supabaseConfigError } from '@/lib/supabase';
 
 function message(error: unknown) {
@@ -39,10 +39,19 @@ export function useArmy(enabled: boolean) {
   }
 
   /** Sends `units` against `camp`. Resolves with the result, or null on error. */
-  async function send(camp: number, units: Units): Promise<SendResult | null> {
+  function send(camp: number, units: Units): Promise<SendResult | null> {
+    return run(() => sendArmy(camp, units));
+  }
+
+  /** Sends `units` to reclaim the land around a spot. Resolves with the result, or null on error. */
+  function reclaim(lat: number, lng: number, units: Units): Promise<SendResult | null> {
+    return run(() => sendReclaim(lat, lng, units));
+  }
+
+  async function run(call: () => Promise<SendResult>): Promise<SendResult | null> {
     setBusy(true);
     try {
-      const r = await sendArmy(camp, units);
+      const r = await call();
       setArmy(r.army);
       setError(null);
       return r;
@@ -83,5 +92,5 @@ export function useArmy(enabled: boolean) {
     };
   }, [out]);
 
-  return { army, error, busy, now, send, reload: load };
+  return { army, error, busy, now, send, reclaim, reload: load };
 }

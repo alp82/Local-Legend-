@@ -483,6 +483,16 @@ export const CampsLayer = memo(function CampsLayer({
   );
 });
 
+/** The cells an army could reclaim around the spot the player picked: gold, with an inked edge. */
+export const ReclaimLayer = memo(function ReclaimLayer({ data }: { data: string }) {
+  return (
+    <GeoJSONSource id="reclaim" data={data}>
+      <Layer type="fill" id="reclaim-fill" paint={{ 'fill-color': '#E8B23A', 'fill-opacity': 0.45 }} />
+      <Layer type="line" id="reclaim-edge" paint={{ 'line-color': INK, 'line-width': 1, 'line-opacity': 0.6 }} />
+    </GeoJSONSource>
+  );
+});
+
 export const TrackLayer = memo(function TrackLayer({ data }: { data: string }) {
   return (
     <GeoJSONSource id="track" data={data}>

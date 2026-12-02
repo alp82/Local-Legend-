@@ -13,6 +13,7 @@ import {
   mineIcon,
   type MistLevel,
   ParchmentLayer,
+  ReclaimLayer,
   RevealLayer,
   SitesLayer,
   TerritoryLayer,
@@ -25,8 +26,10 @@ import { MineCard } from '@/components/mine-card';
 import { CacheCard } from '@/components/cache-card';
 import { CampCard } from '@/components/camp-card';
 import { MarchReport } from '@/components/march-report';
+import { ReclaimCard, ReclaimPanel } from '@/components/reclaim-card';
+import { previewReclaim, type ReclaimPreview } from '@/lib/armyApi';
 import { useArmy } from '@/hooks/use-army';
-import { CAMP_NAMES, campsJson, marchJson, marchPhase } from '@/lib/army';
+import { CAMP_NAMES, campsJson, cellsJson, marchJson, marchPhase } from '@/lib/army';
 import { mineForSite } from '@/lib/mines';
 import { UI } from '@/components/theme';
 import { useDetours } from '@/hooks/use-detours';
@@ -200,6 +203,11 @@ export default function MapScreen() {
   const out = army?.march && army.march.status !== 'home' ? army.march : null;
   const outPhase = out ? marchPhase(out, armyState.now) : null;
   const outCamp = out ? (army?.camps.find((c) => c.id === out.campId) ?? null) : null;
+  // Reclaiming land: the Reclaim button turns the next tap into a spot to reclaim around.
+  const [reclaimMode, setReclaimMode] = useState(false);
+  const [reclaimSpot, setReclaimSpot] = useState<ReclaimPreview | null>(null);
+  const [reclaimChoosing, setReclaimChoosing] = useState(false);
+  const reclaimData = useMemo(() => cellsJson(reclaimSpot?.cells ?? []), [reclaimSpot]);
 
   const gridOn = debug.alignmentGrid && !!view && view.zoom >= GRID_MIN_ZOOM;
   const gridBounds = gridOn ? view.bounds.map((v) => v.toFixed(6)).join(',') : null;
@@ -402,10 +410,17 @@ export default function MapScreen() {
           cam.onRegionDidChange(e);
           setView({ bounds: e.nativeEvent.bounds, zoom: e.nativeEvent.zoom });
         }}
-        onPress={() => {
+        onPress={(e) => {
           setSelected(null);
           setSelectedOffer(null);
           setSelectedCamp(null);
+          if (reclaimMode && 'lngLat' in e.nativeEvent) {
+            const [lng, lat] = e.nativeEvent.lngLat;
+            setReclaimMode(false);
+            previewReclaim(lat, lng).then(setReclaimSpot, (err) => setError(message(err)));
+          } else {
+            setReclaimSpot(null);
+          }
         }}>
         <Camera ref={cameraRef} initialViewState={initialViewState} minZoom={minZoom} maxBounds={maxBounds} />
         {/* Bottom to top; see components/map-layers.tsx. */}
@@ -420,6 +435,7 @@ export default function MapScreen() {
         {home && !fakeOn && <HomeLayer lng={home.lng} lat={home.lat} />}
         <SitesLayer data={sitesData} onPress={onSitePress} />
         <DetoursLayer data={detoursData} onPress={onOfferPress} />
+        <ReclaimLayer data={reclaimData} />
         <CampsLayer data={campsData} army={marchData} onPress={onCampPress} />
         <TrackLayer data={trackJson} />
         {canShowLocation && <NativeUserLocation />}
@@ -445,6 +461,18 @@ export default function MapScreen() {
             style={styles.roundButton}>
             <Text style={styles.roundButtonText}>{MIST_LABEL[mist]}</Text>
           </Pressable>
+          {army && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityHint="Then tap lost or fenced-in land to send your army to reclaim it"
+              onPress={() => {
+                setReclaimSpot(null);
+                setReclaimMode((m) => !m);
+              }}
+              style={[styles.roundButton, reclaimMode && styles.roundButtonOn]}>
+              <Text style={styles.roundButtonText}>{reclaimMode ? 'Cancel' : '⚑ Reclaim'}</Text>
+            </Pressable>
+          )}
           <Link href="/debug" asChild>
             <Pressable accessibilityRole="button" style={styles.roundButton}>
               <Text style={styles.roundButtonText}>Debug</Text>
@@ -482,14 +510,19 @@ export default function MapScreen() {
               </Text>
             </View>
           )}
+          {reclaimMode && (
+            <View style={styles.loadingPill}>
+              <Text style={styles.statusText}>Tap land you lost to the Mist, or fog fenced in by your realm</Text>
+            </View>
+          )}
           {out && outPhase && outPhase.until && (
             <Pressable
               accessibilityRole="button"
               accessibilityHint="Opens the camp"
-              onPress={() => setSelectedCamp(out.campId)}
+              onPress={() => out.campId !== null && setSelectedCamp(out.campId)}
               style={styles.loadingPill}>
               <Text style={styles.statusText}>
-                {`⚔ ${outPhase.status === 'marching' ? `Marching on the ${outCamp ? CAMP_NAMES[outCamp.kind] : 'camp'}` : 'Marching home'} · ${Math.max(1, Math.ceil((Date.parse(outPhase.until) - armyState.now) / 60_000))} min`}
+                {`⚔ ${outPhase.status === 'marching' ? (out.kind === 'reclaim' ? 'Marching to reclaim the land' : `Marching on the ${outCamp ? CAMP_NAMES[outCamp.kind] : 'camp'}`) : 'Marching home'} · ${Math.max(1, Math.ceil((Date.parse(outPhase.until) - armyState.now) / 60_000))} min`}
               </Text>
             </Pressable>
           )}
@@ -509,6 +542,22 @@ export default function MapScreen() {
 
           {camp && army && (
             <CampCard camp={camp} army={army} busy={armyState.busy} onSend={(units) => armyState.send(camp.id, units)} onClose={() => setSelectedCamp(null)} />
+          )}
+          {reclaimSpot && !reclaimChoosing && (
+            <ReclaimPanel preview={reclaimSpot} onChoose={() => setReclaimChoosing(true)} onClose={() => setReclaimSpot(null)} />
+          )}
+          {reclaimSpot && reclaimChoosing && army && (
+            <ReclaimCard
+              preview={reclaimSpot}
+              army={army}
+              busy={armyState.busy}
+              onSend={async (units) => {
+                const r = await armyState.reclaim(reclaimSpot.lat, reclaimSpot.lng, units);
+                if (r?.ok) setReclaimSpot(null);
+                return r;
+              }}
+              onClose={() => setReclaimChoosing(false)}
+            />
           )}
           {report && !camp && (
             <MarchReport march={report} camp={army?.camps.find((c) => c.id === report.campId) ?? null} onClose={closeReport} />
@@ -627,6 +676,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
+  roundButtonOn: { backgroundColor: UI.selected, borderColor: UI.gold },
   roundButtonText: { color: '#fff', fontSize: 14, fontWeight: '600' },
   middle: { flex: 1, paddingHorizontal: 12, paddingTop: 8, gap: 8 },
   loadingPill: {
