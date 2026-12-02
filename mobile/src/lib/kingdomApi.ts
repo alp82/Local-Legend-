@@ -16,7 +16,7 @@ import type { Rest, Surge } from './surge';
 import { supabase, supabaseConfigError } from './supabase';
 
 /** The buildings on the kingdom screen, in screen order. */
-export const PLOTS = ['keep', 'treasury', 'walls', 'barracks', 'archeryRange'] as const;
+export const PLOTS = ['keep', 'treasury', 'walls', 'barracks', 'archeryRange', 'watchtower', 'tavern'] as const;
 export type PlotId = (typeof PLOTS)[number];
 
 /** Units the server can recruit (private.kingdom_settings). */

@@ -1,6 +1,6 @@
 // A unit's screen, on the painted template (UI Assets/Template - unit screen.png, 941 × 1672):
-// the portrait in its gold frame with how many you own on the frame's shield, the name with the
-// unit's tier on the shield beside it, the type, Attack and Defense, your garrison power from this
+// the portrait in its gold frame with the unit's tier (I) on the frame's shield, the name with the
+// unit's emblem on the crest beside it, the type, Attack and Defense, your garrison power from this
 // unit, its passive (or a joke) on the parchment, this week's recruits, a count stepper and Recruit.
 // Every slot is placed in the template's pixels. The template scales to the phone's width, or its
 // height on short screens; on a tall phone the extra height is shared out between its sections, by
@@ -59,6 +59,14 @@ export const UNIT_PORTRAITS: Partial<Record<UnitId, ImageSourcePropType>> = {
   battlemage: require('@/assets/units/battlemage-portrait.jpg'),
   angel: require('@/assets/units/angel-portrait.jpg'),
 };
+/** Gold heraldry for the crest beside the name, drawn by scripts/cut-ui-assets.mjs. */
+const UNIT_EMBLEMS: Record<UnitId, ImageSourcePropType> = {
+  pikeman: require('@/assets/units/pikeman-emblem.png'),
+  archer: require('@/assets/units/archer-emblem.png'),
+  knight: require('@/assets/units/knight-emblem.png'),
+  battlemage: require('@/assets/units/battlemage-emblem.png'),
+  angel: require('@/assets/units/angel-emblem.png'),
+};
 export const UNIT_THUMBS: Partial<Record<UnitId, ImageSourcePropType>> = {
   pikeman: require('@/assets/units/pikeman-thumb.jpg'),
   archer: require('@/assets/units/archer-thumb.jpg'),
@@ -83,8 +91,8 @@ const SLOTS = {
   cornerL: { x: 56, y: 222, w: 51, h: 51 },
   cornerR: { x: 355, y: 222, w: 51, h: 51 },
   // The shield on the frame's laurels, and the one beside the name.
-  ownedShield: { x: 198, y: 620, w: 68, h: 58 },
-  tierShield: { x: 786, y: 214, w: 74, h: 90 },
+  portraitShield: { x: 198, y: 620, w: 68, h: 58 },
+  crest: { x: 786, y: 214, w: 74, h: 90 },
   name: { x: 430, y: 228, w: 340, h: 74 },
   ribbon: { x: 446, y: 355, w: 238, h: 48 },
   left: { x: 432, y: 437, w: 212, h: 90 },
@@ -162,7 +170,6 @@ export function UnitScreen({
 
   const portrait = UNIT_PORTRAITS[unit];
   const cost = unitCost(unit, n);
-  const ownedDigits = String(owned).length;
 
   return (
     <View
@@ -199,13 +206,12 @@ export function UnitScreen({
       <Image source={TEMPLATE.cornerL} style={at(SLOTS.cornerL)} />
       <Image source={TEMPLATE.cornerR} style={at(SLOTS.cornerR)} />
 
-      <View style={[at(SLOTS.ownedShield), styles.center, { paddingBottom: 6 * s }]} accessible accessibilityLabel={`You own ${fmt.format(owned)}`}>
-        <Text style={[styles.shieldCount, { fontSize: f(ownedDigits <= 2 ? 32 : ownedDigits === 3 ? 26 : 20) }]} numberOfLines={1}>
-          {fmt.format(owned)}
-        </Text>
+      {/* The tier on the portrait's shield, like a rank; the unit's emblem on the crest beside its name. */}
+      <View style={[at(SLOTS.portraitShield), styles.center, { paddingBottom: 6 * s }]} accessible accessibilityLabel={`Tier ${TIER}`}>
+        <Text style={[styles.tier, { fontSize: f(40) }]}>{TIER}</Text>
       </View>
-      <View style={[at(SLOTS.tierShield), styles.center, { paddingBottom: 12 * s }]} accessible accessibilityLabel={`Tier ${TIER}`}>
-        <Text style={[styles.tier, { fontSize: f(52) }]}>{TIER}</Text>
+      <View style={[at(SLOTS.crest), styles.center, { paddingBottom: 10 * s }]} accessible accessibilityLabel={`${info.type} emblem`}>
+        <Image source={UNIT_EMBLEMS[unit]} style={{ width: 56 * s, height: 70 * s }} />
       </View>
 
       <View style={[at(SLOTS.name), styles.left]} accessibilityRole="header">
@@ -342,14 +348,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
     textShadowColor: 'rgba(0,0,0,0.6)',
     textShadowRadius: 3,
-    textShadowOffset: { width: 0, height: 1 },
-  },
-  shieldCount: {
-    color: CREAM,
-    fontWeight: '900',
-    fontVariant: ['tabular-nums'],
-    textShadowColor: 'rgba(0,0,0,0.7)',
-    textShadowRadius: 2,
     textShadowOffset: { width: 0, height: 1 },
   },
   tier: {

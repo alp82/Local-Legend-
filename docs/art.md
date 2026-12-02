@@ -89,8 +89,9 @@ The design calls for thick fog you can't see into. The Full Mist is a painted te
 night clouds in the cool Mist palette, with a few faint gold glints that hint at something under it,
 as in the fog of war of the HoMM games. A soft pale edge creeps over the border of walked land, and
 mines near the border show through as faint silhouettes. `mobile/scripts/generate-mist-texture.mjs`
-paints the seamless tile. Change its `SEED` or palette and run it again to repaint it. Light Mist
-stays a flat, see-through tint: it's the design's thinner "seen" fog.
+paints the seamless tile. Change its `SEED` or palette and run it again to repaint it. The High Mist
+(the default) is a flat tint at 87% opacity up close and 90% zoomed out, so the streets only just
+show through.
 
 ### Art still missing
 
@@ -126,9 +127,9 @@ What a spot shows:
   be built right now; otherwise it's still and dimmed.
 - **The building and its level** once built, with a pulsing gold ▲ when the next level can be
   built right now.
-- **A grey lock** with "Lv N" until the Ruler reaches that level, or "Soon" when the game
-  can't build that building yet (Watchtower, Tavern and the later ones need server support
-  first).
+- **A grey lock** with "Lv N" until the Ruler reaches that level, or "Update" when the level is
+  reached but the game can't build that building yet (the Stable, Mage Guild, Trading Post and
+  later ones need their effects on the server first).
 
 ### Building and unit screens (the standard design)
 
@@ -153,8 +154,8 @@ The template is cut in three: the top down to just below Upgrade, a plain strip 
 hold however many rows there are, and the frame's bottom.
 
 **Unit screen** (`Template - unit screen.png`, `mobile/src/components/unit-screen.tsx`): the
-portrait in its gold frame with how many you own on the frame's shield, the name with the unit's
-tier (I) on the shield beside it, the type on the gold ribbon, Attack and Defense, the garrison
+portrait in its gold frame with the tier (I) on the frame's shield, the name with the unit's
+emblem on the crest beside it, the type on the gold ribbon, Attack and Defense, the garrison
 power the unit gives you, its passive on the parchment (or its joke, for a unit without one), this
 week's recruits and when more arrive, a −/count/+/MAX stepper, and Recruit with its gold cost.
 Back sits above the frame. The template scales to the phone's width (or height, on short
@@ -174,7 +175,12 @@ sky and castles from the kingdom painting, so every unit looks alike everywhere:
 
 - **portrait** (head to waist): the unit screen's gold frame, above its laurels and shield;
 - **thumb** (head and shoulders): the building screens' "Trained here" rows, in a gold frame;
-- **card** (wider): the picture on the unit's Army tab card.
+- **card** (wider): the picture on the unit's Army tab card, 12% brighter, as the card sits small
+  on dark navy.
+
+Each unit also has a gold **emblem** (`units/*-emblem`), drawn by the script: three pikes, a bow
+and arrow, a horseshoe, a flame and the dawn sun. It goes on the crest beside the unit's name;
+the tier (I) goes on the shield under its portrait.
 
 The crop boxes are in `UNIT_ART` in the script. The fifth unit line is the Angels, trained at the
 Dawn Gate, as in the design document. The economy sheet called them Dragons (Dragon Roost) until
@@ -232,7 +238,10 @@ later; until then it says "Your Ruler".
 
 ### Home on the map
 
-Home shows as the Keep's painting (Castle 1) with a "Home" label. Home is where the server
+Home shows as the Keep's painting (Castle 1, `map/home-castle`) with a "Home" label. Zoomed out,
+the castle and the painted mines are markers of a readable size; from street zoom (16) they're
+part of the map and double in size with each zoom level, like the streets, up to zoom 19. The
+map's paintings are cut at full resolution so they stay sharp that large. Home is where the server
 already puts it (`private.home_cell`): the stored home, or until there is one, the first
 ground the player claimed. That's where their first walk started, which for most players is
 their front door.

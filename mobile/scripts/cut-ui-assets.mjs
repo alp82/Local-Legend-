@@ -12,7 +12,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { circleMask, cover, crop, cutNavy, cutWhite, dim, fadeBottom, featherEllipse, over, readPng, resize, square, trim, writePng } from './png.mjs';
+import { blank, circleMask, cover, crop, cutNavy, cutWhite, dim, fadeBottom, featherEllipse, inEllipse, inPolygon, over, paint, readPng, resize, square, trim, writePng } from './png.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const art = join(root, '..', 'UI Assets');
@@ -97,13 +97,19 @@ const SCENES = {
     ['sawmill-1', 'Sawmill 1.png'],
     ['sawmill-2', 'Sawmill 2.png'],
     ['sawmill-3', 'Sawmill 3.png'],
+    // Home on the map: the Keep's first look.
+    ['home-castle', 'Castle 1.png'],
     // Not mines in the game: crystal and gem offers on the map (docs/art.md).
     ['crystal-vein', 'Crystals mine 1.png'],
     ['gem-vein', 'Gems mine 1.png'],
   ],
 };
-/** Source pixels per 3x pixel: a 724 px tall building becomes about 120 dp. */
-const SCENE_SCALE = 0.5;
+/**
+ * Source pixels per 3x pixel. Kingdom buildings: a 724 px tall building becomes about 120 dp. The
+ * map's paintings keep their full resolution, because the map draws them ever larger as it zooms
+ * in (components/map-layers.tsx).
+ */
+const SCENE_SCALE = { kingdom: 0.5, map: 1 };
 
 function write(dir, name, image, w1, h1) {
   for (const scale of [1, 2, 3]) {
@@ -166,42 +172,13 @@ for (const [name, [file, size, prepare]] of Object.entries(ICONS)) {
 // Built at the chest's own size (150 × 150 px) so every output only scales down.
 {
   const N = 150;
-  const blank = () => ({ width: N, height: N, data: Buffer.alloc(N * N * 4) });
-  /** Paints color(x, y) wherever inside(x, y), antialiased with 4 × 4 samples per pixel. */
-  const fill = (img, inside, color) => {
-    for (let y = 0; y < img.height; y++) {
-      for (let x = 0; x < img.width; x++) {
-        let hit = 0;
-        for (let sy = 0; sy < 4; sy++) for (let sx = 0; sx < 4; sx++) if (inside(x + (sx + 0.5) / 4, y + (sy + 0.5) / 4)) hit++;
-        if (!hit) continue;
-        const [r, g, b, a = 1] = color(x, y);
-        const al = (a * hit) / 16;
-        const i = (y * img.width + x) * 4;
-        const ba = img.data[i + 3] / 255;
-        const oa = al + ba * (1 - al);
-        img.data[i] = Math.round((r * al + img.data[i] * ba * (1 - al)) / oa);
-        img.data[i + 1] = Math.round((g * al + img.data[i + 1] * ba * (1 - al)) / oa);
-        img.data[i + 2] = Math.round((b * al + img.data[i + 2] * ba * (1 - al)) / oa);
-        img.data[i + 3] = Math.round(oa * 255);
-      }
-    }
-  };
-  const inPolygon = (pts) => (x, y) => {
-    let inside = false;
-    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-      const [xi, yi] = pts[i];
-      const [xj, yj] = pts[j];
-      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-    }
-    return inside;
-  };
-  const inEllipse = (cx, cy, rx, ry) => (x, y) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1;
+  const fill = paint;
 
   // The chest, traced by hand in Treasury 3 (130 × 130 px from 236, 490); its base, with the
   // coins and sack around it, goes under the mound.
   const OUTLINE = [[18, 40], [21, 31], [28, 27], [96, 27], [97, 33], [95, 60], [104, 66], [110, 74], [110, 100], [106, 128], [33, 128], [28, 110], [27, 90], [24, 74], [18, 52]];
   const crop130 = crop(source('Treasury 3.png'), 236, 490, 130, 130);
-  const chest = blank();
+  const chest = blank(N, N);
   fill(chest, inPolygon(OUTLINE.map(([x, y]) => [x + 9, y + 6])), (x, y) => {
     const sx = Math.min(129, Math.max(0, x - 9));
     const sy = Math.min(129, Math.max(0, y - 6));
@@ -224,7 +201,7 @@ for (const [name, [file, size, prepare]] of Object.entries(ICONS)) {
   };
   const dir = join(root, 'assets', 'map');
   for (const [kind, look] of Object.entries(KINDS)) {
-    let img = blank();
+    let img = blank(N, N);
     if (look) {
       const [r, g, b] = look.glow;
       fill(img, inEllipse(72, 68, 74, 66), (x, y) => {
@@ -265,6 +242,78 @@ for (const [name, [file, size, prepare]] of Object.entries(ICONS)) {
   console.log('map/cache-{common,crystal,gem,collected}: 50 × 50 dp');
 }
 
+// Unit emblems for the shield beside a unit's name on its screen: gold heraldry, drawn here as
+// there are no paintings of them. Three pikes (Pikeman), a bow and arrow (Archer), a horseshoe
+// (Knight), a flame (Battlemage) and the dawn sun (Angel). Each is a set of shapes in a 96 × 120
+// px box, filled with a gold gradient over a dark outline.
+{
+  const W = 96;
+  const H = 120;
+  const OUTLINE = [74, 46, 12];
+  const gold = (x, y) => {
+    const t = y / H;
+    return [Math.round(255 - 30 * t), Math.round(226 - 80 * t), Math.round(140 - 95 * t)];
+  };
+  const union = (...fs) => (x, y) => fs.some((f) => f(x, y));
+  const rect = (x0, y0, x1, y1) => (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
+  const ring = (cx, cy, r0, r1) => (x, y) => {
+    const d = Math.hypot(x - cx, y - cy);
+    return d >= r0 && d <= r1;
+  };
+  /** A line from a to b, `w` px thick. */
+  const line = ([ax, ay], [bx, by], w) => (x, y) => {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(x - ax - t * dx, y - ay - t * dy) <= w / 2;
+  };
+  const pike = (cx, top) => union(inPolygon([[cx, top], [cx + 7, top + 16], [cx, top + 26], [cx - 7, top + 16]]), rect(cx - 2.5, top + 22, cx + 2.5, 114), rect(cx - 7, top + 27, cx + 7, top + 31));
+  const EMBLEMS = {
+    pikeman: union(pike(48, 4), pike(26, 16), pike(70, 16)),
+    archer: union(
+      (x, y) => ring(100, 60, 76, 84)(x, y) && x < 42,
+      line([40, 8], [40, 112], 2.5),
+      line([14, 60], [84, 60], 4),
+      inPolygon([[94, 60], [80, 51], [80, 69]]),
+      inPolygon([[14, 60], [6, 50], [20, 56]]),
+      inPolygon([[14, 60], [6, 70], [20, 64]]),
+    ),
+    knight: (x, y) => ring(48, 58, 22, 40)(x, y) && !(y > 70 && Math.abs(x - 48) < 22) && !(y > 92),
+    battlemage: union(
+      inPolygon([[48, 6], [62, 34], [74, 58], [76, 80], [66, 104], [48, 112], [30, 104], [20, 80], [24, 58], [36, 42], [40, 26]]),
+    ),
+    angel: union(
+      inEllipse(48, 60, 20, 20),
+      ...Array.from({ length: 12 }, (_, k) => {
+        const a = (k * Math.PI) / 6;
+        const r0 = 24;
+        const r1 = k % 2 ? 38 : 46;
+        const w = 0.16;
+        return inPolygon([
+          [48 + r0 * Math.cos(a - w), 60 + r0 * Math.sin(a - w)],
+          [48 + r1 * Math.cos(a), 60 + r1 * Math.sin(a)],
+          [48 + r0 * Math.cos(a + w), 60 + r0 * Math.sin(a + w)],
+        ]);
+      }),
+    ),
+  };
+  // Details in the outline color, drawn over the gold: the horseshoe's nail holes, the flame's heart.
+  const DETAILS = {
+    knight: union(...[160, 205, 250, 290, 335, 20].map((deg) => inEllipse(48 + 31 * Math.cos((deg * Math.PI) / 180), 58 + 31 * Math.sin((deg * Math.PI) / 180), 2.6, 2.6))),
+    battlemage: inPolygon([[48, 52], [58, 74], [60, 90], [48, 102], [36, 90], [38, 74]]),
+  };
+  const dir = join(root, 'assets', 'units');
+  for (const [unit, shape] of Object.entries(EMBLEMS)) {
+    const img = blank(W, H);
+    const around = (x, y) => shape(x, y) || [[3, 0], [-3, 0], [0, 3], [0, -3], [2, 2], [-2, 2], [2, -2], [-2, -2]].some(([dx, dy]) => shape(x + dx, y + dy));
+    paint(img, around, () => OUTLINE);
+    paint(img, shape, gold);
+    if (DETAILS[unit]) paint(img, DETAILS[unit], unit === 'battlemage' ? () => [255, 244, 200] : () => OUTLINE);
+    write(dir, `${unit}-emblem`, img, 32, 40);
+  }
+  console.log('units/*-emblem: 32 × 40 dp');
+}
+
 
 // Unit art (UI Assets/Unit - *.png, 1086 × 1448 with transparent backgrounds), cut three ways so
 // every unit looks the same everywhere: each crop of the figure stands over the sky and castles
@@ -284,6 +333,7 @@ const UNIT_ART = {
 /** Sizes in dp at 1x: the portrait fills the frame's art area above the laurels (322 × 364 template px). */
 const UNIT_SIZES = { portrait: [161, 182], thumb: [74, 74], card: [180, 133] };
 const PANEL_NAVY = [10, 29, 58];
+const CARD_BRIGHTNESS = 1.12;
 {
   const sky = source('Inside castle view - clean.png');
   const backdrop = crop(sky, 0, 0, 941, 520);
@@ -297,6 +347,12 @@ const PANEL_NAVY = [10, 29, 58];
       const H3 = h1 * 3;
       let image = over(dim(cover(backdrop, W3, H3), 0.78), cover(crop(figure, x, y, w, h), W3, H3));
       if (kind === 'portrait') image = fadeBottom(image, PANEL_NAVY, 0.16);
+      // The Army tab's cards sit small on dark navy, so their pictures are 12% brighter.
+      if (kind === 'card') {
+        const lit = Buffer.from(image.data);
+        for (let i = 0; i < lit.length; i += 4) for (let c = 0; c < 3; c++) lit[i + c] = Math.min(255, Math.round(lit[i + c] * CARD_BRIGHTNESS));
+        image = { ...image, data: lit };
+      }
       await writePicture(dir, `${unit}-${kind}`, image, w1, h1);
     }
     console.log(`units/${unit}: portrait, thumb, card`);
@@ -331,8 +387,8 @@ for (const [folder, list] of Object.entries(SCENES)) {
   mkdirSync(dir, { recursive: true });
   for (const [name, file] of list) {
     const image = cutout(source(file));
-    const w1 = Math.max(1, Math.round((image.width * SCENE_SCALE) / 3));
-    const h1 = Math.max(1, Math.round((image.height * SCENE_SCALE) / 3));
+    const w1 = Math.max(1, Math.round((image.width * SCENE_SCALE[folder]) / 3));
+    const h1 = Math.max(1, Math.round((image.height * SCENE_SCALE[folder]) / 3));
     write(dir, name, image, w1, h1);
     console.log(`${folder}/${name}: ${w1} × ${h1} dp`);
   }

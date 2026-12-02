@@ -7,7 +7,7 @@ import { type BuildingId, rules, type Resources } from '../rules.generated';
 function kingdom(overrides: Partial<Kingdom> = {}): Kingdom {
   return {
     gameDay: '2026-11-16',
-    buildings: { keep: 1, treasury: 0, walls: 0, barracks: 0, archeryRange: 0 },
+    buildings: { keep: 1, treasury: 0, walls: 0, barracks: 0, archeryRange: 0, watchtower: 0, tavern: 0 },
     buildsToday: 0,
     buildsPerDay: 1,
     nextBuildAt: null,
@@ -46,7 +46,7 @@ describe('spotState', () => {
   });
 
   it('shows a standing building with its level and whether it can be upgraded now', () => {
-    const k = kingdom({ buildings: { keep: 2, treasury: 1, walls: 0, barracks: 0, archeryRange: 0 } });
+    const k = kingdom({ buildings: { keep: 2, treasury: 1, walls: 0, barracks: 0, archeryRange: 0, watchtower: 0, tavern: 0 } });
     expect(spotState('treasury', k, rich, 5)).toEqual({
       kind: 'built',
       level: 1,
@@ -58,7 +58,7 @@ describe('spotState', () => {
 
   it('can never upgrade a building at its top level', () => {
     const max = rules.buildings.walls.maxLevel;
-    const k = kingdom({ buildings: { keep: 10, treasury: 0, walls: max, barracks: 0, archeryRange: 0 } });
+    const k = kingdom({ buildings: { keep: 10, treasury: 0, walls: max, barracks: 0, archeryRange: 0, watchtower: 0, tavern: 0 } });
     expect(spotState('walls', k, rich, 30)).toMatchObject({ kind: 'built', level: max, upgradeReady: false });
   });
 
@@ -68,8 +68,14 @@ describe('spotState', () => {
   });
 
   it('keeps a building the game cannot build yet locked as coming soon, even once unlocked', () => {
-    const required = rules.buildings.watchtower.unlockRulerLevel;
-    expect(spotState('watchtower', kingdom(), rich, 30)).toEqual({ kind: 'locked', reason: 'coming_soon', required });
+    const required = rules.buildings.stable.unlockRulerLevel;
+    expect(spotState('stable', kingdom(), rich, 30)).toEqual({ kind: 'locked', reason: 'coming_soon', required });
+  });
+
+  it('lets the Watchtower and the Tavern be built from their Ruler level', () => {
+    for (const b of ['watchtower', 'tavern'] as const) {
+      expect(spotState(b, kingdom(), rich, rules.buildings[b].unlockRulerLevel)).toEqual({ kind: 'build', ready: true });
+    }
   });
 });
 

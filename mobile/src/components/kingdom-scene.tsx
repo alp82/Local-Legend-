@@ -238,7 +238,7 @@ function SpotView({
       {state.kind === 'built' && <LevelBadge level={state.level} upgradeReady={state.upgradeReady} pulse={pulse} animate={animate} />}
       {state.kind === 'locked' && (
         <View style={styles.lockTag} pointerEvents="none">
-          <Text style={styles.lockTagText}>{state.reason === 'ruler_level' ? `Lv ${state.required}` : 'Soon'}</Text>
+          <Text style={styles.lockTagText}>{state.reason === 'ruler_level' ? `Lv ${state.required}` : 'Update'}</Text>
         </View>
       )}
     </Pressable>
