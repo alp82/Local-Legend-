@@ -314,6 +314,94 @@ for (const [name, [file, size, prepare]] of Object.entries(ICONS)) {
   console.log('units/*-emblem: 32 × 40 dp');
 }
 
+// Mist camps on the map (docs/camps.md), drawn here as there are no paintings of them: raiders
+// (a tent and a campfire), a warband (two tents and a war banner) and a stronghold (a spiked
+// palisade with a watchtower), each on a mound of dark Mist with pale wisps. A defeated camp is
+// the same drawing in grey, the fire out. And the marching army: a blue badge with gold swords.
+{
+  const N = 150;
+  const fillPoly = (img, pts, rgb, a = 1) => paint(img, inPolygon(pts), () => [...rgb, a]);
+  const MIST = [70, 66, 92];
+  const TENT = [96, 74, 58];
+  const TENT_DARK = [58, 42, 34];
+  const RED = [176, 38, 34];
+  const WOOD = [92, 64, 40];
+  const tent = (img, cx, base, w, h, color = TENT, dark = TENT_DARK) => {
+    fillPoly(img, [[cx - w / 2, base], [cx, base - h], [cx + w / 2, base]], color);
+    fillPoly(img, [[cx, base - h], [cx + w / 2, base], [cx + w * 0.18, base]], dark);
+    fillPoly(img, [[cx - w * 0.12, base], [cx, base - h * 0.45], [cx + w * 0.12, base]], [24, 18, 16]);
+  };
+  const fire = (img, cx, base) => {
+    paint(img, inEllipse(cx, base - 6, 16, 12), (x, y) => [255, 150, 40, 0.35 * (1 - Math.min(1, Math.hypot((x - cx) / 16, (y - base + 6) / 12)))]);
+    fillPoly(img, [[cx - 6, base], [cx - 2, base - 14], [cx + 1, base - 8], [cx + 4, base - 16], [cx + 7, base]], [255, 140, 30]);
+    fillPoly(img, [[cx - 3, base], [cx, base - 8], [cx + 3, base]], [255, 226, 120]);
+  };
+  const banner = (img, x, top, base) => {
+    fillPoly(img, [[x - 1.5, top], [x + 1.5, top], [x + 1.5, base], [x - 1.5, base]], WOOD);
+    fillPoly(img, [[x + 1.5, top + 2], [x + 22, top + 7], [x + 1.5, top + 16]], RED);
+    fillPoly(img, [[x - 4, top + 2], [x, top - 6], [x + 4, top + 2]], [200, 200, 205]);
+  };
+  const ground = (img) => {
+    paint(img, inEllipse(75, 122, 66, 22), (x, y) => {
+      const t = (y - 100) / 44;
+      return [Math.round(MIST[0] * (1.15 - 0.4 * t)), Math.round(MIST[1] * (1.15 - 0.4 * t)), Math.round(MIST[2] * (1.15 - 0.4 * t))];
+    });
+  };
+  const wisps = (img) => {
+    for (const [cx, cy, rx, ry] of [[30, 112, 26, 7], [118, 108, 24, 6], [80, 136, 34, 6]]) {
+      paint(img, inEllipse(cx, cy, rx, ry), (x, y) => [214, 210, 232, 0.55 * (1 - Math.hypot((x - cx) / rx, (y - cy) / ry))]);
+    }
+  };
+  const CAMPS = {
+    raiders: (img) => {
+      tent(img, 68, 118, 64, 58);
+      fire(img, 112, 122);
+    },
+    warband: (img) => {
+      tent(img, 48, 116, 54, 50);
+      tent(img, 98, 120, 62, 58);
+      banner(img, 74, 28, 112);
+      fire(img, 74, 128);
+    },
+    stronghold: (img) => {
+      // A watchtower behind a palisade of sharpened stakes.
+      fillPoly(img, [[90, 50], [118, 50], [116, 112], [92, 112]], WOOD);
+      fillPoly(img, [[86, 50], [104, 30], [122, 50]], RED);
+      fillPoly(img, [[100, 66], [108, 66], [108, 78], [100, 78]], [30, 22, 18]);
+      for (let x = 22; x <= 128; x += 11) {
+        fillPoly(img, [[x - 5, 124], [x - 5, 84], [x, 74], [x + 5, 84], [x + 5, 124]], x % 2 ? [110, 80, 52] : [96, 68, 44]);
+      }
+      banner(img, 40, 30, 86);
+    },
+  };
+  const grey = (img) => {
+    const g = blank(N, N);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const l = 0.3 * img.data[i] + 0.59 * img.data[i + 1] + 0.11 * img.data[i + 2];
+      for (let k = 0; k < 3; k++) g.data[i + k] = Math.round(l * 0.8);
+      g.data[i + 3] = img.data[i + 3];
+    }
+    return g;
+  };
+  const dir = join(root, 'assets', 'map');
+  for (const [kind, draw] of Object.entries(CAMPS)) {
+    const img = blank(N, N);
+    ground(img);
+    draw(img);
+    wisps(img);
+    write(dir, `camp-${kind}`, img, 50, 50);
+    write(dir, `camp-${kind}-defeated`, grey(img), 50, 50);
+  }
+  const army = blank(N, N);
+  paint(army, inEllipse(75, 75, 60, 60), () => [201, 161, 74]);
+  paint(army, inEllipse(75, 75, 54, 54), (x, y) => [Math.round(37 - (y - 21) * 0.1), Math.round(99 - (y - 21) * 0.25), Math.round(201 - (y - 21) * 0.5)]);
+  const swords = resize(square(trim(cutNavy(crop(source(UNIT_EXAMPLE), 515, 398, 70, 66)))), 84, 84);
+  const placed = blank(N, N);
+  for (let y = 0; y < 84; y++) swords.data.copy(placed.data, ((y + 33) * N + 33) * 4, y * 84 * 4, (y + 1) * 84 * 4);
+  write(dir, 'march-army', over(army, placed), 40, 40);
+  console.log('map/camp-*: 50 × 50 dp, map/march-army: 40 × 40 dp');
+}
+
 
 // Unit art (UI Assets/Unit - *.png, 1086 × 1448 with transparent backgrounds), cut three ways so
 // every unit looks the same everywhere: each crop of the figure stands over the sky and castles

@@ -5,6 +5,7 @@ import { ActivityIndicator, AppState, Linking, Pressable, StyleSheet, Text, View
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
+  CampsLayer,
   DetoursLayer,
   FogLayer,
   GridLayer,
@@ -22,6 +23,10 @@ import { PerfReadout, type PerfStats } from '@/components/perf-readout';
 import { GameHud, todayText } from '@/components/game-hud';
 import { MineCard } from '@/components/mine-card';
 import { CacheCard } from '@/components/cache-card';
+import { CampCard } from '@/components/camp-card';
+import { MarchReport } from '@/components/march-report';
+import { useArmy } from '@/hooks/use-army';
+import { CAMP_NAMES, campsJson, marchJson, marchPhase } from '@/lib/army';
 import { mineForSite } from '@/lib/mines';
 import { UI } from '@/components/theme';
 import { useDetours } from '@/hooks/use-detours';
@@ -32,7 +37,7 @@ import { useLegendMapPanBounds } from '@/hooks/use-legend-map-reach';
 import { useFollowCamera } from '@/hooks/use-follow-camera';
 import { useSites } from '@/hooks/use-sites';
 import { useZoomFloor } from '@/hooks/use-zoom-floor';
-import { onQueueEvent } from '@/lib/db';
+import { getKv, onQueueEvent, setKv } from '@/lib/db';
 import { cachePlace, detoursJson } from '@/lib/detours';
 import type { DetourOffer } from '@/lib/detoursApi';
 import { useDebugSettings } from '@/lib/debugSettings';
@@ -182,6 +187,20 @@ export default function MapScreen() {
   const detoursData = useMemo(() => detoursJson(offers), [offers]);
   const offer: DetourOffer | null = offers.find((o) => o.id === selectedOffer) ?? null;
 
+  // Mist camps and the army's march (lib/army.ts).
+  const armyState = useArmy(!debug.fakeTerritory);
+  const army = fakeOn ? null : armyState.army;
+  const campsData = useMemo(() => campsJson(army?.camps ?? []), [army]);
+  const marchData = useMemo(() => marchJson(army?.march ?? null, army?.camps ?? [], home, armyState.now), [army, home, armyState.now]);
+  const [selectedCamp, setSelectedCamp] = useState<number | null>(null);
+  const camp = army?.camps.find((c) => c.id === selectedCamp) ?? null;
+  // The latest battle's report shows once.
+  const [reportSeen, setReportSeen] = useState<number | null>(() => Number(getKv('army.reportSeen')) || null);
+  const report = army?.march?.result && army.march.id !== reportSeen ? army.march : null;
+  const out = army?.march && army.march.status !== 'home' ? army.march : null;
+  const outPhase = out ? marchPhase(out, armyState.now) : null;
+  const outCamp = out ? (army?.camps.find((c) => c.id === out.campId) ?? null) : null;
+
   const gridOn = debug.alignmentGrid && !!view && view.zoom >= GRID_MIN_ZOOM;
   const gridBounds = gridOn ? view.bounds.map((v) => v.toFixed(6)).join(',') : null;
   const gridJson = useMemo(() => {
@@ -220,7 +239,20 @@ export default function MapScreen() {
 
   function onOfferPress(feature: GeoJSON.Feature) {
     setSelected(null);
+    setSelectedCamp(null);
     setSelectedOffer(Number(feature.properties?.id));
+  }
+
+  function onCampPress(feature: GeoJSON.Feature) {
+    setSelected(null);
+    setSelectedOffer(null);
+    setSelectedCamp(Number(feature.properties?.id));
+  }
+
+  function closeReport() {
+    if (!report) return;
+    setReportSeen(report.id);
+    setKv('army.reportSeen', report.id);
   }
 
   function onSitePress(feature: GeoJSON.Feature) {
@@ -373,6 +405,7 @@ export default function MapScreen() {
         onPress={() => {
           setSelected(null);
           setSelectedOffer(null);
+          setSelectedCamp(null);
         }}>
         <Camera ref={cameraRef} initialViewState={initialViewState} minZoom={minZoom} maxBounds={maxBounds} />
         {/* Bottom to top; see components/map-layers.tsx. */}
@@ -387,6 +420,7 @@ export default function MapScreen() {
         {home && !fakeOn && <HomeLayer lng={home.lng} lat={home.lat} />}
         <SitesLayer data={sitesData} onPress={onSitePress} />
         <DetoursLayer data={detoursData} onPress={onOfferPress} />
+        <CampsLayer data={campsData} army={marchData} onPress={onCampPress} />
         <TrackLayer data={trackJson} />
         {canShowLocation && <NativeUserLocation />}
       </Map>
@@ -448,6 +482,17 @@ export default function MapScreen() {
               </Text>
             </View>
           )}
+          {out && outPhase && outPhase.until && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityHint="Opens the camp"
+              onPress={() => setSelectedCamp(out.campId)}
+              style={styles.loadingPill}>
+              <Text style={styles.statusText}>
+                {`⚔ ${outPhase.status === 'marching' ? `Marching on the ${outCamp ? CAMP_NAMES[outCamp.kind] : 'camp'}` : 'Marching home'} · ${Math.max(1, Math.ceil((Date.parse(outPhase.until) - armyState.now) / 60_000))} min`}
+              </Text>
+            </Pressable>
+          )}
           {perf && <PerfReadout stats={perf} />}
         </View>
 
@@ -460,6 +505,13 @@ export default function MapScreen() {
               style={[styles.roundButton, styles.recenter]}>
               <Text style={styles.roundButtonText}>◎ Recenter</Text>
             </Pressable>
+          )}
+
+          {camp && army && (
+            <CampCard camp={camp} army={army} busy={armyState.busy} onSend={(units) => armyState.send(camp.id, units)} onClose={() => setSelectedCamp(null)} />
+          )}
+          {report && !camp && (
+            <MarchReport march={report} camp={army?.camps.find((c) => c.id === report.campId) ?? null} onClose={closeReport} />
           )}
 
           {selected && selectedMine && (

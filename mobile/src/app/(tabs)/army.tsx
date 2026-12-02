@@ -12,6 +12,7 @@ import { UI } from '@/components/theme';
 import { type CardFooter, UnitCard } from '@/components/unit-card';
 import { UnitScreen } from '@/components/unit-screen';
 import { useKingdom } from '@/hooks/use-kingdom';
+import { unitCount, unitsText } from '@/lib/army';
 import { type KingdomState, recruitUnits } from '@/lib/kingdomApi';
 import { rules, type UnitId } from '@/lib/rules.generated';
 import { garrisonOf, isRecruitable, recruitOutcome, unitStatus } from '@/lib/units';
@@ -53,6 +54,9 @@ export default function ArmyScreen() {
         <View style={styles.summary} accessible accessibilityLabel={`Garrison power ${power}.`}>
           <Text style={styles.title}>Army</Text>
           <Text style={styles.power}>{`Garrison power ${power}`}</Text>
+          {state.army && unitCount(state.army.away) > 0 && (
+            <Text style={styles.away}>{`⚔ ${unitsText(state.army.away)} ${unitCount(state.army.away) === 1 ? 'is' : 'are'} out on a march, and won’t defend until they’re home.`}</Text>
+          )}
           {!next.notYet && (
             <Text style={styles.muted}>
               {`This Sunday the Mist surges with strength ${Math.round(next.strength)}; your Walls and garrison give ${Math.round(next.defense)}.`}
@@ -99,6 +103,7 @@ const styles = StyleSheet.create({
   title: { color: '#F6E7C1', fontSize: 26, fontWeight: '800' },
   power: { color: UI.gold, fontSize: 17, fontWeight: '800' },
   muted: { color: UI.muted, fontSize: 13, textAlign: 'center' },
+  away: { color: UI.gold, fontSize: 13, fontWeight: '700', textAlign: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   pressed: { opacity: 0.8 },
 });
