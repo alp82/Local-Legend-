@@ -45,6 +45,12 @@ const ICONS = {
   'icon-calendar': [UNIT_EXAMPLE, 32, (i) => square(trim(cutNavy(crop(i, 146, 826, 52, 54))))],
   'icon-hourglass': [UNIT_EXAMPLE, 32, (i) => square(trim(cutNavy(crop(i, 700, 826, 46, 54))))],
   'icon-coins': [UNIT_EXAMPLE, 32, (i) => square(trim(cutNavy(crop(i, 366, 1112, 80, 70))))],
+  // The resources again, large, for what a detour cache holds.
+  'loot-gold': ['Resources - gold.png', 72, (i) => square(cutout(i))],
+  'loot-wood': ['Resources - wood.png', 72, (i) => square(cutout(i))],
+  'loot-stone': ['Resources - stone.png', 72, (i) => square(cutout(i))],
+  'loot-crystal': ['Resources - crystals.png', 72, (i) => square(cutout(i))],
+  'loot-gems': ['Resources - gems.png', 72, (i) => square(cutout(i))],
 };
 
 /** Painted scenes: [output name, source file]. Each is resized by SCENE_SCALE. */
@@ -152,6 +158,111 @@ for (const [name, [file, size, prepare]] of Object.entries(ICONS)) {
   const gate = featherEllipse(crop(source('Inside castle view - clean.png'), 150, 1150, 480, 360), 0.55);
   write(join(root, 'assets', 'kingdom'), 'walls-gate', gate, 160, 120);
   console.log('kingdom/walls-gate: 160 × 120 dp');
+}
+
+// Detour caches on the map: the open treasure chest from Treasury 3, half buried in a mound of
+// earth and grass, with a glow in the cache's color (gold supplies, blue crystal, pink gems) and a
+// few of its riches on the mound. A collected cache is the same chest, grey and without the glow.
+// Built at the chest's own size (150 × 150 px) so every output only scales down.
+{
+  const N = 150;
+  const blank = () => ({ width: N, height: N, data: Buffer.alloc(N * N * 4) });
+  /** Paints color(x, y) wherever inside(x, y), antialiased with 4 × 4 samples per pixel. */
+  const fill = (img, inside, color) => {
+    for (let y = 0; y < img.height; y++) {
+      for (let x = 0; x < img.width; x++) {
+        let hit = 0;
+        for (let sy = 0; sy < 4; sy++) for (let sx = 0; sx < 4; sx++) if (inside(x + (sx + 0.5) / 4, y + (sy + 0.5) / 4)) hit++;
+        if (!hit) continue;
+        const [r, g, b, a = 1] = color(x, y);
+        const al = (a * hit) / 16;
+        const i = (y * img.width + x) * 4;
+        const ba = img.data[i + 3] / 255;
+        const oa = al + ba * (1 - al);
+        img.data[i] = Math.round((r * al + img.data[i] * ba * (1 - al)) / oa);
+        img.data[i + 1] = Math.round((g * al + img.data[i + 1] * ba * (1 - al)) / oa);
+        img.data[i + 2] = Math.round((b * al + img.data[i + 2] * ba * (1 - al)) / oa);
+        img.data[i + 3] = Math.round(oa * 255);
+      }
+    }
+  };
+  const inPolygon = (pts) => (x, y) => {
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const [xi, yi] = pts[i];
+      const [xj, yj] = pts[j];
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  };
+  const inEllipse = (cx, cy, rx, ry) => (x, y) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1;
+
+  // The chest, traced by hand in Treasury 3 (130 × 130 px from 236, 490); its base, with the
+  // coins and sack around it, goes under the mound.
+  const OUTLINE = [[18, 40], [21, 31], [28, 27], [96, 27], [97, 33], [95, 60], [104, 66], [110, 74], [110, 100], [106, 128], [33, 128], [28, 110], [27, 90], [24, 74], [18, 52]];
+  const crop130 = crop(source('Treasury 3.png'), 236, 490, 130, 130);
+  const chest = blank();
+  fill(chest, inPolygon(OUTLINE.map(([x, y]) => [x + 9, y + 6])), (x, y) => {
+    const sx = Math.min(129, Math.max(0, x - 9));
+    const sy = Math.min(129, Math.max(0, y - 6));
+    const i = (sy * 130 + sx) * 4;
+    return [crop130.data[i], crop130.data[i + 1], crop130.data[i + 2]];
+  });
+  const grey = { ...chest, data: Buffer.from(chest.data) };
+  for (let i = 0; i < grey.data.length; i += 4) {
+    const l = 0.3 * grey.data[i] + 0.59 * grey.data[i + 1] + 0.11 * grey.data[i + 2];
+    for (let k = 0; k < 3; k++) grey.data[i + k] = Math.round(l * 0.75);
+  }
+
+  const MOUND = { cx: 72, cy: 120, rx: 62, ry: 28 };
+  const moundTop = (x) => MOUND.cy - MOUND.ry * Math.sqrt(Math.max(0, 1 - ((x - MOUND.cx) / MOUND.rx) ** 2));
+  const KINDS = {
+    common: { glow: [255, 196, 64], loot: [[242, 193, 78], [184, 134, 11]] },
+    crystal: { glow: [110, 200, 255], loot: [[143, 211, 244], [47, 122, 176]] },
+    gem: { glow: [240, 120, 220], loot: [[229, 143, 216], [150, 50, 140]] },
+    collected: null,
+  };
+  const dir = join(root, 'assets', 'map');
+  for (const [kind, look] of Object.entries(KINDS)) {
+    let img = blank();
+    if (look) {
+      const [r, g, b] = look.glow;
+      fill(img, inEllipse(72, 68, 74, 66), (x, y) => {
+        const d = Math.min(1, Math.hypot((x - 72) / 74, (y - 68) / 66));
+        return [r, g, b, 0.95 * (1 - d) ** 1.6];
+      });
+    }
+    img = over(img, look ? chest : grey);
+    // The mound: earth darker toward its foot and in the chest's shadow, grass along its crest.
+    fill(img, inEllipse(MOUND.cx, MOUND.cy, MOUND.rx, MOUND.ry), (x, y) => {
+      const t = (y - (MOUND.cy - MOUND.ry)) / (2 * MOUND.ry);
+      const shade = 1.08 - 0.45 * t - (Math.abs(x - 70) < 38 && y - moundTop(x) < 5 ? 0.2 : 0);
+      return [Math.round(138 * shade), Math.round(98 * shade), Math.round(57 * shade)];
+    });
+    for (let k = 0; k < 19; k++) {
+      const x = 14 + k * 6.4 + ((k * 37) % 5) - 2;
+      const base = moundTop(x) + 2;
+      const h = 7 + ((k * 53) % 7);
+      const lean = ((k * 29) % 5) - 2;
+      const green = k % 2 ? [106, 168, 79] : [78, 138, 58];
+      fill(img, inPolygon([[x - 3, base], [x + 3, base], [x + lean, base - h]]), () => green);
+    }
+    if (look) {
+      // A few of the riches, spilled on the mound: coins, or crystals and gems.
+      const [face, rim] = look.loot;
+      for (const [x, y] of [[34, 122], [102, 126], [60, 136], [86, 133]]) {
+        if (kind === 'common') {
+          fill(img, inEllipse(x, y, 6, 4), () => rim);
+          fill(img, inEllipse(x, y - 1, 5, 3), () => face);
+        } else {
+          fill(img, inPolygon([[x, y - 7], [x + 5, y], [x, y + 4], [x - 5, y]]), () => rim);
+          fill(img, inPolygon([[x, y - 5], [x + 3, y - 0.5], [x, y + 2], [x - 3, y - 0.5]]), () => face);
+        }
+      }
+    }
+    write(dir, `cache-${kind}`, img, 50, 50);
+  }
+  console.log('map/cache-{common,crystal,gem,collected}: 50 × 50 dp');
 }
 
 

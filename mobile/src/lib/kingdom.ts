@@ -6,7 +6,7 @@
 import type { Kingdom, PlotId, RecruitableUnit } from './kingdomApi';
 import { type BuildingId, rules, type Level, type ResourceId, type Resources, type UnitId } from './rules.generated';
 
-const RESOURCE_IDS: ResourceId[] = ['gold', 'wood', 'stone', 'crystal', 'gems'];
+export const RESOURCE_IDS: ResourceId[] = ['gold', 'wood', 'stone', 'crystal', 'gems'];
 
 /** The next level of a building and why it can't be built now, if it can't. */
 export type NextLevel = {

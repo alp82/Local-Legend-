@@ -1,8 +1,10 @@
-// The top bar on the main screens: the Ruler's portrait with level and XP, and the five
-// resources. Shows what the server returns; the app never computes a reward.
+// The top bar on the main screens: the Ruler's portrait with level and XP (tap it for the Ruler
+// screen, app/ruler.tsx), and the five resources. Shows what the server returns; the app never
+// computes a reward.
 // Art comes from assets/ui/ (see scripts/cut-ui-assets.mjs).
 
-import { Image, type ImageSourcePropType, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Image, type ImageSourcePropType, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Economy } from '@/lib/economyApi';
 import { rulerProgress } from '@/lib/rulerLevel';
@@ -45,9 +47,12 @@ export function GameHud({ economy, error }: { economy: HudEconomy | null; error?
   const ruler = economy ? rulerProgress(economy.rulerXp) : null;
   return (
     <View style={styles.row} pointerEvents="box-none">
-      <View
-        style={styles.crest}
-        accessible
+      <Pressable
+        style={({ pressed }) => [styles.crest, pressed && styles.pressed]}
+        onPress={() => router.push('/ruler')}
+        hitSlop={6}
+        accessibilityRole="button"
+        accessibilityHint="Opens the Ruler screen"
         accessibilityLabel={
           economy && ruler
             ? `Ruler level ${economy.rulerLevel}, ${ruler.levelSpan === null ? 'top level' : `${ruler.intoLevel} of ${ruler.levelSpan} XP`}`
@@ -62,7 +67,7 @@ export function GameHud({ economy, error }: { economy: HudEconomy | null; error?
         <View style={styles.xpTrack}>
           <View style={[styles.xpFill, { width: `${Math.round((ruler?.fraction ?? 0) * 100)}%` }]} />
         </View>
-      </View>
+      </Pressable>
 
       <View style={styles.resources}>
         {RESOURCES.map((r) => (
@@ -92,6 +97,7 @@ const PORTRAIT_SIZE = 60;
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingHorizontal: 12, paddingTop: 6 },
   crest: { width: PORTRAIT_SIZE + 6, alignItems: 'center' },
+  pressed: { opacity: 0.75 },
   portraitFrame: {
     width: PORTRAIT_SIZE + 6,
     height: PORTRAIT_SIZE + 6,

@@ -21,6 +21,7 @@ import { LegendMapLayer } from '@/components/legend-map-layer';
 import { PerfReadout, type PerfStats } from '@/components/perf-readout';
 import { GameHud, todayText } from '@/components/game-hud';
 import { MineCard } from '@/components/mine-card';
+import { CacheCard } from '@/components/cache-card';
 import { mineForSite } from '@/lib/mines';
 import { UI } from '@/components/theme';
 import { useDetours } from '@/hooks/use-detours';
@@ -32,7 +33,7 @@ import { useFollowCamera } from '@/hooks/use-follow-camera';
 import { useSites } from '@/hooks/use-sites';
 import { useZoomFloor } from '@/hooks/use-zoom-floor';
 import { onQueueEvent } from '@/lib/db';
-import { detoursJson, offerDistance, offerPlace, offerTitle, rewardText } from '@/lib/detours';
+import { cachePlace, detoursJson } from '@/lib/detours';
 import type { DetourOffer } from '@/lib/detoursApi';
 import { useDebugSettings } from '@/lib/debugSettings';
 import { fakeWorld, type FakeWorld } from '@/lib/fakeTerritory';
@@ -491,23 +492,11 @@ export default function MapScreen() {
           )}
 
           {offer && (
-            <View style={styles.card}>
-              <View style={styles.siteCardRow}>
-                <View style={styles.flex}>
-                  <Text style={styles.siteName}>{`${offerTitle(offer)} · +${offer.addedMin} min`}</Text>
-                  <Text style={styles.siteType}>{`${offerPlace(offer)}, ${offerDistance(offer, detoursState.detours?.source ?? null)}`}</Text>
-                  <Text style={styles.siteType}>{rewardText(offer)}</Text>
-                  <Text style={styles.siteType}>
-                    {offer.collectedAt
-                      ? 'Collected'
-                      : `Walk within 30 m to collect it before ${new Date(offer.validUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`}
-                  </Text>
-                </View>
-                <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => setSelectedOffer(null)} hitSlop={12}>
-                  <Text style={styles.close}>✕</Text>
-                </Pressable>
-              </View>
-            </View>
+            <CacheCard
+              offer={offer}
+              place={cachePlace(offer, detoursState.detours?.source ?? null)}
+              onClose={() => setSelectedOffer(null)}
+            />
           )}
 
           {prompt && (

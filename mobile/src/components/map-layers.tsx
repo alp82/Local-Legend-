@@ -293,10 +293,18 @@ export const SitesLayer = memo(function SitesLayer({
 });
 
 /**
- * Detour offers: a pennant (placeholder: a colored dot by reward kind) labeled with the
- * time it adds, and a dashed line from the usual route to it. Collected offers fade and
- * show a check mark. Offers always draw, at every zoom, above the sites.
+ * Detour caches: a half-buried chest glowing in the cache's color (gold supplies, blue crystal,
+ * pink gems; scripts/cut-ui-assets.mjs) labeled with the time it adds, and a dashed line from the
+ * usual route to it. Collected caches turn grey, fade and show a check mark. Caches always draw,
+ * at every zoom, above the sites.
  */
+const CACHE_ICONS = {
+  'cache-common': require('@/assets/map/cache-common.png'),
+  'cache-crystal': require('@/assets/map/cache-crystal.png'),
+  'cache-gem': require('@/assets/map/cache-gem.png'),
+  'cache-collected': require('@/assets/map/cache-collected.png'),
+};
+
 export const DetoursLayer = memo(function DetoursLayer({
   data,
   onPress,
@@ -305,56 +313,58 @@ export const DetoursLayer = memo(function DetoursLayer({
   onPress: (feature: GeoJSON.Feature) => void;
 }) {
   return (
-    <GeoJSONSource
-      id="detours"
-      data={data}
-      hitbox={{ top: 16, right: 16, bottom: 16, left: 16 }}
-      onPress={(e: NativeSyntheticEvent<PressEventWithFeatures>) => {
-        e.stopPropagation();
-        const feature = e.nativeEvent.features.find((f) => f.properties?.kind === 'offer');
-        if (feature) onPress(feature);
-      }}>
-      <Layer
-        type="line"
-        id="detours-route"
-        filter={['==', ['get', 'kind'], 'route']}
-        layout={{ 'line-cap': 'round' }}
-        paint={{
-          'line-color': INK,
-          'line-width': 2,
-          'line-dasharray': [1, 2],
-          'line-opacity': ['case', ['get', 'collected'], 0.25, 0.8],
-        }}
-      />
-      <Layer
-        type="circle"
-        id="detours-pennant"
-        filter={['==', ['get', 'kind'], 'offer']}
-        paint={{
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 5, 15, 9],
-          'circle-color': ['get', 'color'],
-          'circle-stroke-color': INK,
-          'circle-stroke-width': 2,
-          'circle-opacity': ['case', ['get', 'collected'], 0.4, 1],
-          'circle-stroke-opacity': ['case', ['get', 'collected'], 0.4, 1],
-        }}
-      />
-      <Layer
-        type="symbol"
-        id="detours-label"
-        filter={['==', ['get', 'kind'], 'offer']}
-        layout={{
-          'text-field': ['get', 'label'],
-          'text-font': ['Noto Sans Bold'],
-          'text-size': 13,
-          'text-anchor': 'bottom',
-          'text-offset': [0, -0.9],
-          'text-allow-overlap': true,
-          'text-ignore-placement': true,
-        }}
-        paint={{ 'text-color': INK, 'text-halo-color': '#ffffff', 'text-halo-width': 2 }}
-      />
-    </GeoJSONSource>
+    <>
+      <Images images={CACHE_ICONS} />
+      <GeoJSONSource
+        id="detours"
+        data={data}
+        hitbox={{ top: 16, right: 16, bottom: 16, left: 16 }}
+        onPress={(e: NativeSyntheticEvent<PressEventWithFeatures>) => {
+          e.stopPropagation();
+          const feature = e.nativeEvent.features.find((f) => f.properties?.kind === 'offer');
+          if (feature) onPress(feature);
+        }}>
+        <Layer
+          type="line"
+          id="detours-route"
+          filter={['==', ['get', 'kind'], 'route']}
+          layout={{ 'line-cap': 'round' }}
+          paint={{
+            'line-color': INK,
+            'line-width': 2,
+            'line-dasharray': [1, 2],
+            'line-opacity': ['case', ['get', 'collected'], 0.25, 0.8],
+          }}
+        />
+        <Layer
+          type="symbol"
+          id="detours-cache"
+          filter={['==', ['get', 'kind'], 'offer']}
+          layout={{
+            'icon-image': ['get', 'icon'],
+            // The chest sits on its mound at the spot; the label goes under it.
+            'icon-anchor': 'bottom',
+            'icon-offset': [0, 6],
+            'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.5, 15, 0.8, 17, 1],
+            'icon-allow-overlap': true,
+            'icon-ignore-placement': true,
+            'text-field': ['get', 'label'],
+            'text-font': ['Noto Sans Bold'],
+            'text-size': 13,
+            'text-anchor': 'top',
+            'text-offset': [0, 0.4],
+            'text-allow-overlap': true,
+            'text-ignore-placement': true,
+          }}
+          paint={{
+            'icon-opacity': ['case', ['get', 'collected'], 0.7, 1],
+            'text-color': INK,
+            'text-halo-color': '#ffffff',
+            'text-halo-width': 2,
+          }}
+        />
+      </GeoJSONSource>
+    </>
   );
 });
 

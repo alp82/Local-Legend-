@@ -22,7 +22,7 @@ code and the design document stay consistent.
 | Barracks 1–3 | **Barracks** (Pikemen) | `kingdom/barracks-*` | Kingdom scene |
 | Treasury 1–3 | **Treasury** (storage caps, Ruler 1) | `kingdom/treasury-*` | Kingdom scene |
 | Mage guilde 1–3 | **Mage Guild** (spells, Ruler 5) | `kingdom/mage-guild-*` | Its card; on its plot once it can be built |
-| Trading 1–3 | **Trading Post** (trades, Ruler 10) | `kingdom/trading-post-*` | Its card; on its plot once it can be built |
+| Trading 1–3 | **Trading Post** (trades, Ruler 5) | `kingdom/trading-post-*` | Its card; on its plot once it can be built |
 | Cartographer guild 1–3 | **Cartographers' Guild** (wider walking strip, Ruler 15) | `kingdom/cartographers-guild-*` | Its card; on its plot once it can be built |
 | Archery 1–3 | **Archery Range** (Archers, Ruler 3) | `kingdom/archery-range-*` | Kingdom scene |
 | Stables 1–3 | **Stable** (bike strip, Ruler 5) | `kingdom/stable-*` | Once it can be built |
@@ -33,7 +33,8 @@ code and the design document stay consistent.
 | Sawmill 1–3 | **Sawmill** (wood), claimed by walking | `map/sawmill-*` | Not yet |
 | Crystals mine 1 | **Crystal vein**: the map marker for a crystal detour offer | `map/crystal-vein` | Not yet |
 | Gems mine 1 | **Gem vein**: the map marker for a gem detour offer | `map/gem-vein` | Not yet |
-| Resources: gold, wood, stone, crystals, gems | Resource icons | `ui/resource-*` | Top bar |
+| Resources: gold, wood, stone, crystals, gems | Resource icons, and large for what a cache holds | `ui/resource-*`, `ui/loot-*` | Top bar, cache card |
+| Treasury 3 (its open chest) | **Detour caches**: the chest, half buried, glowing in the cache's color | `map/cache-*` | Map, cache card |
 | Inside castle view (both mockups) | The reference for the interface style | `ui/tab-*`, `ui/ruler-portrait` | Tab bar, top bar |
 
 Tiers: buildings have 3 looks but up to 10 levels. `artTier` in `mobile/src/lib/kingdom.ts`
@@ -203,6 +204,31 @@ Guild (level 5) and Angels at the Dawn Gate. The Archery Range opens at Ruler le
 Trading Post at Ruler level 5, earlier than the design document's 7, so both come early. A
 building can't be a higher level than the Keep, so Knights come at about Ruler 7 and Battlemages
 at about Ruler 13.
+
+### Detour caches
+
+A detour offer shows on the map as a treasure chest half buried in a mound of grass and earth
+(`map/cache-*`, made by `mobile/scripts/cut-ui-assets.mjs`). There's no chest painting of its
+own, so the script traces the open chest from Treasury 3, sinks its base into a drawn mound, and
+adds a glow and a few spilled riches in the cache's color: gold coins for a supply cache, blue
+crystals for a crystal vein, pink gems for a gem cache. A collected cache turns grey, fades and
+shows a check mark. The chest is small in its painting (about 110 px), so a dedicated chest
+painting, saved as `UI Assets/Cache - chest.png`, would make it sharper.
+
+Tapping one opens the cache card (`mobile/src/components/cache-card.tsx`): the chest bobbing
+in its glow, the kind of cache on a plate, where it is and the minutes it adds, what's inside as
+large resource tiles with the XP, and how to collect it (walk within 30 m before the day ends),
+or that it's collected.
+
+### The Ruler screen
+
+Tapping the portrait in the top bar opens the Ruler screen (`mobile/src/app/ruler.tsx`), as the
+design document's top bar describes. It shows the Keep's painting over the kingdom scene, the
+portrait with level and XP to the next level, the next three Ruler levels that unlock something
+(buildings, units, mines, the Keep's levels; `mobile/src/lib/ruler.ts`), the kingdom (Keep,
+buildings built, garrison, Walls, builds today), this Sunday's surge, today's walk, and the
+treasury against its caps. The Ruler's name and banner, chosen at onboarding in the design, come
+later; until then it says "Your Ruler".
 
 ### Home on the map
 
