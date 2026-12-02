@@ -261,7 +261,7 @@ function KingdomBuildingCard({
   const art = place?.painted ? undefined : BUILDING_ART[building]?.[artTier(Math.max(1, next?.level ?? level), def.maxLevel)];
 
   let levelLine: string;
-  if (spot.kind === 'locked') levelLine = spot.reason === 'ruler_level' ? `Locked · Ruler Lv. ${spot.required}` : 'Coming soon';
+  if (spot.kind === 'locked') levelLine = spot.reason === 'ruler_level' ? `Locked · Ruler Lv. ${spot.required}` : 'Coming in an update';
   else if (!next) levelLine = `Lv. ${level} · Max`;
   else if (level === 0) levelLine = 'Build · Lv. 1';
   else levelLine = `Lv. ${level} → Lv. ${next.level}`;
@@ -285,7 +285,7 @@ function KingdomBuildingCard({
   if (combatIcon) {
     let levelFrom: string;
     let levelTo: string;
-    if (spot.kind === 'locked') [levelFrom, levelTo] = spot.reason === 'ruler_level' ? ['Locked', `Ruler ${spot.required}`] : ['Lv 0', 'Soon'];
+    if (spot.kind === 'locked') [levelFrom, levelTo] = spot.reason === 'ruler_level' ? ['Locked', `Ruler ${spot.required}`] : ['Lv 0', 'Update'];
     else if (!next) [levelFrom, levelTo] = [`Lv ${level}`, 'MAX'];
     else if (level === 0) [levelFrom, levelTo] = ['Empty', 'Lv 1'];
     else [levelFrom, levelTo] = [`Lv ${level}`, `Lv ${next.level}`];

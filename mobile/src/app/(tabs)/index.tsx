@@ -139,15 +139,15 @@ function getFakeWorld(center: { lat: number; lng: number }) {
 }
 
 /** The Mist button steps through these: light → full → off → light. */
-const NEXT_MIST: Record<MistLevel, MistLevel> = { light: 'full', full: 'off', off: 'light' };
-const MIST_LABEL: Record<MistLevel, string> = { full: 'Mist: Full', light: 'Mist: Light', off: 'Mist: Off' };
+const NEXT_MIST: Record<MistLevel, MistLevel> = { high: 'full', full: 'off', off: 'high' };
+const MIST_LABEL: Record<MistLevel, string> = { full: 'Mist: Full', high: 'Mist: High', off: 'Mist: Off' };
 
 type SelectedSite = { name: string | null; type: string; kind: string; subtype: string; owned: boolean };
 
 export default function MapScreen() {
   const prevClaimed = useRef<TerritoryGeoJSON | null>(null);
   const cameraRef = useRef<CameraRef>(null);
-  const [mist, setMist] = useState<MistLevel>('light');
+  const [mist, setMist] = useState<MistLevel>('high');
   const [mapError, setMapError] = useState<string | null>(null);
   const [territory, setTerritory] = useState<Territory | null>(null);
   const [territoryError, setTerritoryError] = useState<string | null>(null);

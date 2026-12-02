@@ -7,7 +7,7 @@ import { garrisonOf, recruitOutcome, UNIT_INFO, unitStatus } from '../units';
 function kingdom(overrides: Partial<Kingdom> = {}): Kingdom {
   return {
     gameDay: '2026-11-16',
-    buildings: { keep: 1, treasury: 0, walls: 0, barracks: 0, archeryRange: 0 },
+    buildings: { keep: 1, treasury: 0, walls: 0, barracks: 0, archeryRange: 0, watchtower: 0, tavern: 0 },
     buildsToday: 0,
     buildsPerDay: 1,
     nextBuildAt: null,
@@ -29,13 +29,13 @@ describe('unitStatus', () => {
   it('locks Pikemen until the Barracks reaches their level, then makes them ready', () => {
     const lvl = rules.units.pikeman.buildingLevel;
     expect(unitStatus('pikeman', kingdom())).toEqual({ kind: 'locked', building: 'Barracks', level: lvl });
-    expect(unitStatus('pikeman', kingdom({ buildings: { keep: 1, treasury: 0, walls: 0, barracks: lvl, archeryRange: 0 } }))).toEqual({ kind: 'ready' });
+    expect(unitStatus('pikeman', kingdom({ buildings: { keep: 1, treasury: 0, walls: 0, barracks: lvl, archeryRange: 0, watchtower: 0, tavern: 0 } }))).toEqual({ kind: 'ready' });
   });
 
   it('trains Archers at the Archery Range from its first level', () => {
     expect(rules.units.archer.building).toBe('archeryRange');
     expect(unitStatus('archer', kingdom())).toEqual({ kind: 'locked', building: 'Archery Range', level: 1 });
-    expect(unitStatus('archer', kingdom({ buildings: { keep: 1, treasury: 0, walls: 0, barracks: 0, archeryRange: 1 } }))).toEqual({
+    expect(unitStatus('archer', kingdom({ buildings: { keep: 1, treasury: 0, walls: 0, barracks: 0, archeryRange: 1, watchtower: 0, tavern: 0 } }))).toEqual({
       kind: 'ready',
     });
   });

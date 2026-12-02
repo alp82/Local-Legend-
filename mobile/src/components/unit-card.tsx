@@ -113,7 +113,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   fill: { width: '100%', height: '100%' },
-  dimmed: { opacity: 0.75 },
+  dimmed: { opacity: 0.9 },
   owned: {
     position: 'absolute',
     right: 5,

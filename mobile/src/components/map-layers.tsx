@@ -26,10 +26,10 @@ import type { NativeSyntheticEvent } from 'react-native';
 import { OVERLAY_ICONS } from './overlay-icons';
 
 export const FOG_COLOR = '#5b6b85';
-/** Mist opacity at street zoom. */
-export const FOG_OPACITY = 0.5;
-/** Mist opacity on the zoomed-out parchment map, darker so unclaimed land stays readable. */
-const FOG_OPACITY_FAR = 0.72;
+/** The High Mist's opacity at street zoom: the streets only just show through. */
+export const FOG_OPACITY = 0.87;
+/** Its opacity on the zoomed-out parchment map. */
+const FOG_OPACITY_FAR = 0.9;
 export const PARCHMENT = '#eadcb4';
 const INK = '#3d2b1f';
 /** Parchment starts fading in below this zoom… */
@@ -54,14 +54,14 @@ export const WORLD = JSON.stringify({
   },
 });
 
-/** How thick the Mist is: `full` hides everything under it, `light` lets the map show through. */
-export type MistLevel = 'full' | 'light' | 'off';
+/** How thick the Mist is: `full` hides everything under it, `high` lets the map just show through. */
+export type MistLevel = 'full' | 'high' | 'off';
 
 type FillOpacity = NonNullable<FillLayerSpecification['paint']>['fill-opacity'];
 
-/** The flat, see-through Light Mist's opacity by zoom, scaled by `k` (0..1) for the reveal fade. */
+/** The flat High Mist's opacity by zoom, scaled by `k` (0..1) for the reveal fade. */
 function fogOpacity(level: MistLevel, k = 1): FillOpacity {
-  if (level !== 'light') return 0;
+  if (level !== 'high') return 0;
   return ['interpolate', ['linear'], ['zoom'], FADE_END, FOG_OPACITY_FAR * k, FADE_START, FOG_OPACITY * k];
 }
 
@@ -173,11 +173,20 @@ export const GridLayer = memo(function GridLayer({ data }: { data: string }) {
   );
 });
 
-const HOME_ICONS = { 'home-castle': require('@/assets/kingdom/keep-1.png') };
+/**
+ * From this zoom, the castle and painted mines are part of the map: they double in size with each
+ * zoom level, like the streets, up to MAP_SCALE_TO. Below it they're markers of a readable size.
+ */
+const MAP_SCALE_FROM = 16;
+const MAP_SCALE_TO = 19;
+const GROWTH = 2 ** (MAP_SCALE_TO - MAP_SCALE_FROM);
+
+/** Full resolution (about 190 dp at 1x), so it stays sharp as the map draws it larger. */
+const HOME_ICONS = { 'home-castle': require('@/assets/map/home-castle.png') };
 
 /**
- * The player's home as their castle (the Keep's painting), standing on the home point. It grows
- * a little as the map zooms in and always draws, whatever else is near.
+ * The player's home as their castle (the Keep's painting), standing on the home point. A marker
+ * when zoomed out, part of the map from street zoom (MAP_SCALE_FROM), and always drawn.
  */
 export const HomeLayer = memo(function HomeLayer({ lng, lat }: { lng: number; lat: number }) {
   const data = JSON.stringify({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [lng, lat] } });
@@ -191,7 +200,9 @@ export const HomeLayer = memo(function HomeLayer({ lng, lat }: { lng: number; la
           layout={{
             'icon-image': 'home-castle',
             'icon-anchor': 'bottom',
-            'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.3, 14, 0.55, 17, 0.9],
+            // A marker when zoomed out; from street zoom it grows with the map, doubling each
+            // zoom level like the streets around it (about 50 m across).
+            'icon-size': ['interpolate', ['exponential', 2], ['zoom'], 11, 0.15, 14, 0.28, MAP_SCALE_FROM, 0.34, MAP_SCALE_TO, 0.34 * GROWTH],
             'icon-allow-overlap': true,
             'icon-ignore-placement': true,
             'text-field': ['step', ['zoom'], '', 14, 'Home'],
@@ -224,8 +235,11 @@ export function mineIcon(subtype: string): string | null {
   return key in MINE_ICONS ? key : null;
 }
 
-/** Painted mines are about 100 dp wide at 1x; this shows them about 40 to 70 dp wide. */
-const PAINTED_SCALE = 0.62;
+/**
+ * Painted mines are about 200 dp wide at 1x (full resolution, for the map's close zooms); this
+ * shows them about 60 dp wide at street zoom.
+ */
+const PAINTED_SCALE = 0.31;
 
 /**
  * Site icons. Badges are round (places) or square (mines) and anchored at their center
@@ -259,16 +273,19 @@ export const SitesLayer = memo(function SitesLayer({
           layout={{
             'icon-image': ['get', 'icon'],
             'icon-anchor': 'center',
+            // Painted mines grow with the map from street zoom (see MAP_SCALE_FROM); badges don't.
             'icon-size': [
               'interpolate',
-              ['linear'],
+              ['exponential', 2],
               ['zoom'],
               11,
               ['case', ['get', 'painted'], 0.55 * PAINTED_SCALE * 0.7, 0.55],
               14,
               ['case', ['get', 'painted'], 0.8 * PAINTED_SCALE * 0.8, 0.8],
-              16,
+              MAP_SCALE_FROM,
               ['case', ['get', 'painted'], PAINTED_SCALE, 1],
+              MAP_SCALE_TO,
+              ['case', ['get', 'painted'], PAINTED_SCALE * GROWTH, 1],
             ],
             'icon-allow-overlap': ['step', ['zoom'], false, 16, true],
             'symbol-sort-key': ['get', 'rank'],
@@ -276,7 +293,16 @@ export const SitesLayer = memo(function SitesLayer({
             'text-font': ['Noto Sans Bold'],
             'text-size': 12,
             'text-anchor': 'top',
-            'text-offset': [0, 1.1],
+            // Under the icon: a painted mine's label moves down as the mine grows.
+            'text-offset': [
+              'interpolate',
+              ['exponential', 2],
+              ['zoom'],
+              MAP_SCALE_FROM,
+              ['case', ['get', 'painted'], ['literal', [0, 1.1]], ['literal', [0, 1.1]]],
+              MAP_SCALE_TO,
+              ['case', ['get', 'painted'], ['literal', [0, 1.1 * GROWTH]], ['literal', [0, 1.1]]],
+            ],
             'text-max-width': 8,
             'text-optional': true,
           }}

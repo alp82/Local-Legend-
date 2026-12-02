@@ -365,3 +365,49 @@ export function fadeBottom(img, rgb, share) {
   }
   return { width: w, height: h, data: out };
 }
+
+/**
+ * Paints color(x, y) → [r, g, b, a = 1] wherever inside(x, y) holds, antialiased with 4 × 4
+ * samples per pixel, over what's there. Changes img in place.
+ */
+export function paint(img, inside, color) {
+  for (let y = 0; y < img.height; y++) {
+    for (let x = 0; x < img.width; x++) {
+      let hit = 0;
+      for (let sy = 0; sy < 4; sy++) for (let sx = 0; sx < 4; sx++) if (inside(x + (sx + 0.5) / 4, y + (sy + 0.5) / 4)) hit++;
+      if (!hit) continue;
+      const [r, g, b, a = 1] = color(x, y);
+      const al = (a * hit) / 16;
+      const i = (y * img.width + x) * 4;
+      const ba = img.data[i + 3] / 255;
+      const oa = al + ba * (1 - al);
+      img.data[i] = Math.round((r * al + img.data[i] * ba * (1 - al)) / oa);
+      img.data[i + 1] = Math.round((g * al + img.data[i + 1] * ba * (1 - al)) / oa);
+      img.data[i + 2] = Math.round((b * al + img.data[i + 2] * ba * (1 - al)) / oa);
+      img.data[i + 3] = Math.round(oa * 255);
+    }
+  }
+}
+
+/** inside(x, y) for a polygon given as [[x, y], …] (even-odd rule). */
+export function inPolygon(pts) {
+  return (x, y) => {
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const [xi, yi] = pts[i];
+      const [xj, yj] = pts[j];
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  };
+}
+
+/** inside(x, y) for an ellipse. */
+export function inEllipse(cx, cy, rx, ry) {
+  return (x, y) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1;
+}
+
+/** A transparent image. */
+export function blank(width, height) {
+  return { width, height, data: Buffer.alloc(width * height * 4) };
+}
