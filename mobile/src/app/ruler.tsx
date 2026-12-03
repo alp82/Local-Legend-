@@ -1,12 +1,25 @@
 // The Ruler screen, opened from the portrait in the top bar: the Ruler and their kingdom at a
-// glance. Their hero and name (rename any time, change the hero once a season), the Keep's painting over the kingdom scene, the portrait with level and XP to the next
-// level, what the next Ruler levels unlock, the kingdom (Keep, buildings, garrison, Walls), this
-// Sunday's surge, today's walk, and the treasury against its caps. Everything comes from the
-// server's kingdom state and the rules; nothing here can be spent.
+// glance. The hero standing over the castle view, the level shield in its laurels, "<name> the
+// <title>" with Ruler and Keep levels and XP to the next level, the hero's gift (rename any time,
+// change the hero once a season), the next three Ruler levels' unlocks, the kingdom (Keep,
+// buildings, garrison, territory), this Sunday's surge, today's walk, and the treasury against its
+// caps. Everything comes from the server's kingdom state and the rules; nothing here is spent.
 
 import { router } from 'expo-router';
-import { type ReactNode, useState } from 'react';
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { type ReactNode, useEffect, useState } from 'react';
+import {
+  ActivityIndicator,
+  Image,
+  type ImageSourcePropType,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RESOURCES } from '@/components/game-hud';
@@ -14,30 +27,66 @@ import { HERO_ART } from '@/components/hero-art';
 import { HeroPicker } from '@/components/hero-picker';
 import { BUILDING_ART } from '@/components/kingdom-scene';
 import { UI } from '@/components/theme';
+import { UNIT_THUMBS } from '@/components/unit-screen';
 import { useKingdom } from '@/hooks/use-kingdom';
 import { useRuler } from '@/hooks/use-ruler';
 import { HEROES, type HeroId, rulerTitle } from '@/lib/heroes';
-import { artTier } from '@/lib/kingdom';
 import { PLOTS } from '@/lib/kingdomApi';
-import { nextUnlocks } from '@/lib/ruler';
+import { nextUnlocks, type UnlockArt } from '@/lib/ruler';
 import { rulerProgress } from '@/lib/rulerLevel';
 import { rules, type UnitId } from '@/lib/rules.generated';
+import { fetchTerritory } from '@/lib/territoryApi';
 import { garrisonOf } from '@/lib/units';
 
 const SCENE = require('@/assets/kingdom/scene.jpg');
-const PORTRAIT = require('@/assets/ui/ruler-portrait.png');
+const ICONS = {
+  shield: require('@/assets/ui/level-shield.png'),
+  laurel: require('@/assets/ui/laurel.png'),
+  compass: require('@/assets/ui/icon-compass.png'),
+  hammer: require('@/assets/ui/icon-hammer.png'),
+  castle: require('@/assets/ui/icon-castle.png'),
+  swords: require('@/assets/ui/icon-swords.png'),
+  map: require('@/assets/ui/tab-map.png'),
+  mine: require('@/assets/map/gold-mine-1.png'),
+};
 const CREAM = '#F6E7C1';
 const GREEN = '#8CE08A';
+const CARD = '#141A33';
+const TILE = '#0F1530';
+const SERIF = Platform.select({ ios: 'Georgia', android: 'serif', default: 'Georgia, serif' });
+/** The banner art's shape (scripts/cut-ui-assets.mjs). */
+const BANNER_RATIO = 314 / 368;
 const fmt = new Intl.NumberFormat('en-US');
 const km = (v: number) => `${v.toFixed(v < 10 ? 2 : 1)} km`;
+const dateText = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+
+function unlockArt(art: UnlockArt): ImageSourcePropType {
+  if (art.kind === 'unit') return UNIT_THUMBS[art.id] ?? ICONS.swords;
+  if (art.kind === 'building') return BUILDING_ART[art.id]?.[1] ?? ICONS.castle;
+  if (art.kind === 'mines') return ICONS.mine;
+  return ICONS.hammer;
+}
 
 export default function RulerScreen() {
   const { state, error } = useKingdom();
   const { ruler: me } = useRuler();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   /** The hero picker: open on a hero's page (rename) or on the list (change hero). */
   const [editing, setEditing] = useState<{ startWith?: HeroId } | null>(null);
-  const hero = me ? HEROES[me.hero] : null;
+  /** Claimed land in m², or null until it loads. */
+  const [areaM2, setAreaM2] = useState<number | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    fetchTerritory().then(
+      (t) => live && setAreaM2(t.areaM2),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
 
   const back = (
     <Pressable
@@ -60,42 +109,41 @@ export default function RulerScreen() {
   }
 
   const k = state.kingdom;
+  const hero = me ? HEROES[me.hero] : null;
   const ruler = rulerProgress(state.rulerXp);
   const keep = k.buildings.keep;
-  const keepArt = BUILDING_ART.keep?.[artTier(keep, rules.buildings.keep.maxLevel)];
   const built = PLOTS.filter((p) => k.buildings[p] > 0).length;
   const units = Object.keys(rules.units) as UnitId[];
   const owned = units.reduce((sum, id) => sum + garrisonOf(id, k), 0);
-  const power = units.reduce((sum, id) => sum + garrisonOf(id, k) * rules.units[id].power, 0);
-  const walls = k.buildings.walls > 0 ? rules.buildings.walls.levels[k.buildings.walls - 1].effects.defense : 0;
   const surge = state.surge.next;
   const today = state.today;
   const caps: Partial<Record<string, number>> = k.caps ? { gold: k.caps.goldCap, wood: k.caps.woodCap, stone: k.caps.stoneCap } : {};
+  const bannerHeight = Math.round(width / BANNER_RATIO);
+  const unlocks = nextUnlocks(state.rulerLevel);
 
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
-        {/* The Keep over the kingdom painting, fading into the page. */}
-        <View style={[styles.hero, { paddingTop: insets.top }]}>
-          <Image source={SCENE} style={StyleSheet.absoluteFill} resizeMode="cover" />
-          <View style={[StyleSheet.absoluteFill, styles.heroShade]} />
-          {keepArt && <Image source={keepArt} style={styles.keep} resizeMode="contain" />}
-          {[0.15, 0.35, 0.6, 0.85].map((o, i) => (
-            <View key={o} style={[styles.fade, { bottom: 0, height: 60 - i * 15, opacity: o }]} />
-          ))}
+        {/* The hero over the castle view; its foot fades into the page under a gentle arc. */}
+        <View style={{ height: bannerHeight, overflow: 'hidden' }}>
+          <Image source={me ? HERO_ART[me.hero].banner : SCENE} style={[styles.banner, { width, height: bannerHeight }]} resizeMode="cover" />
+          <View style={[styles.arc, { width, height: width, top: bannerHeight - 34, borderRadius: width / 2 }]} />
         </View>
 
         <View style={styles.identity}>
-          <View style={styles.portraitRing}>
-            <Image source={me ? HERO_ART[me.hero].portrait : PORTRAIT} style={styles.portrait} />
+          <View style={styles.badgeRow} accessible accessibilityLabel={`Ruler level ${state.rulerLevel}`}>
+            <Image source={ICONS.laurel} style={[styles.laurel, styles.mirrored]} />
+            <View style={styles.shield}>
+              <Image source={ICONS.shield} style={StyleSheet.absoluteFill} />
+              <Text style={styles.shieldLv}>Lv</Text>
+              <Text style={styles.shieldLevel}>{state.rulerLevel}</Text>
+            </View>
+            <Image source={ICONS.laurel} style={styles.laurel} />
           </View>
-          <View style={styles.levelBadge}>
-            <Text style={styles.levelText}>{state.rulerLevel}</Text>
-          </View>
-          <Text style={styles.name} accessibilityRole="header" numberOfLines={2}>
+          <Text style={styles.name} accessibilityRole="header" numberOfLines={2} adjustsFontSizeToFit>
             {me ? rulerTitle(me.name, me.hero) : 'Your Ruler'}
           </Text>
-          <Text style={styles.subtitle}>{`Ruler level ${state.rulerLevel} · Keep level ${keep}`}</Text>
+          <Text style={styles.subtitle}>{`Ruler Level ${state.rulerLevel}  •  Keep Level ${keep}`}</Text>
           <View
             style={styles.xpTrack}
             accessible
@@ -110,56 +158,89 @@ export default function RulerScreen() {
         </View>
 
         {me && hero && (
-          <Section title={`The ${hero.title}'s gift`}>
+          <View style={styles.card}>
             <View style={styles.gift}>
               <Image source={HERO_ART[me.hero].card} style={styles.giftArt} resizeMode="cover" />
               <View style={styles.giftText}>
-                <Text style={styles.giftHead}>{hero.ability}</Text>
-                <Text style={styles.body}>{hero.detail}</Text>
+                <View style={styles.giftTitleRow}>
+                  <Image source={ICONS.compass} style={styles.compass} />
+                  <Text style={styles.giftTitle} numberOfLines={2} accessibilityRole="header">
+                    {`The ${hero.title}’s Gift`}
+                  </Text>
+                </View>
+                <View style={styles.pill}>
+                  <Text style={styles.pillText} numberOfLines={1} adjustsFontSizeToFit>
+                    {hero.ability}
+                  </Text>
+                </View>
+                <Text style={styles.giftDetail}>{hero.detail}</Text>
               </View>
             </View>
             <View style={styles.actions}>
               <Pressable
                 accessibilityRole="button"
                 onPress={() => setEditing({ startWith: me.hero })}
+                hitSlop={6}
                 style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
-                <Text style={styles.actionText}>Rename</Text>
+                <Text style={styles.actionText}>✎  Rename</Text>
               </Pressable>
+              <View style={styles.actionDivider} />
               <Pressable
                 accessibilityRole="button"
                 accessibilityState={{ disabled: !me.canChangeHero }}
+                accessibilityHint={me.canChangeHero ? 'You can change your hero once a season' : `Next change on ${dateText(me.nextHeroChangeOn)}`}
                 disabled={!me.canChangeHero}
                 onPress={() => setEditing({})}
-                style={({ pressed }) => [styles.action, !me.canChangeHero && styles.actionOff, pressed && styles.pressed]}>
-                <Text style={styles.actionText}>Change hero</Text>
+                hitSlop={6}
+                style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
+                <Text style={[styles.actionText, !me.canChangeHero && styles.actionOff]}>⇄  Change hero</Text>
               </Pressable>
             </View>
-            <Text style={styles.tileNote}>
-              {me.canChangeHero
-                ? 'You can change your hero once a season.'
-                : `Next hero change: ${new Date(`${me.nextHeroChangeOn}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}`}
-            </Text>
+            {!me.canChangeHero && <Text style={styles.actionNote}>{`Next hero change: ${dateText(me.nextHeroChangeOn)}`}</Text>}
+          </View>
+        )}
+
+        {unlocks.length > 0 && (
+          <Section title="Next unlocks">
+            <View style={styles.row}>
+              {unlocks.map((u, i) => {
+                const first = u.entries[0];
+                const more = u.entries.length - 1;
+                const note = [first.note, more > 0 ? `+${more} more` : null].filter(Boolean).join(' · ');
+                return (
+                  <View key={u.level} style={styles.unlockWrap}>
+                    {i > 0 && <Text style={styles.chevron}>›</Text>}
+                    <View style={styles.unlock} accessible accessibilityLabel={`Ruler level ${u.level}: ${u.items.join(', ')}`}>
+                      <View style={styles.lvPill}>
+                        <Text style={styles.lvPillText}>{`Lv ${u.level}`}</Text>
+                      </View>
+                      <Image
+                        source={unlockArt(first.art)}
+                        style={[styles.unlockArt, first.art.kind === 'unit' && styles.unlockArtRound]}
+                        resizeMode={first.art.kind === 'unit' ? 'cover' : 'contain'}
+                      />
+                      <Text style={styles.unlockName} numberOfLines={2}>
+                        {first.name}
+                      </Text>
+                      {note ? (
+                        <Text style={styles.unlockNote} numberOfLines={2}>
+                          {note}
+                        </Text>
+                      ) : null}
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
           </Section>
         )}
 
-        <Section title="Next unlocks">
-          {nextUnlocks(state.rulerLevel).map((u) => (
-            <View key={u.level} style={styles.unlock}>
-              <View style={styles.unlockLevel}>
-                <Text style={styles.unlockLevelText}>{`Lv ${u.level}`}</Text>
-              </View>
-              <Text style={styles.unlockItems}>{u.items.join(' · ')}</Text>
-            </View>
-          ))}
-        </Section>
-
         <Section title="Your kingdom">
-          <View style={styles.grid}>
-            <Tile label="Keep" value={`Lv ${keep}`} note={`of ${rules.buildings.keep.maxLevel}`} />
-            <Tile label="Buildings" value={String(built)} note={`of ${PLOTS.length} built`} />
-            <Tile label="Garrison" value={fmt.format(owned)} note={`power ${fmt.format(power)}`} />
-            <Tile label="Walls" value={fmt.format(walls)} note="defense" />
-            <Tile label="Builds today" value={`${k.buildsToday} / ${k.buildsPerDay}`} note={k.buildsToday < k.buildsPerDay ? 'one is ready' : 'done for today'} />
+          <View style={[styles.row, styles.gap]}>
+            <Stat icon={ICONS.castle} label="Keep" value={`Lv ${keep}`} />
+            <Stat icon={ICONS.hammer} label="Buildings" value={String(built)} />
+            <Stat icon={ICONS.swords} label="Garrison" value={fmt.format(owned)} />
+            <Stat icon={ICONS.map} label="Territory" value={areaM2 === null ? '–' : `${(areaM2 / 1e6).toFixed(areaM2 < 1e7 ? 1 : 0)} km²`} />
           </View>
         </Section>
 
@@ -177,7 +258,7 @@ export default function RulerScreen() {
         </Section>
 
         <Section title="Today's walk">
-          <View style={styles.grid}>
+          <View style={[styles.row, styles.gap]}>
             <Tile label="New ground" value={km(today.newGroundKm)} note={`+${fmt.format(Math.round(today.newGroundXp))} XP`} />
             <Tile label="Own land" value={km(today.usualPaidKm)} note={`of ${km(today.usualCapKm)} paid`} />
           </View>
@@ -185,7 +266,11 @@ export default function RulerScreen() {
 
         <Section title="Treasury">
           {RESOURCES.map((r) => (
-            <View key={r.key} style={styles.resource} accessible accessibilityLabel={`${r.label}: ${fmt.format(state.resources[r.key])}${caps[r.key] ? ` of ${fmt.format(caps[r.key]!)}` : ''}`}>
+            <View
+              key={r.key}
+              style={styles.resource}
+              accessible
+              accessibilityLabel={`${r.label}: ${fmt.format(state.resources[r.key])}${caps[r.key] ? ` of ${fmt.format(caps[r.key]!)}` : ''}`}>
               <Image source={r.icon} style={styles.resourceIcon} />
               <Text style={styles.resourceLabel}>{r.label}</Text>
               <Text style={styles.resourceValue}>
@@ -208,9 +293,24 @@ export default function RulerScreen() {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <View style={styles.section}>
+    <View style={styles.card}>
       <Text style={styles.sectionTitle}>{title.toUpperCase()}</Text>
       {children}
+    </View>
+  );
+}
+
+/** A kingdom figure: its icon, label and value, stacked so four fit across a phone. */
+function Stat({ icon, label, value }: { icon: ImageSourcePropType; label: string; value: string }) {
+  return (
+    <View style={styles.stat} accessible accessibilityLabel={`${label}: ${value}`}>
+      <Image source={icon} style={styles.statIcon} resizeMode="contain" />
+      <Text style={styles.statLabel} numberOfLines={1} adjustsFontSizeToFit>
+        {label}
+      </Text>
+      <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>
+        {value}
+      </Text>
     </View>
   );
 }
@@ -234,92 +334,133 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 12,
     minHeight: 40,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     borderRadius: 20,
-    backgroundColor: 'rgba(20,26,51,0.82)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,226,154,0.55)',
+    backgroundColor: 'rgba(20,26,51,0.85)',
+    borderWidth: 1.5,
+    borderColor: UI.goldLine,
     justifyContent: 'center',
   },
-  backText: { color: UI.text, fontSize: 15, fontWeight: '700' },
-  hero: { height: 250, alignItems: 'center', justifyContent: 'flex-end', overflow: 'hidden' },
-  heroShade: { backgroundColor: 'rgba(14,20,48,0.35)' },
-  keep: { width: 190, height: 190, marginBottom: 26 },
-  fade: { position: 'absolute', left: 0, right: 0, backgroundColor: UI.ink },
-  identity: { alignItems: 'center', marginTop: -54, paddingHorizontal: 16 },
-  portraitRing: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    borderWidth: 3,
-    borderColor: UI.gold,
+  backText: { color: UI.text, fontSize: 16, fontWeight: '700' },
+  banner: { position: 'absolute', top: 0, left: 0 },
+  // A circle stretched wide: its top edge is the arc where the banner meets the page.
+  arc: {
+    position: 'absolute',
+    left: 0,
     backgroundColor: UI.ink,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: 'rgba(201,161,74,0.7)',
+    transform: [{ scaleX: 2.6 }],
   },
-  portrait: { width: 94, height: 94, borderRadius: 47 },
-  levelBadge: {
-    marginTop: -16,
-    minWidth: 32,
-    height: 32,
-    paddingHorizontal: 6,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderColor: UI.gold,
-    backgroundColor: UI.ink,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  levelText: { color: UI.text, fontSize: 16, fontWeight: '900', fontVariant: ['tabular-nums'] },
+
+  identity: { alignItems: 'center', marginTop: -56, paddingHorizontal: 16 },
+  badgeRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
+  laurel: { width: 26, height: 40, marginBottom: 2 },
+  mirrored: { transform: [{ scaleX: -1 }] },
+  shield: { width: 52, height: 60, alignItems: 'center', paddingTop: 7 },
+  shieldLv: { color: CREAM, fontSize: 13, fontWeight: '700', lineHeight: 15 },
+  shieldLevel: { color: CREAM, fontSize: 22, fontWeight: '900', lineHeight: 26, fontVariant: ['tabular-nums'] },
   name: {
     color: CREAM,
-    fontSize: 26,
+    fontFamily: SERIF,
+    fontSize: 30,
+    fontWeight: '700',
     textAlign: 'center',
-    fontWeight: '900',
     marginTop: 6,
     textShadowColor: 'rgba(0,0,0,0.6)',
-    textShadowRadius: 3,
+    textShadowRadius: 4,
     textShadowOffset: { width: 0, height: 1 },
   },
-  subtitle: { color: UI.gold, fontSize: 14, fontWeight: '800', marginTop: 2 },
+  subtitle: { color: UI.gold, fontSize: 16, fontWeight: '700', marginTop: 4 },
   xpTrack: {
     alignSelf: 'stretch',
-    marginTop: 12,
-    marginHorizontal: 24,
+    marginTop: 14,
+    marginHorizontal: 28,
     height: 12,
     borderRadius: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(232,196,106,0.6)',
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(232,196,106,0.7)',
+    backgroundColor: '#0F1530',
     overflow: 'hidden',
   },
-  xpFill: { height: '100%', minWidth: 4, backgroundColor: UI.gold },
-  xpText: { color: UI.muted, fontSize: 13, fontWeight: '600', marginTop: 5 },
-  section: {
-    marginTop: 16,
-    marginHorizontal: 14,
-    padding: 14,
+  xpFill: { height: '100%', minWidth: 4, borderRadius: 6, backgroundColor: UI.gold },
+  xpText: { color: UI.muted, fontSize: 14, fontWeight: '600', marginTop: 8 },
+
+  card: {
+    marginTop: 14,
+    marginHorizontal: 12,
+    padding: 12,
     borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(201,161,74,0.55)',
-    backgroundColor: '#141A33',
-    gap: 10,
+    borderWidth: 1.5,
+    borderColor: 'rgba(201,161,74,0.65)',
+    backgroundColor: CARD,
+    gap: 12,
   },
-  sectionTitle: { color: UI.gold, fontSize: 12, fontWeight: '800', letterSpacing: 2 },
-  unlock: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  unlockLevel: {
-    minWidth: 54,
-    paddingVertical: 4,
-    borderRadius: 10,
+  sectionTitle: { color: UI.gold, fontSize: 14, fontWeight: '800', letterSpacing: 2.5 },
+  row: { flexDirection: 'row', alignItems: 'stretch' },
+  gap: { gap: 8 },
+
+  gift: { flexDirection: 'row', gap: 12 },
+  giftArt: { width: 84, height: 112, borderRadius: 8, borderWidth: 1.5, borderColor: UI.goldLine },
+  giftText: { flex: 1, gap: 8 },
+  giftTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  compass: { width: 26, height: 26 },
+  giftTitle: { flex: 1, color: CREAM, fontFamily: SERIF, fontSize: 19, fontWeight: '700' },
+  pill: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 14,
+    paddingVertical: 5,
+    borderRadius: 18,
+    borderWidth: 1.5,
+    borderColor: UI.gold,
+    backgroundColor: 'rgba(232,178,58,0.16)',
+  },
+  pillText: { color: '#FFE29A', fontSize: 16, fontWeight: '800' },
+  giftDetail: { color: UI.text, fontSize: 14, lineHeight: 19 },
+  actions: { flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: 'rgba(201,161,74,0.3)', paddingTop: 10 },
+  action: { flex: 1, alignItems: 'center', paddingVertical: 4 },
+  actionDivider: { width: 1, height: 22, backgroundColor: 'rgba(201,161,74,0.5)' },
+  actionText: { color: CREAM, fontSize: 15, fontWeight: '700' },
+  actionOff: { opacity: 0.4 },
+  actionNote: { color: UI.muted, fontSize: 12, textAlign: 'center', marginTop: -4 },
+
+  unlockWrap: { flex: 1, flexDirection: 'row', alignItems: 'center' },
+  chevron: { color: UI.gold, fontSize: 18, fontWeight: '800', marginHorizontal: 1 },
+  unlock: {
+    flex: 1,
+    alignSelf: 'stretch',
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: UI.goldLine,
-    backgroundColor: '#22398A',
+    borderColor: 'rgba(201,161,74,0.45)',
+    backgroundColor: TILE,
+    paddingHorizontal: 4,
+    paddingTop: 6,
+    paddingBottom: 8,
     alignItems: 'center',
+    gap: 5,
   },
-  unlockLevelText: { color: CREAM, fontSize: 13, fontWeight: '900' },
-  unlockItems: { flex: 1, color: UI.text, fontSize: 14, fontWeight: '600' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  lvPill: { paddingHorizontal: 10, paddingVertical: 1, borderRadius: 10, borderWidth: 1, borderColor: UI.goldLine, backgroundColor: '#22398A' },
+  lvPillText: { color: CREAM, fontSize: 13, fontWeight: '800' },
+  unlockArt: { width: 40, height: 40 },
+  unlockArtRound: { borderRadius: 8, borderWidth: 1, borderColor: UI.goldLine },
+  unlockName: { color: CREAM, fontSize: 13, fontWeight: '700', textAlign: 'center' },
+  unlockNote: { color: UI.muted, fontSize: 11, textAlign: 'center', marginTop: -4 },
+
+  stat: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 2,
+    paddingVertical: 10,
+    paddingHorizontal: 4,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(201,161,74,0.45)',
+    backgroundColor: TILE,
+  },
+  statIcon: { width: 26, height: 26, marginBottom: 2 },
+  statLabel: { color: UI.muted, fontSize: 12, fontWeight: '600' },
+  statValue: { color: CREAM, fontSize: 17, fontWeight: '800', fontVariant: ['tabular-nums'] },
+
   tile: {
     flexGrow: 1,
     flexBasis: '30%',
@@ -328,29 +469,13 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: 'rgba(201,161,74,0.4)',
-    backgroundColor: '#0F1530',
+    backgroundColor: TILE,
     alignItems: 'center',
   },
   tileLabel: { color: UI.gold, fontSize: 10, fontWeight: '800', letterSpacing: 1 },
   tileValue: { color: CREAM, fontSize: 19, fontWeight: '900', fontVariant: ['tabular-nums'], marginTop: 2 },
   tileNote: { color: UI.muted, fontSize: 11, fontWeight: '600' },
   body: { color: UI.text, fontSize: 14, fontWeight: '600' },
-  gift: { flexDirection: 'row', gap: 12, alignItems: 'center' },
-  giftArt: { width: 66, height: 88, borderRadius: 10, borderWidth: 1, borderColor: UI.goldLine },
-  giftText: { flex: 1, gap: 3 },
-  giftHead: { color: UI.gold, fontSize: 16, fontWeight: '900' },
-  actions: { flexDirection: 'row', gap: 10 },
-  action: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: UI.goldLine,
-    backgroundColor: '#22398A',
-    alignItems: 'center',
-  },
-  actionOff: { opacity: 0.45 },
-  actionText: { color: CREAM, fontSize: 14, fontWeight: '800' },
   surge: { gap: 4 },
   verdict: { fontSize: 18, fontWeight: '900' },
   resource: { flexDirection: 'row', alignItems: 'center', gap: 8 },
