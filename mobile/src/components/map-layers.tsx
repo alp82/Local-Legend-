@@ -319,7 +319,7 @@ export const SitesLayer = memo(function SitesLayer({
 });
 
 /**
- * Detour caches: a half-buried chest glowing in the cache's color (gold supplies, blue crystal,
+ * Detour caches: the hidden chest, overgrown with ivy, glowing in the cache's color (gold supplies, blue crystal,
  * pink gems; scripts/cut-ui-assets.mjs) labeled with the time it adds, and a dashed line from the
  * usual route to it. Collected caches turn grey, fade and show a check mark. Caches always draw,
  * at every zoom, above the sites.
@@ -368,9 +368,9 @@ export const DetoursLayer = memo(function DetoursLayer({
           filter={['==', ['get', 'kind'], 'offer']}
           layout={{
             'icon-image': ['get', 'icon'],
-            // The chest sits on its mound at the spot; the label goes under it.
+            // The chest sits on the spot; the label goes under it.
             'icon-anchor': 'bottom',
-            'icon-offset': [0, 6],
+            'icon-offset': [0, 2],
             'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.5, 15, 0.8, 17, 1],
             'icon-allow-overlap': true,
             'icon-ignore-placement': true,
@@ -395,7 +395,8 @@ export const DetoursLayer = memo(function DetoursLayer({
 });
 
 /**
- * Mist camps (scripts/cut-ui-assets.mjs draws them): raiders, a warband and a stronghold, grey
+ * Mist camps: the monster lair (scripts/cut-ui-assets.mjs), bigger for a warband and bigger
+ * still for a stronghold, grey
  * once defeated, each labeled with its Defense. While an army is out, a dashed line runs from
  * home to its camp and the army's badge moves along it (`army`: features of kind 'route' and
  * 'army', from lib/army.ts's marchJson). Camps always draw, at every zoom.
@@ -446,7 +447,7 @@ export const CampsLayer = memo(function CampsLayer({
           layout={{
             'icon-image': ['get', 'icon'],
             'icon-anchor': 'bottom',
-            'icon-offset': [0, 8],
+            'icon-offset': [0, 2],
             'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.5, 15, 0.85, 17, 1.1],
             'icon-allow-overlap': true,
             'icon-ignore-placement': true,

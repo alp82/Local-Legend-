@@ -34,7 +34,9 @@ code and the design document stay consistent.
 | Crystals mine 1 | **Crystal vein**: the map marker for a crystal detour offer | `map/crystal-vein` | Not yet |
 | Gems mine 1 | **Gem vein**: the map marker for a gem detour offer | `map/gem-vein` | Not yet |
 | Resources: gold, wood, stone, crystals, gems | Resource icons, and large for what a cache holds | `ui/resource-*`, `ui/loot-*` | Top bar, cache card |
-| Treasury 3 (its open chest) | **Detour caches**: the chest, half buried, glowing in the cache's color | `map/cache-*` | Map, cache card |
+| Cache - Hidden chest | **Detour caches**: the chest overgrown with ivy, glowing in the cache's color on the map | `map/cache-*` | Map, cache card |
+| Camp - Monster lair | **Mist camps**: one lair for every camp, bigger for bigger camps, grey once defeated | `map/camp-*` | Map, camp card, battle report |
+| Camp - Lair monsters | **The lairs' monsters**: Goblin Trickster, Rhino Brute, Storm Shaman, Stone Elder, cut as round portraits | `monsters/*` | Camp card |
 | Inside castle view (both mockups) | The reference for the interface style | `ui/tab-*`, `ui/ruler-portrait` | Tab bar, top bar |
 
 Tiers: buildings have 3 looks but up to 10 levels. `artTier` in `mobile/src/lib/kingdom.ts`

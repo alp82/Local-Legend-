@@ -17,13 +17,27 @@ what the server returns.
 
 ## Camps
 
+Every camp is a monster lair: a cave under a horned skull (`UI Assets/Camp -
+Monster lair.png`). On the map, the bigger the camp, the bigger the lair
+(raiders 42 dp, a warband 50 dp, a stronghold 58 dp), grey once defeated. The
+camp card shows who lives there, cut from `UI Assets/Camp - Lair monsters.png`:
+
+| Camp | Who lives here |
+| ---- | -------------- |
+| Mist raiders | Goblin Trickster, Rhino Brute |
+| Monster warband | Goblin Trickster, Rhino Brute, Storm Shaman |
+| Mist stronghold | Goblin Trickster, Rhino Brute, Storm Shaman, Stone Elder |
+
+The monsters are for show: a camp's Defense and loot come from its tier, as
+below.
+
 Each game week (Monday 4 a.m. to Monday 4 a.m.), up to three camps appear,
 one of each tier:
 
 | Tier | Camp | Distance from home | Defense at Keep 1 | Loot at Keep 1 |
 | ---- | ---- | ------------------ | ----------------- | -------------- |
 | 1 | Mist raiders | 300 to 900 m | 45 | 400 gold, 5 wood, 5 stone, 40 XP |
-| 2 | Orc warband | 700 m to 1.6 km | 150 | 900 gold, 12 wood, 12 stone, 1 crystal, 90 XP |
+| 2 | Monster warband | 700 m to 1.6 km | 150 | 900 gold, 12 wood, 12 stone, 1 crystal, 90 XP |
 | 3 | Mist stronghold | 1.2 to 2.5 km | 400 | 2,000 gold, 25 wood, 25 stone, 3 crystal, 1 gem, 200 XP |
 
 - **Where.** Camps stand at the same public, walkable spots detour offers use

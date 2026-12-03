@@ -1,4 +1,4 @@
-// The card for a detour cache tapped on the map: the half-buried chest glowing in the cache's
+// The card for a detour cache tapped on the map: the hidden chest, overgrown with ivy, glowing in the cache's
 // color, what kind of cache it is and where, and what's inside as large resource tiles (painted
 // resources from UI Assets/Resources - *.png) with the XP it gives. Then whether it's collected,
 // or how to collect it: walk within 30 m before the day ends. The server decides every offer
@@ -8,17 +8,16 @@ import { useEffect, useState } from 'react';
 import { Animated, Easing, Image, type ImageSourcePropType, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { offerTitle, REWARD_COLORS } from '@/lib/detours';
-import type { DetourOffer, RewardKind } from '@/lib/detoursApi';
+import type { DetourOffer } from '@/lib/detoursApi';
 import { RESOURCE_IDS } from '@/lib/kingdom';
 import type { Resources } from '@/lib/rules.generated';
 
 import { UI } from './theme';
 
-export const CACHE_ART: Record<RewardKind | 'collected', ImageSourcePropType> = {
-  common: require('@/assets/map/cache-common.png'),
-  crystal: require('@/assets/map/cache-crystal.png'),
-  gem: require('@/assets/map/cache-gem.png'),
-  collected: require('@/assets/map/cache-collected.png'),
+/** The hidden chest (UI Assets/Cache - Hidden chest.png); the card draws the glow in the cache's color. */
+export const CACHE_ART: Record<'chest' | 'collected', ImageSourcePropType> = {
+  chest: require('@/assets/map/cache-chest.png'),
+  collected: require('@/assets/map/cache-chest-collected.png'),
 };
 
 export const LOOT: Record<keyof Resources, { label: string; icon: ImageSourcePropType }> = {
@@ -80,7 +79,7 @@ export function CacheCard({ offer, place, onClose }: { offer: DetourOffer; place
               </Animated.View>
             )}
             <Animated.Image
-              source={collected ? CACHE_ART.collected : CACHE_ART[offer.rewardKind]}
+              source={collected ? CACHE_ART.collected : CACHE_ART.chest}
               style={[styles.chest, { transform: [{ translateY: pulse.interpolate({ inputRange: [0, 1], outputRange: [2, -4] }) }] }]}
               accessibilityIgnoresInvertColors
             />
