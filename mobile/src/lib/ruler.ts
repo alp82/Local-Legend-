@@ -6,31 +6,56 @@
 import { unitPlural } from './units';
 import { type BuildingId, rules, type UnitId } from './rules.generated';
 
-export type Unlock = { level: number; items: string[] };
+/** What the Ruler screen pictures an unlock with. */
+export type UnlockArt = { kind: 'unit'; id: UnitId } | { kind: 'building'; id: BuildingId } | { kind: 'mines' } | { kind: 'builder' };
+
+export type UnlockItem = {
+  /** "Knights", "Keep Lv 4". */
+  name: string;
+  /** "Stable Lv 3", "Archers"; null when there's nothing to add. */
+  note: string | null;
+  art: UnlockArt;
+};
+
+export type Unlock = {
+  level: number;
+  entries: UnlockItem[];
+  /** Each entry in one line: "Knights (Stable Lv 3)". */
+  items: string[];
+};
 
 /** Everything the rules unlock at each Ruler level, in level order. */
 export function unlockLadder(): Unlock[] {
-  const at = new Map<number, string[]>();
-  const add = (level: number, item: string) => at.set(level, [...(at.get(level) ?? []), item]);
+  const at = new Map<number, UnlockItem[]>();
+  const add = (level: number, item: UnlockItem) => at.set(level, [...(at.get(level) ?? []), item]);
 
   const firstUnits = new Map<BuildingId, UnitId[]>();
   for (const id of Object.keys(rules.units) as UnitId[]) {
     const u = rules.units[id];
     if (u.buildingLevel === 1) firstUnits.set(u.building, [...(firstUnits.get(u.building) ?? []), id]);
-    else add(rules.buildings[u.building].levels[u.buildingLevel - 1].requiredRulerLevel, `${unitPlural(id)} (${rules.buildings[u.building].name} Lv ${u.buildingLevel})`);
+    else
+      add(rules.buildings[u.building].levels[u.buildingLevel - 1].requiredRulerLevel, {
+        name: unitPlural(id),
+        note: `${rules.buildings[u.building].name} Lv ${u.buildingLevel}`,
+        art: { kind: 'unit', id },
+      });
   }
   for (const id of Object.keys(rules.buildings) as BuildingId[]) {
     const b = rules.buildings[id];
     if (b.unlockRulerLevel <= 1) continue;
     const units = firstUnits.get(id);
-    add(b.unlockRulerLevel, units ? `${b.name} (${units.map(unitPlural).join(', ')})` : b.name);
+    add(b.unlockRulerLevel, { name: b.name, note: units ? units.map(unitPlural).join(', ') : null, art: { kind: 'building', id } });
   }
-  add(rules.mines.unlockRulerLevel, 'Mines');
-  add(rules.construction.secondBuilderRulerLevel, 'A second construction a day');
+  add(rules.mines.unlockRulerLevel, { name: 'Mines', note: null, art: { kind: 'mines' } });
+  add(rules.construction.secondBuilderRulerLevel, { name: 'A second construction a day', note: null, art: { kind: 'builder' } });
   // The Keep's levels: each one raises the cap on every other building.
-  for (const l of rules.buildings.keep.levels) if (l.level > 1) add(l.requiredRulerLevel, `Keep Lv ${l.level}`);
+  for (const l of rules.buildings.keep.levels) {
+    if (l.level > 1) add(l.requiredRulerLevel, { name: `Keep Lv ${l.level}`, note: null, art: { kind: 'building', id: 'keep' } });
+  }
 
-  return [...at.entries()].sort(([a], [b]) => a - b).map(([level, items]) => ({ level, items }));
+  return [...at.entries()]
+    .sort(([a], [b]) => a - b)
+    .map(([level, entries]) => ({ level, entries, items: entries.map((e) => (e.note ? `${e.name} (${e.note})` : e.name)) }));
 }
 
 /** The next `count` Ruler levels that unlock something, after `level`. */
