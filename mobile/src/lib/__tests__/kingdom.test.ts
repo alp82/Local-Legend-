@@ -45,6 +45,14 @@ describe('nextLevel', () => {
     });
   });
 
+  it('takes 10% off wood and stone for the Builder', () => {
+    const cost = rules.buildings.walls.levels[0].cost;
+    const next = nextLevel('walls', kingdom(), { ...start, stone: 10 }, 1, 'builder');
+    expect(next?.cost).toEqual({ ...cost, wood: Math.round(cost.wood * 0.9), stone: Math.round(cost.stone * 0.9) });
+    expect(next?.blocker).toEqual(cost.stone * 0.9 > 10 ? { reason: 'not_enough', missing: { stone: Math.round(cost.stone * 0.9) - 10 } } : null);
+    expect(nextLevel('walls', kingdom(), start, 1, 'warden')?.cost).toEqual(cost);
+  });
+
   it('returns null at the top level', () => {
     const k = kingdom({ buildings: { keep: 10, treasury: 0, walls: 0, barracks: 7, archeryRange: 0, watchtower: 0, tavern: 0 } });
     expect(nextLevel('barracks', k, rich, 30)).toBeNull();

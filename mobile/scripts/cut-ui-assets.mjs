@@ -447,6 +447,36 @@ const CARD_BRIGHTNESS = 1.12;
   }
 }
 
+// Heroes (UI Assets/Hero - *.png, 1086 × 1448 with transparent backgrounds): the Ruler the
+// player picks (docs/heroes.md). Each over the same dimmed sky as the units:
+//   portrait: head and shoulders, for the top bar and the Ruler screen (a 260 px square around
+//     the face, chosen by eye);
+//   card: the whole figure, for the hero picker.
+const HERO_ART = {
+  wayfinder: { file: 'Hero - Wayfinder.png', portrait: [390, 5] },
+  treasurer: { file: 'Hero - Treasurer.png', portrait: [391, 0] },
+  warden: { file: 'Hero - Warden.png', portrait: [413, 14] },
+  warlord: { file: 'Hero - Warlord.png', portrait: [478, 40] },
+  pathfinder: { file: 'Hero - Pathfinder.png', portrait: [402, 21] },
+  builder: { file: 'Hero - Builder.png', portrait: [402, 0] },
+  seer: { file: 'Hero - Seer.png', portrait: [424, 32] },
+  rider: { file: 'Hero - Rider.png', portrait: [411, 32] },
+};
+{
+  const backdrop = crop(source('Inside castle view - clean.png'), 0, 0, 941, 520);
+  const dir = join(root, 'assets', 'heroes');
+  mkdirSync(dir, { recursive: true });
+  for (const [hero, def] of Object.entries(HERO_ART)) {
+    const figure = source(def.file);
+    const [px, py] = def.portrait;
+    const portrait = over(dim(cover(backdrop, 240, 240), 0.78), resize(crop(figure, px, py, 260, 260), 240, 240));
+    await writePicture(dir, `${hero}-portrait`, portrait, 80, 80);
+    const card = over(dim(cover(backdrop, 450, 600), 0.78), resize(figure, 450, 600));
+    await writePicture(dir, `${hero}-card`, card, 150, 200);
+    console.log(`heroes/${hero}: portrait, card`);
+  }
+}
+
 // The unit screen's template (UI Assets/Template - unit screen.png, 941 × 1672) down to its closing
 // ornament (the plain navy under it is left out), and 3-row strips of the plain bands between its
 // sections (template rows 866, 1012, 1158 and 1404), which the app stretches to share out a tall

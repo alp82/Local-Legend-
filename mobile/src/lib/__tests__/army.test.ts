@@ -34,6 +34,10 @@ describe('previewBattle', () => {
     expect(previewBattle({ pikeman: 20 }, 45, ARMY, true)).toMatchObject({ won: true, attack: 50 });
   });
 
+  it('adds the Warlord bonus on top', () => {
+    expect(previewBattle({ pikeman: 40 }, 45, { ...ARMY, attackBonus: 0.1 }).attack).toBe(88);
+  });
+
   it('loses fewer the more the army outnumbers the camp, within the bounds', () => {
     expect(previewBattle({ pikeman: 1000 }, 45, ARMY).lossShare).toBe(ARMY.winLossMin);
     expect(previewBattle({ pikeman: 23 }, 45, ARMY).lossShare).toBeLessThanOrEqual(ARMY.winLossMax);
@@ -45,6 +49,10 @@ describe('marchMinutes', () => {
     expect(marchMinutes({ pikeman: 5, knight: 2 }, 800, ARMY)).toBe(12);
     expect(marchMinutes({ knight: 2 }, 800, ARMY)).toBe(6);
     expect(marchMinutes({}, 800, ARMY)).toBeNull();
+  });
+
+  it('is 30% faster for the Rider', () => {
+    expect(marchMinutes({ pikeman: 5 }, 800, { ...ARMY, speedBonus: 0.3 })).toBe(9);
   });
 });
 

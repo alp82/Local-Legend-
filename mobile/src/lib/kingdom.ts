@@ -3,6 +3,7 @@
 // (private.build and private.recruit in supabase/migrations/*_kingdom.sql) and
 // has the last word; these only decide what the buttons say.
 
+import { heroCost, type HeroId } from './heroes';
 import type { Kingdom, PlotId, RecruitableUnit } from './kingdomApi';
 import { type BuildingId, rules, type Level, type ResourceId, type Resources, type UnitId } from './rules.generated';
 
@@ -29,27 +30,29 @@ export function nextLevel(
   kingdom: Kingdom,
   balances: Resources,
   rulerLevel: number,
+  hero?: HeroId | null,
 ): NextLevel | null {
   const def = rules.buildings[building];
   const current = kingdom.buildings[building];
   const lvl: Level | undefined = def.levels[current];
   if (current >= def.maxLevel || !lvl) return null;
+  const cost = heroCost(lvl.cost, hero);
   return {
     level: lvl.level,
-    cost: lvl.cost,
+    cost,
     constructionXp: lvl.constructionXp,
-    blocker: blocker(def.unlockRulerLevel, lvl, kingdom, balances, rulerLevel),
+    blocker: blocker(def.unlockRulerLevel, lvl, cost, kingdom, balances, rulerLevel),
   };
 }
 
-function blocker(unlockRulerLevel: number, lvl: Level, kingdom: Kingdom, balances: Resources, rulerLevel: number): Blocker | null {
+function blocker(unlockRulerLevel: number, lvl: Level, cost: Resources, kingdom: Kingdom, balances: Resources, rulerLevel: number): Blocker | null {
   const ruler = Math.max(unlockRulerLevel, lvl.requiredRulerLevel);
   if (rulerLevel < ruler) return { reason: 'ruler_level', required: ruler };
   if (lvl.requiredKeepLevel !== null && kingdom.buildings.keep < lvl.requiredKeepLevel) {
     return { reason: 'keep_level', required: lvl.requiredKeepLevel };
   }
   if (kingdom.buildsToday >= kingdom.buildsPerDay) return { reason: 'daily_limit', nextBuildAt: kingdom.nextBuildAt };
-  const missing = shortfall(balances, lvl.cost);
+  const missing = shortfall(balances, cost);
   return missing ? { reason: 'not_enough', missing } : null;
 }
 

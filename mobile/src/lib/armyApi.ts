@@ -77,8 +77,13 @@ export type ArmyRules = {
   winLossMax: number;
   defeatLoss: number;
   neverLost: UnitId[];
+  /** The Warlord leads from further away (docs/heroes.md). */
   leadRadiusM: number;
   leadBonus: number;
+  /** The hero's extra Attack against camps: 0.1 for the Warlord. */
+  attackBonus?: number;
+  /** The hero's extra march speed: 0.3 for the Rider. */
+  speedBonus?: number;
   reclaimRadiusM: number;
   reclaimAttackPerCell: number;
   reclaimLoss: number;

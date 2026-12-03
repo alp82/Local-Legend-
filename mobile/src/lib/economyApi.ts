@@ -6,6 +6,7 @@
 // supabase/functions/terrain (terrain for walks that wait for it).
 
 import type { Resources } from './rules.generated';
+import type { Ruler } from './rulerApi';
 import { ensureSession } from './playerState';
 import { supabase, supabaseConfigError } from './supabase';
 
@@ -24,6 +25,8 @@ export type WalkReward = Resources & {
 };
 
 export type Economy = {
+  /** The hero and name the player picked; null until they pick one. */
+  ruler?: Ruler | null;
   /** Whole units. */
   resources: Resources;
   /** Trade tickets, from holding the weekly Mist surge. Nothing spends them yet. */

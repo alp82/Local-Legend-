@@ -1,18 +1,22 @@
 // The Ruler screen, opened from the portrait in the top bar: the Ruler and their kingdom at a
-// glance. The Keep's painting over the kingdom scene, the portrait with level and XP to the next
+// glance. Their hero and name (rename any time, change the hero once a season), the Keep's painting over the kingdom scene, the portrait with level and XP to the next
 // level, what the next Ruler levels unlock, the kingdom (Keep, buildings, garrison, Walls), this
 // Sunday's surge, today's walk, and the treasury against its caps. Everything comes from the
-// server's kingdom state and the rules; nothing here can be spent or changed.
+// server's kingdom state and the rules; nothing here can be spent.
 
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { type ReactNode, useState } from 'react';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RESOURCES } from '@/components/game-hud';
+import { HERO_ART } from '@/components/hero-art';
+import { HeroPicker } from '@/components/hero-picker';
 import { BUILDING_ART } from '@/components/kingdom-scene';
 import { UI } from '@/components/theme';
 import { useKingdom } from '@/hooks/use-kingdom';
+import { useRuler } from '@/hooks/use-ruler';
+import { HEROES, type HeroId, rulerTitle } from '@/lib/heroes';
 import { artTier } from '@/lib/kingdom';
 import { PLOTS } from '@/lib/kingdomApi';
 import { nextUnlocks } from '@/lib/ruler';
@@ -29,7 +33,11 @@ const km = (v: number) => `${v.toFixed(v < 10 ? 2 : 1)} km`;
 
 export default function RulerScreen() {
   const { state, error } = useKingdom();
+  const { ruler: me } = useRuler();
   const insets = useSafeAreaInsets();
+  /** The hero picker: open on a hero's page (rename) or on the list (change hero). */
+  const [editing, setEditing] = useState<{ startWith?: HeroId } | null>(null);
+  const hero = me ? HEROES[me.hero] : null;
 
   const back = (
     <Pressable
@@ -79,13 +87,13 @@ export default function RulerScreen() {
 
         <View style={styles.identity}>
           <View style={styles.portraitRing}>
-            <Image source={PORTRAIT} style={styles.portrait} />
+            <Image source={me ? HERO_ART[me.hero].portrait : PORTRAIT} style={styles.portrait} />
           </View>
           <View style={styles.levelBadge}>
             <Text style={styles.levelText}>{state.rulerLevel}</Text>
           </View>
-          <Text style={styles.name} accessibilityRole="header">
-            Your Ruler
+          <Text style={styles.name} accessibilityRole="header" numberOfLines={2}>
+            {me ? rulerTitle(me.name, me.hero) : 'Your Ruler'}
           </Text>
           <Text style={styles.subtitle}>{`Ruler level ${state.rulerLevel} · Keep level ${keep}`}</Text>
           <View
@@ -100,6 +108,39 @@ export default function RulerScreen() {
               : `${fmt.format(ruler.intoLevel)} / ${fmt.format(ruler.levelSpan)} XP to level ${ruler.level + 1}`}
           </Text>
         </View>
+
+        {me && hero && (
+          <Section title={`The ${hero.title}'s gift`}>
+            <View style={styles.gift}>
+              <Image source={HERO_ART[me.hero].card} style={styles.giftArt} resizeMode="cover" />
+              <View style={styles.giftText}>
+                <Text style={styles.giftHead}>{hero.ability}</Text>
+                <Text style={styles.body}>{hero.detail}</Text>
+              </View>
+            </View>
+            <View style={styles.actions}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setEditing({ startWith: me.hero })}
+                style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
+                <Text style={styles.actionText}>Rename</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: !me.canChangeHero }}
+                disabled={!me.canChangeHero}
+                onPress={() => setEditing({})}
+                style={({ pressed }) => [styles.action, !me.canChangeHero && styles.actionOff, pressed && styles.pressed]}>
+                <Text style={styles.actionText}>Change hero</Text>
+              </Pressable>
+            </View>
+            <Text style={styles.tileNote}>
+              {me.canChangeHero
+                ? 'You can change your hero once a season.'
+                : `Next hero change: ${new Date(`${me.nextHeroChangeOn}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}`}
+            </Text>
+          </Section>
+        )}
 
         <Section title="Next unlocks">
           {nextUnlocks(state.rulerLevel).map((u) => (
@@ -156,6 +197,11 @@ export default function RulerScreen() {
         </Section>
       </ScrollView>
       {back}
+      <Modal visible={editing !== null} animationType="slide" onRequestClose={() => setEditing(null)}>
+        {editing && me && (
+          <HeroPicker current={me} startWith={editing.startWith} onDone={() => setEditing(null)} onCancel={() => setEditing(null)} />
+        )}
+      </Modal>
     </View>
   );
 }
@@ -229,6 +275,7 @@ const styles = StyleSheet.create({
   name: {
     color: CREAM,
     fontSize: 26,
+    textAlign: 'center',
     fontWeight: '900',
     marginTop: 6,
     textShadowColor: 'rgba(0,0,0,0.6)',
@@ -288,6 +335,22 @@ const styles = StyleSheet.create({
   tileValue: { color: CREAM, fontSize: 19, fontWeight: '900', fontVariant: ['tabular-nums'], marginTop: 2 },
   tileNote: { color: UI.muted, fontSize: 11, fontWeight: '600' },
   body: { color: UI.text, fontSize: 14, fontWeight: '600' },
+  gift: { flexDirection: 'row', gap: 12, alignItems: 'center' },
+  giftArt: { width: 66, height: 88, borderRadius: 10, borderWidth: 1, borderColor: UI.goldLine },
+  giftText: { flex: 1, gap: 3 },
+  giftHead: { color: UI.gold, fontSize: 16, fontWeight: '900' },
+  actions: { flexDirection: 'row', gap: 10 },
+  action: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: UI.goldLine,
+    backgroundColor: '#22398A',
+    alignItems: 'center',
+  },
+  actionOff: { opacity: 0.45 },
+  actionText: { color: CREAM, fontSize: 14, fontWeight: '800' },
   surge: { gap: 4 },
   verdict: { fontSize: 18, fontWeight: '900' },
   resource: { flexDirection: 'row', alignItems: 'center', gap: 8 },
