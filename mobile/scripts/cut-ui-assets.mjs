@@ -130,7 +130,7 @@ try {
 }
 
 /** Like `write`, but JPEG when jimp-compact is there. Returns the extension written. */
-async function writePicture(dir, name, image, w1, h1) {
+async function writePicture(dir, name, image, w1, h1, quality = 84) {
   if (!Jimp) {
     write(dir, name, image, w1, h1);
     return 'png';
@@ -138,7 +138,7 @@ async function writePicture(dir, name, image, w1, h1) {
   for (const scale of [1, 2, 3]) {
     const suffix = scale === 1 ? '' : `@${scale}x`;
     const px = resize(image, w1 * scale, h1 * scale);
-    const jpg = await new Jimp({ data: px.data, width: px.width, height: px.height }).quality(84).getBufferAsync(Jimp.MIME_JPEG);
+    const jpg = await new Jimp({ data: px.data, width: px.width, height: px.height }).quality(quality).getBufferAsync(Jimp.MIME_JPEG);
     writeFileSync(join(dir, `${name}${suffix}.jpg`), jpg);
   }
   return 'jpg';
@@ -405,6 +405,112 @@ const HERO_ART = {
     await writePicture(dir, `${hero}-card`, card, 150, 200);
     console.log(`heroes/${hero}: portrait, card`);
   }
+}
+
+// The Ruler screen (app/ruler.tsx). Each hero's banner: the whole figure standing over the sky and
+// castles of the castle view, fading at the bottom into the screen's navy, 314 × 368 dp (the
+// castle view's own width, so nothing scales up). Then gold pieces drawn here, large and scaled
+// down so their edges stay smooth: the level shield, a laurel sprig (the app mirrors it for the
+// right side), a compass star for the hero's gift, and a hammer for the buildings tile.
+{
+  const INK = [28, 35, 64];
+  const W = 942;
+  const H = 1104;
+  const backdrop = dim(crop(source('Inside castle view - clean.png'), 0, 0, 941, H), 0.95);
+  const dir = join(root, 'assets', 'heroes');
+  for (const [hero, def] of Object.entries(HERO_ART)) {
+    const figure = trim(source(def.file), { min: 20 });
+    const fh = Math.round(H * 0.84);
+    const fw = Math.round((figure.width * fh) / figure.height);
+    const placed = placeOn(resize(figure, fw, fh), W, H, Math.round((W - fw) / 2), Math.round(H * 0.88) - fh);
+    const banner = fadeBottom(over(resize(backdrop, W, H), placed), INK, 0.2);
+    await writePicture(dir, `${hero}-banner`, banner, 314, 368, 74);
+  }
+  console.log('heroes/*-banner: 314 × 368 dp');
+
+  const gold = (h) => (x, y) => {
+    const t = y / h;
+    return [Math.round(255 - 30 * t), Math.round(222 - 82 * t), Math.round(132 - 92 * t)];
+  };
+  const ui = join(root, 'assets', 'ui');
+
+  // The shield: gold, with a navy face lighter at the top.
+  {
+    const w = 208;
+    const h = 240;
+    const pts = [[8, 22], [104, 6], [200, 22], [200, 120], [186, 166], [150, 204], [104, 234], [58, 204], [22, 166], [8, 120]];
+    const inset = (k) => pts.map(([x, y]) => [104 + (x - 104) * k, 118 + (y - 118) * k]);
+    const img = blank(w, h);
+    paint(img, inPolygon(pts), gold(h));
+    paint(img, inPolygon(inset(0.86)), (x, y) => [Math.round(40 - (y / h) * 16), Math.round(62 - (y / h) * 26), Math.round(126 - (y / h) * 50)]);
+    paint(img, inPolygon(inset(0.8)), (x, y) => [Math.round(34 - (y / h) * 12), Math.round(52 - (y / h) * 20), Math.round(110 - (y / h) * 44)]);
+    write(ui, 'level-shield', img, 52, 60);
+  }
+
+  // A laurel sprig, curving up and out from the shield's foot: leaves along a curved stem,
+  // alternating sides.
+  {
+    const w = 104;
+    const h = 160;
+    const img = blank(w, h);
+    const bez = (t) => {
+      const [p0, p1, p2] = [[90, 154], [14, 116], [38, 10]];
+      const u = 1 - t;
+      return [u * u * p0[0] + 2 * u * t * p1[0] + t * t * p2[0], u * u * p0[1] + 2 * u * t * p1[1] + t * t * p2[1]];
+    };
+    for (let i = 0; i <= 60; i++) {
+      const [x, y] = bez(i / 60);
+      paint(img, inEllipse(x, y, 3.2, 3.2), gold(h));
+    }
+    for (let i = 0; i < 12; i++) {
+      const t = 0.1 + Math.floor(i / 2) * 0.155 + (i % 2) * 0.05;
+      const [x, y] = bez(t);
+      const [nx, ny] = bez(t + 0.01);
+      const along = Math.atan2(ny - y, nx - x);
+      const side = i % 2 ? 1 : -1;
+      const a = along + side * 0.7;
+      const len = 32 - Math.floor(i / 2) * 2.4;
+      const wid = 8.5;
+      const tip = [x + Math.cos(a) * len, y + Math.sin(a) * len];
+      const mid = [x + Math.cos(a) * len * 0.45, y + Math.sin(a) * len * 0.45];
+      const px = -Math.sin(a) * wid;
+      const py = Math.cos(a) * wid;
+      paint(img, inPolygon([[x, y], [mid[0] + px, mid[1] + py], tip, [mid[0] - px, mid[1] - py]]), gold(h));
+    }
+    write(ui, 'laurel', img, 26, 40);
+  }
+
+  // A compass star: four long points, four short ones.
+  {
+    const n = 112;
+    const img = blank(n, n);
+    const pts = [];
+    for (let k = 0; k < 16; k++) {
+      const r = k % 4 === 0 ? 54 : k % 4 === 2 ? 30 : 11;
+      const a = (k * Math.PI) / 8 - Math.PI / 2;
+      pts.push([56 + Math.cos(a) * r, 56 + Math.sin(a) * r]);
+    }
+    paint(img, inPolygon(pts), gold(n));
+    paint(img, inEllipse(56, 56, 7, 7), () => INK);
+    write(ui, 'icon-compass', img, 28, 28);
+  }
+
+  // A hammer, handle to the lower left.
+  {
+    const n = 112;
+    const img = blank(n, n);
+    const quad = ([x0, y0], [x1, y1], half) => {
+      const len = Math.hypot(x1 - x0, y1 - y0);
+      const px = (-(y1 - y0) / len) * half;
+      const py = ((x1 - x0) / len) * half;
+      return [[x0 + px, y0 + py], [x1 + px, y1 + py], [x1 - px, y1 - py], [x0 - px, y0 - py]];
+    };
+    paint(img, inPolygon(quad([18, 98], [70, 46], 7)), (x, y) => [150, 100, 52]);
+    paint(img, inPolygon(quad([46, 26], [94, 74], 15)), gold(n));
+    paint(img, inPolygon(quad([46, 26], [58, 38], 15)), (x, y) => gold(n)(x, y + 30));
+    write(ui, 'icon-hammer', img, 28, 28);
+  }
+  console.log('ui/level-shield, ui/laurel, ui/icon-compass, ui/icon-hammer');
 }
 
 // The unit screen's template (UI Assets/Template - unit screen.png, 941 × 1672) down to its closing

@@ -24,7 +24,7 @@ export const HEROES: Record<HeroId, Hero> = {
   wayfinder: {
     id: 'wayfinder',
     title: 'Wayfinder',
-    ability: 'Clears more Mist',
+    ability: '+15% land claimed',
     detail: 'Your walks claim a 35 m strip on each side instead of 30: about 15% more land from every walk.',
     forWho: 'For explorers',
     quote: 'Every road is a door.',
