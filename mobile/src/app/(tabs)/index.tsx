@@ -46,6 +46,7 @@ import type { DetourOffer } from '@/lib/detoursApi';
 import { useDebugSettings } from '@/lib/debugSettings';
 import { fakeWorld, type FakeWorld } from '@/lib/fakeTerritory';
 import { buildFog, cellGridLines, geometryStats, revealArea } from '@/lib/geo';
+import { buildMistBands } from '@/lib/mistBands';
 import { pendingTrack } from '@/lib/queue';
 import type { BBox, Site } from '@/lib/sitesApi';
 import { siteType } from '@/lib/siteTypes';
@@ -95,7 +96,7 @@ function message(e: unknown) {
 
 const now = () => globalThis.performance?.now() ?? Date.now();
 
-/** Fog and outline data for the map, serialized once per territory change, with timings. */
+/** Fog, Mist band and outline data for the map, serialized once per territory change, with timings. */
 function prepareTerritory(claimed: TerritoryGeoJSON | undefined) {
   let t0 = now();
   const fog = buildFog(claimed);
@@ -103,7 +104,18 @@ function prepareTerritory(claimed: TerritoryGeoJSON | undefined) {
   t0 = now();
   const fogJson = JSON.stringify(fog);
   const fogJsonMs = now() - t0;
-  return { fogJson, fogBuildMs, fogJsonMs, claimedJson: claimed ? JSON.stringify(claimed) : EMPTY_JSON, ...geometryStats(claimed) };
+  t0 = now();
+  const bandsJson = JSON.stringify(buildMistBands(claimed));
+  const bandsMs = now() - t0;
+  return {
+    fogJson,
+    fogBuildMs,
+    fogJsonMs,
+    bandsJson,
+    bandsMs,
+    claimedJson: claimed ? JSON.stringify(claimed) : EMPTY_JSON,
+    ...geometryStats(claimed),
+  };
 }
 
 /**
@@ -223,6 +235,8 @@ export default function MapScreen() {
           fogBuildMs: prepared.fogBuildMs,
           fogJsonMs: prepared.fogJsonMs,
           fogJsonMB: prepared.fogJson.length / 1e6,
+          bandsMs: prepared.bandsMs,
+          bandsMB: prepared.bandsJson.length / 1e6,
           polygons: prepared.polygons,
           rings: prepared.rings,
           vertices: prepared.vertices,
@@ -428,7 +442,7 @@ export default function MapScreen() {
           <LegendMapLayer tiles={legendMap.tiles} revision={legendMap.revision} labels={legendMap.labels} visible={legendMap.visible} />
         )}
         <ParchmentLayer />
-        <FogLayer data={prepared.fogJson} level={mist} />
+        <FogLayer data={prepared.fogJson} bands={prepared.bandsJson} level={mist} />
         <RevealLayer data={revealJson} level={mist} k={revealK} />
         <TerritoryLayer data={prepared.claimedJson} />
         <GridLayer data={gridJson} />

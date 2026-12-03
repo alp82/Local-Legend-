@@ -85,15 +85,33 @@ shows only mines (Sawmill, Quarry, Gold Mine), because places are for place card
 after the MVP. Places come back by adding `'place'` to `MAP_SITE_KINDS` in
 `mobile/src/app/(tabs)/index.tsx`. Detour offers still use landmarks as spots.
 
-### The Full Mist
+### The Mist
 
-The design calls for thick fog you can't see into. The Full Mist is a painted texture of swirling
-night clouds in the cool Mist palette, with a few faint gold glints that hint at something under it,
-as in the fog of war of the HoMM games. A soft pale edge creeps over the border of walked land, and
-mines near the border show through as faint silhouettes. `mobile/scripts/generate-mist-texture.mjs`
-paints the seamless tile. Change its `SEED` or palette and run it again to repaint it. The High Mist
-(the default) is a flat tint at 87% opacity up close and 90% zoomed out, so the streets only just
-show through.
+The Mist is deep purple-blue cloud over all unclaimed land. It thickens with distance from the
+nearest claimed land, not from the player:
+
+- **At the border** it's about 60% opaque, so the streets and fields just past it show through.
+- **Further out** it thickens faster and faster (the bands add `(d / 200 m)^1.5` of the rest).
+- **From 200 m** it's solid, and nothing under it shows.
+
+How it's drawn (`mobile/src/components/map-layers.tsx`):
+
+- **The base Mist** covers all unclaimed land at 55% (`MIST_NEAR_OPACITY`), cut exactly along
+  the claimed border (`buildFog`).
+- **The bands** (`mobile/src/lib/mistBands.ts`) are rings of land 20 m wide around claimed land,
+  each a little thicker, then solid Mist past 200 m. They're found from a grid of distances
+  around the claimed land (10 m apart, coarser for a very large realm), once per territory
+  change: about 30 ms for a 2 km² realm, 0.2 s for the 50 km² test realm in Node. The perf
+  readout shows the time.
+- **Textures** (`mobile/scripts/generate-mist-texture.mjs`): layered clouds over all of it, more
+  of them in the outer bands, and two tiles of swirling wisps with faint gold specks. The map
+  cross-fades the two swirl tiles every 9 s, tweened natively, so the Mist drifts and the specks
+  glimmer.
+- **The border** keeps its inked line and has a soft gold glow along it.
+
+The Mist button switches between High (the default, as above), Full (solid everywhere) and Off.
+Mines near the border show through as faint silhouettes. Change a seed or a color in the texture
+script and run it again to repaint the tiles.
 
 ### Art still missing
 

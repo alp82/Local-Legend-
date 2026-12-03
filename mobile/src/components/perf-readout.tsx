@@ -10,6 +10,8 @@ export type PerfStats = {
   fogBuildMs: number;
   fogJsonMs: number;
   fogJsonMB: number;
+  bandsMs: number;
+  bandsMB: number;
   polygons: number;
   rings: number;
   vertices: number;
@@ -63,6 +65,7 @@ export const PerfReadout = memo(function PerfReadout({ stats }: { stats: PerfSta
   const lines = [
     `${stats.label} · z${stats.zoom.toFixed(1)}`,
     `fog build ${stats.fogBuildMs.toFixed(1)} ms · JSON ${stats.fogJsonMs.toFixed(0)} ms, ${stats.fogJsonMB.toFixed(2)} MB`,
+    `mist bands ${stats.bandsMs.toFixed(0)} ms, ${stats.bandsMB.toFixed(2)} MB`,
     `${stats.polygons} poly · ${stats.rings} rings · ${stats.vertices} vtx · ${stats.sites} sites`,
     `JS ${p.fps} fps · worst ${p.worstMs} ms · drops ${p.drops}/s (${p.totalDrops} total)`,
   ];

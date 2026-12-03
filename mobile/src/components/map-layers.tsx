@@ -7,29 +7,29 @@
 // map screen renders them bottom to top:
 //   base map → Legend map (components/legend-map-layer.tsx: its parchment ground, the painting
 //   and the names, pinned under the parchment) →
-//   parchment → Mist → reveal → territory border → alignment grid → home castle → sites →
+//   parchment → Mist (its base, textures and distance bands) → reveal → territory border →
+//   alignment grid → home castle → sites →
 //   detour offers → track → user location (native puck, always on top).
 //
 // Zoom behavior runs natively through `interpolate`/`step` on ['zoom']: below about z14.5
-// the street map fades into parchment (0.9 opaque at z13), the Mist darkens, the inked
-// border thickens, and site icons shrink and stop overlapping.
-import {
-  type FillLayerSpecification,
-  GeoJSONSource,
-  Images,
-  Layer,
-  type PressEventWithFeatures,
-} from '@maplibre/maplibre-react-native';
-import { memo } from 'react';
-import type { NativeSyntheticEvent } from 'react-native';
+// the street map fades into parchment (0.9 opaque at z13), the inked border thickens, and
+// site icons shrink and stop overlapping.
+import { GeoJSONSource, Images, Layer, type PressEventWithFeatures } from '@maplibre/maplibre-react-native';
+import { memo, useEffect, useState } from 'react';
+import { AppState, type NativeSyntheticEvent } from 'react-native';
 
 import { OVERLAY_ICONS } from './overlay-icons';
 
-export const FOG_COLOR = '#5b6b85';
-/** The High Mist's opacity at street zoom: the streets only just show through. */
-export const FOG_OPACITY = 0.87;
-/** Its opacity on the zoomed-out parchment map. */
-const FOG_OPACITY_FAR = 0.9;
+/** The Mist's deep purple-blue. */
+export const FOG_COLOR = '#282462';
+/**
+ * The base Mist's opacity, over all unclaimed land: what it is at the claimed border, where
+ * the land just past it stays readable. Its clouds bring it to about 60%; the distance bands
+ * (lib/mistBands.ts) thicken it to solid 200 m out.
+ */
+export const MIST_NEAR_OPACITY = 0.55;
+/** Gold of the glow along the claimed border. */
+const BORDER_GLOW = '#F4C55A';
 export const PARCHMENT = '#eadcb4';
 const INK = '#3d2b1f';
 /** Parchment starts fading in below this zoom… */
@@ -54,29 +54,48 @@ export const WORLD = JSON.stringify({
   },
 });
 
-/** How thick the Mist is: `full` hides everything under it, `high` lets the map just show through. */
+/**
+ * How thick the Mist is: `high` thickens with distance from claimed land (see-through near it,
+ * solid from 200 m), `full` hides everything under it.
+ */
 export type MistLevel = 'full' | 'high' | 'off';
 
-type FillOpacity = NonNullable<FillLayerSpecification['paint']>['fill-opacity'];
-
-/** The flat High Mist's opacity by zoom, scaled by `k` (0..1) for the reveal fade. */
-function fogOpacity(level: MistLevel, k = 1): FillOpacity {
-  if (level !== 'high') return 0;
-  return ['interpolate', ['linear'], ['zoom'], FADE_END, FOG_OPACITY_FAR * k, FADE_START, FOG_OPACITY * k];
+/** The base Mist's flat color, scaled by `k` (0..1) for the reveal fade. */
+function baseOpacity(level: MistLevel, k = 1): number {
+  return level === 'off' ? 0 : (level === 'full' ? 1 : MIST_NEAR_OPACITY) * k;
 }
 
-/** The painted Full Mist's opacity: solid, fading with `k` during a reveal. */
-function mistPatternOpacity(level: MistLevel, k = 1): FillOpacity {
-  return level === 'full' ? k : 0;
-}
+/** The base clouds over all unclaimed land; the bands add more further out. */
+const CLOUDS = 0.45;
 
 /**
- * The Full Mist's texture: swirling night clouds with a few gold glints, repeated over all
- * unwalked land (scripts/generate-mist-texture.mjs).
+ * The Mist's textures, repeated over all unclaimed land (scripts/generate-mist-texture.mjs):
+ * layered clouds, and two tiles of swirling wisps with faint gold specks that the map
+ * cross-fades slowly so the Mist drifts and the specks glimmer.
  */
-const MIST_IMAGES = { 'mist-pattern': require('@/assets/overlays/mist-pattern.png') };
-/** Pale mist curling over the border of walked land, under the Full Mist only. */
-const MIST_EDGE = '#C9C6DD';
+const MIST_IMAGES = {
+  'mist-clouds': require('@/assets/overlays/mist-clouds.png'),
+  'mist-swirl-a': require('@/assets/overlays/mist-swirl-a.png'),
+  'mist-swirl-b': require('@/assets/overlays/mist-swirl-b.png'),
+};
+
+/** One sweep of the swirl cross-fade. The map tweens it natively; JS only flips the target. */
+const DRIFT_MS = 9000;
+const SWIRL_HIGH = 0.85;
+const SWIRL_LOW = 0.2;
+
+/** Flips every DRIFT_MS while `on` and the app is in front. */
+function useDrift(on: boolean): boolean {
+  const [phase, setPhase] = useState(false);
+  useEffect(() => {
+    if (!on) return;
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active') setPhase((p) => !p);
+    }, DRIFT_MS);
+    return () => clearInterval(timer);
+  }, [on]);
+  return phase;
+}
 
 export const ParchmentLayer = memo(function ParchmentLayer() {
   return (
@@ -94,26 +113,51 @@ export const ParchmentLayer = memo(function ParchmentLayer() {
   );
 });
 
-// Both Mist looks are always mounted and switched by opacity: changing a layer's paint
-// between a color and a pattern in place isn't reliable.
-export const FogLayer = memo(function FogLayer({ data, level }: { data: string; level: MistLevel }) {
+// Draw order, bottom to top: the base Mist's color (exact to the claimed border), the bands'
+// color under its textures (beforeId), the base clouds and swirls, then the bands' clouds.
+// Every layer stays mounted and the Mist level only changes opacities: switching a layer's
+// paint between a color and a pattern in place isn't reliable.
+export const FogLayer = memo(function FogLayer({ data, bands, level }: { data: string; bands: string; level: MistLevel }) {
+  const on = level !== 'off';
+  const phase = useDrift(on);
+  const drift = { duration: DRIFT_MS, delay: 0 };
+  const swirl = (high: boolean) => (on ? (high ? SWIRL_HIGH : SWIRL_LOW) : 0);
+  // The bands only shape the High Mist: the Full Mist is solid everywhere.
+  const banded = level === 'high';
   return (
     <>
       <Images images={MIST_IMAGES} />
       <GeoJSONSource id="fog" data={data}>
-        <Layer type="fill" id="fog-fill" paint={{ 'fill-color': FOG_COLOR, 'fill-opacity': fogOpacity(level) }} />
-        <Layer type="fill" id="fog-pattern" paint={{ 'fill-pattern': 'mist-pattern', 'fill-opacity': mistPatternOpacity(level) }} />
-        {/* Half of this soft line spills over walked land, so the Mist seems to creep in. */}
+        <Layer type="fill" id="fog-fill" paint={{ 'fill-color': FOG_COLOR, 'fill-opacity': baseOpacity(level) }} />
         <Layer
-          type="line"
-          id="fog-edge"
-          layout={{ 'line-join': 'round' }}
-          paint={{
-            'line-color': MIST_EDGE,
-            'line-width': ['interpolate', ['linear'], ['zoom'], 12, 6, 15, 16, 18, 36],
-            'line-blur': ['interpolate', ['linear'], ['zoom'], 12, 5, 15, 14, 18, 30],
-            'line-opacity': level === 'full' ? 0.55 : 0,
-          }}
+          type="fill"
+          id="fog-clouds"
+          paint={{ 'fill-pattern': 'mist-clouds', 'fill-opacity': on ? (level === 'full' ? 0.9 : CLOUDS) : 0 }}
+        />
+        <Layer
+          type="fill"
+          id="fog-swirl-a"
+          paint={{ 'fill-pattern': 'mist-swirl-a', 'fill-opacity': swirl(phase), 'fill-opacity-transition': drift }}
+        />
+        <Layer
+          type="fill"
+          id="fog-swirl-b"
+          paint={{ 'fill-pattern': 'mist-swirl-b', 'fill-opacity': swirl(!phase), 'fill-opacity-transition': drift }}
+        />
+      </GeoJSONSource>
+      {/* Each band's `t` is how much it thickens the Mist: its color under the textures, more clouds over them.
+          No antialiasing: neighboring bands share edges, and antialiased edges would show as seams. */}
+      <GeoJSONSource id="mist-bands" data={bands}>
+        <Layer
+          type="fill"
+          id="mist-band-fill"
+          beforeId="fog-clouds"
+          paint={{ 'fill-antialias': false, 'fill-color': FOG_COLOR, 'fill-opacity': banded ? ['get', 't'] : 0 }}
+        />
+        <Layer
+          type="fill"
+          id="mist-band-clouds"
+          paint={{ 'fill-antialias': false, 'fill-pattern': 'mist-clouds', 'fill-opacity': banded ? ['*', 0.9, ['get', 't']] : 0 }}
         />
       </GeoJSONSource>
     </>
@@ -124,8 +168,12 @@ export const FogLayer = memo(function FogLayer({ data, level }: { data: string; 
 export const RevealLayer = memo(function RevealLayer({ data, level, k }: { data: string; level: MistLevel; k: number }) {
   return (
     <GeoJSONSource id="reveal" data={data}>
-      <Layer type="fill" id="reveal-fill" paint={{ 'fill-color': FOG_COLOR, 'fill-opacity': fogOpacity(level, k) }} />
-      <Layer type="fill" id="reveal-pattern" paint={{ 'fill-pattern': 'mist-pattern', 'fill-opacity': mistPatternOpacity(level, k) }} />
+      <Layer type="fill" id="reveal-fill" paint={{ 'fill-color': FOG_COLOR, 'fill-opacity': baseOpacity(level, k) }} />
+      <Layer
+        type="fill"
+        id="reveal-clouds"
+        paint={{ 'fill-pattern': 'mist-clouds', 'fill-opacity': level === 'off' ? 0 : (level === 'full' ? 0.9 : CLOUDS) * k }}
+      />
     </GeoJSONSource>
   );
 });
@@ -133,15 +181,16 @@ export const RevealLayer = memo(function RevealLayer({ data, level, k }: { data:
 export const TerritoryLayer = memo(function TerritoryLayer({ data }: { data: string }) {
   return (
     <GeoJSONSource id="claimed" data={data}>
-      {/* Soft light edge at street zoom, gone on the parchment map. */}
+      {/* A soft gold glow along the border, half over the land and half over the Mist. */}
       <Layer
         type="line"
         id="claimed-edge"
+        layout={{ 'line-join': 'round' }}
         paint={{
-          'line-color': '#eef3ff',
-          'line-width': 8,
-          'line-blur': 6,
-          'line-opacity': ['interpolate', ['linear'], ['zoom'], FADE_END, 0, FADE_START, 0.7],
+          'line-color': BORDER_GLOW,
+          'line-width': ['interpolate', ['linear'], ['zoom'], 12, 3, 15, 8, 18, 16],
+          'line-blur': ['interpolate', ['linear'], ['zoom'], 12, 3, 15, 7, 18, 14],
+          'line-opacity': ['interpolate', ['linear'], ['zoom'], FADE_END, 0.45, FADE_START, 0.8],
         }}
       />
       {/* Inked border, bold when zoomed out. */}
