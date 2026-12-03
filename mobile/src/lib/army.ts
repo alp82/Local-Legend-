@@ -8,14 +8,31 @@ import { rules, type UnitId } from './rules.generated';
 
 export const CAMP_NAMES: Record<CampKind, string> = {
   raiders: 'Mist raiders',
-  warband: 'Orc warband',
+  warband: 'Monster warband',
   stronghold: 'Mist stronghold',
 };
 
 export const CAMP_BLURBS: Record<CampKind, string> = {
-  raiders: 'A handful of Mist-born raiders, camped close to home. Easy pickings for a few Pikemen.',
-  warband: 'Orcs who came out of the Mist to loot the realm. Bring Archers.',
-  stronghold: 'A fortified camp deep in the Mist. Its spoils are worth a real army.',
+  raiders: 'A small lair close to home: a goblin and his brute. Easy pickings for a few Pikemen.',
+  warband: 'A Storm Shaman has gathered a warband in this lair to loot the realm. Bring Archers.',
+  stronghold: 'The Stone Elder’s own lair, deep in the Mist. Its spoils are worth a real army.',
+};
+
+export type MonsterId = 'goblin' | 'brute' | 'shaman' | 'elder';
+
+/** The monsters of the Mist's lairs (UI Assets/Camp - Lair monsters.png). */
+export const MONSTERS: Record<MonsterId, { name: string; line: string }> = {
+  goblin: { name: 'Goblin Trickster', line: 'Picks locks and pockets, and laughs the whole time.' },
+  brute: { name: 'Rhino Brute', line: 'Charges first and thinks never.' },
+  shaman: { name: 'Storm Shaman', line: 'Calls lightning down out of the Mist.' },
+  elder: { name: 'Stone Elder', line: 'The lairs’ old chief, with fists of living rock.' },
+};
+
+/** Who lives in each kind of camp: the bigger the camp, the more of them. */
+export const CAMP_MONSTERS: Record<CampKind, MonsterId[]> = {
+  raiders: ['goblin', 'brute'],
+  warband: ['goblin', 'brute', 'shaman'],
+  stronghold: ['goblin', 'brute', 'shaman', 'elder'],
 };
 
 const SPOT_PLACES: Record<string, string> = {

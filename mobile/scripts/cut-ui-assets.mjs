@@ -166,80 +166,51 @@ for (const [name, [file, size, prepare]] of Object.entries(ICONS)) {
   console.log('kingdom/walls-gate: 160 × 120 dp');
 }
 
-// Detour caches on the map: the open treasure chest from Treasury 3, half buried in a mound of
-// earth and grass, with a glow in the cache's color (gold supplies, blue crystal, pink gems) and a
-// few of its riches on the mound. A collected cache is the same chest, grey and without the glow.
-// Built at the chest's own size (150 × 150 px) so every output only scales down.
-{
-  const N = 150;
-  const fill = paint;
-
-  // The chest, traced by hand in Treasury 3 (130 × 130 px from 236, 490); its base, with the
-  // coins and sack around it, goes under the mound.
-  const OUTLINE = [[18, 40], [21, 31], [28, 27], [96, 27], [97, 33], [95, 60], [104, 66], [110, 74], [110, 100], [106, 128], [33, 128], [28, 110], [27, 90], [24, 74], [18, 52]];
-  const crop130 = crop(source('Treasury 3.png'), 236, 490, 130, 130);
-  const chest = blank(N, N);
-  fill(chest, inPolygon(OUTLINE.map(([x, y]) => [x + 9, y + 6])), (x, y) => {
-    const sx = Math.min(129, Math.max(0, x - 9));
-    const sy = Math.min(129, Math.max(0, y - 6));
-    const i = (sy * 130 + sx) * 4;
-    return [crop130.data[i], crop130.data[i + 1], crop130.data[i + 2]];
-  });
-  const grey = { ...chest, data: Buffer.from(chest.data) };
-  for (let i = 0; i < grey.data.length; i += 4) {
-    const l = 0.3 * grey.data[i] + 0.59 * grey.data[i + 1] + 0.11 * grey.data[i + 2];
-    for (let k = 0; k < 3; k++) grey.data[i + k] = Math.round(l * 0.75);
+// Greys a picture out (a collected cache, a defeated camp), keeping its alpha.
+function greyOf(img, k = 0.78) {
+  const out = Buffer.from(img.data);
+  for (let i = 0; i < out.length; i += 4) {
+    const l = 0.3 * out[i] + 0.59 * out[i + 1] + 0.11 * out[i + 2];
+    for (let c = 0; c < 3; c++) out[i + c] = Math.round(l * k);
   }
+  return { width: img.width, height: img.height, data: out };
+}
 
-  const MOUND = { cx: 72, cy: 120, rx: 62, ry: 28 };
-  const moundTop = (x) => MOUND.cy - MOUND.ry * Math.sqrt(Math.max(0, 1 - ((x - MOUND.cx) / MOUND.rx) ** 2));
-  const KINDS = {
-    common: { glow: [255, 196, 64], loot: [[242, 193, 78], [184, 134, 11]] },
-    crystal: { glow: [110, 200, 255], loot: [[143, 211, 244], [47, 122, 176]] },
-    gem: { glow: [240, 120, 220], loot: [[229, 143, 216], [150, 50, 140]] },
-    collected: null,
-  };
+// Places `img` on a transparent `w` × `h` canvas at (ox, oy).
+function placeOn(img, w, h, ox, oy) {
+  const out = blank(w, h);
+  for (let y = 0; y < img.height; y++) {
+    if (oy + y < 0 || oy + y >= h) continue;
+    img.data.copy(out.data, ((oy + y) * w + ox) * 4, y * img.width * 4, (y + 1) * img.width * 4);
+  }
+  return out;
+}
+
+// Detour caches: the hidden chest (UI Assets/Cache - Hidden chest.png), overgrown with ivy and
+// moss. On the map it sits in a glow of the cache's color (gold supplies, blue crystal, pink
+// gems); a collected cache is the same chest in grey, without the glow. The cache card shows the
+// chest large (cache-chest) and draws its own glow.
+{
+  const chest = square(trim(source('Cache - Hidden chest.png'), { min: 20 }));
+  const N = 150;
+  const onMap = placeOn(resize(chest, 112, 112), N, N, 19, N - 116);
+  const KINDS = { common: [255, 196, 64], crystal: [110, 200, 255], gem: [240, 120, 220], collected: null };
   const dir = join(root, 'assets', 'map');
-  for (const [kind, look] of Object.entries(KINDS)) {
+  for (const [kind, glow] of Object.entries(KINDS)) {
     let img = blank(N, N);
-    if (look) {
-      const [r, g, b] = look.glow;
-      fill(img, inEllipse(72, 68, 74, 66), (x, y) => {
-        const d = Math.min(1, Math.hypot((x - 72) / 74, (y - 68) / 66));
-        return [r, g, b, 0.95 * (1 - d) ** 1.6];
+    if (glow) {
+      paint(img, inEllipse(75, 86, 75, 64), (x, y) => {
+        const d = Math.min(1, Math.hypot((x - 75) / 75, (y - 86) / 64));
+        return [...glow, Math.min(1, 1.15 * (1 - d) ** 1.1)];
       });
     }
-    img = over(img, look ? chest : grey);
-    // The mound: earth darker toward its foot and in the chest's shadow, grass along its crest.
-    fill(img, inEllipse(MOUND.cx, MOUND.cy, MOUND.rx, MOUND.ry), (x, y) => {
-      const t = (y - (MOUND.cy - MOUND.ry)) / (2 * MOUND.ry);
-      const shade = 1.08 - 0.45 * t - (Math.abs(x - 70) < 38 && y - moundTop(x) < 5 ? 0.2 : 0);
-      return [Math.round(138 * shade), Math.round(98 * shade), Math.round(57 * shade)];
-    });
-    for (let k = 0; k < 19; k++) {
-      const x = 14 + k * 6.4 + ((k * 37) % 5) - 2;
-      const base = moundTop(x) + 2;
-      const h = 7 + ((k * 53) % 7);
-      const lean = ((k * 29) % 5) - 2;
-      const green = k % 2 ? [106, 168, 79] : [78, 138, 58];
-      fill(img, inPolygon([[x - 3, base], [x + 3, base], [x + lean, base - h]]), () => green);
-    }
-    if (look) {
-      // A few of the riches, spilled on the mound: coins, or crystals and gems.
-      const [face, rim] = look.loot;
-      for (const [x, y] of [[34, 122], [102, 126], [60, 136], [86, 133]]) {
-        if (kind === 'common') {
-          fill(img, inEllipse(x, y, 6, 4), () => rim);
-          fill(img, inEllipse(x, y - 1, 5, 3), () => face);
-        } else {
-          fill(img, inPolygon([[x, y - 7], [x + 5, y], [x, y + 4], [x - 5, y]]), () => rim);
-          fill(img, inPolygon([[x, y - 5], [x + 3, y - 0.5], [x, y + 2], [x - 3, y - 0.5]]), () => face);
-        }
-      }
-    }
+    img = over(img, glow ? onMap : greyOf(onMap));
     write(dir, `cache-${kind}`, img, 50, 50);
   }
-  console.log('map/cache-{common,crystal,gem,collected}: 50 × 50 dp');
+  const big = resize(chest, 492, 492);
+  write(dir, 'cache-chest', big, 164, 164);
+  write(dir, 'cache-chest-collected', greyOf(big), 164, 164);
+  console.log('map/cache-{common,crystal,gem,collected}: 50 × 50 dp, map/cache-chest(-collected): 164 × 164 dp');
 }
 
 // Unit emblems for the shield beside a unit's name on its screen: gold heraldry, drawn here as
@@ -314,84 +285,43 @@ for (const [name, [file, size, prepare]] of Object.entries(ICONS)) {
   console.log('units/*-emblem: 32 × 40 dp');
 }
 
-// Mist camps on the map (docs/camps.md), drawn here as there are no paintings of them: raiders
-// (a tent and a campfire), a warband (two tents and a war banner) and a stronghold (a spiked
-// palisade with a watchtower), each on a mound of dark Mist with pale wisps. A defeated camp is
-// the same drawing in grey, the fire out. And the marching army: a blue badge with gold swords.
+// Mist camps (docs/camps.md): the monster lair (UI Assets/Camp - Monster lair.png), a cave under
+// a horned skull. On the map the bigger the camp, the bigger the lair: raiders 42 dp, a warband
+// 50 dp, a stronghold 58 dp. A defeated camp is the same lair in grey. The camp card shows it at
+// 130 dp (camp-lair). And the lair's monsters (UI Assets/Camp - Lair monsters.png), each cut as
+// a square portrait for the camp card's "Who lives here".
+const LAIR_SIZES = { raiders: 42, warband: 50, stronghold: 58 };
+const LAIR_MONSTERS = {
+  brute: [290, 20, 380],
+  shaman: [680, 0, 360],
+  elder: [200, 400, 380],
+  goblin: [980, 300, 400],
+};
+{
+  const lair = square(trim(source('Camp - Monster lair.png'), { min: 20 }));
+  const dir = join(root, 'assets', 'map');
+  const onMap = resize(lair, 180, 180);
+  for (const [kind, dp] of Object.entries(LAIR_SIZES)) {
+    write(dir, `camp-${kind}`, onMap, dp, dp);
+    write(dir, `camp-${kind}-defeated`, greyOf(onMap, 0.72), dp, dp);
+  }
+  const big = resize(lair, 390, 390);
+  write(dir, 'camp-lair', big, 130, 130);
+  write(dir, 'camp-lair-defeated', greyOf(big, 0.72), 130, 130);
+
+  const group = source('Camp - Lair monsters.png');
+  const monsters = join(root, 'assets', 'monsters');
+  mkdirSync(monsters, { recursive: true });
+  for (const [id, [x, y, s]] of Object.entries(LAIR_MONSTERS)) {
+    await writePicture(monsters, id, resize(crop(group, x, y, s, s), 192, 192), 64, 64);
+  }
+  console.log('map/camp-*: 42–58 dp, map/camp-lair(-defeated): 130 dp, monsters/*: 64 × 64 dp');
+}
+
+// The marching army on the map: a blue badge with gold swords.
 {
   const N = 150;
-  const fillPoly = (img, pts, rgb, a = 1) => paint(img, inPolygon(pts), () => [...rgb, a]);
-  const MIST = [70, 66, 92];
-  const TENT = [96, 74, 58];
-  const TENT_DARK = [58, 42, 34];
-  const RED = [176, 38, 34];
-  const WOOD = [92, 64, 40];
-  const tent = (img, cx, base, w, h, color = TENT, dark = TENT_DARK) => {
-    fillPoly(img, [[cx - w / 2, base], [cx, base - h], [cx + w / 2, base]], color);
-    fillPoly(img, [[cx, base - h], [cx + w / 2, base], [cx + w * 0.18, base]], dark);
-    fillPoly(img, [[cx - w * 0.12, base], [cx, base - h * 0.45], [cx + w * 0.12, base]], [24, 18, 16]);
-  };
-  const fire = (img, cx, base) => {
-    paint(img, inEllipse(cx, base - 6, 16, 12), (x, y) => [255, 150, 40, 0.35 * (1 - Math.min(1, Math.hypot((x - cx) / 16, (y - base + 6) / 12)))]);
-    fillPoly(img, [[cx - 6, base], [cx - 2, base - 14], [cx + 1, base - 8], [cx + 4, base - 16], [cx + 7, base]], [255, 140, 30]);
-    fillPoly(img, [[cx - 3, base], [cx, base - 8], [cx + 3, base]], [255, 226, 120]);
-  };
-  const banner = (img, x, top, base) => {
-    fillPoly(img, [[x - 1.5, top], [x + 1.5, top], [x + 1.5, base], [x - 1.5, base]], WOOD);
-    fillPoly(img, [[x + 1.5, top + 2], [x + 22, top + 7], [x + 1.5, top + 16]], RED);
-    fillPoly(img, [[x - 4, top + 2], [x, top - 6], [x + 4, top + 2]], [200, 200, 205]);
-  };
-  const ground = (img) => {
-    paint(img, inEllipse(75, 122, 66, 22), (x, y) => {
-      const t = (y - 100) / 44;
-      return [Math.round(MIST[0] * (1.15 - 0.4 * t)), Math.round(MIST[1] * (1.15 - 0.4 * t)), Math.round(MIST[2] * (1.15 - 0.4 * t))];
-    });
-  };
-  const wisps = (img) => {
-    for (const [cx, cy, rx, ry] of [[30, 112, 26, 7], [118, 108, 24, 6], [80, 136, 34, 6]]) {
-      paint(img, inEllipse(cx, cy, rx, ry), (x, y) => [214, 210, 232, 0.55 * (1 - Math.hypot((x - cx) / rx, (y - cy) / ry))]);
-    }
-  };
-  const CAMPS = {
-    raiders: (img) => {
-      tent(img, 68, 118, 64, 58);
-      fire(img, 112, 122);
-    },
-    warband: (img) => {
-      tent(img, 48, 116, 54, 50);
-      tent(img, 98, 120, 62, 58);
-      banner(img, 74, 28, 112);
-      fire(img, 74, 128);
-    },
-    stronghold: (img) => {
-      // A watchtower behind a palisade of sharpened stakes.
-      fillPoly(img, [[90, 50], [118, 50], [116, 112], [92, 112]], WOOD);
-      fillPoly(img, [[86, 50], [104, 30], [122, 50]], RED);
-      fillPoly(img, [[100, 66], [108, 66], [108, 78], [100, 78]], [30, 22, 18]);
-      for (let x = 22; x <= 128; x += 11) {
-        fillPoly(img, [[x - 5, 124], [x - 5, 84], [x, 74], [x + 5, 84], [x + 5, 124]], x % 2 ? [110, 80, 52] : [96, 68, 44]);
-      }
-      banner(img, 40, 30, 86);
-    },
-  };
-  const grey = (img) => {
-    const g = blank(N, N);
-    for (let i = 0; i < img.data.length; i += 4) {
-      const l = 0.3 * img.data[i] + 0.59 * img.data[i + 1] + 0.11 * img.data[i + 2];
-      for (let k = 0; k < 3; k++) g.data[i + k] = Math.round(l * 0.8);
-      g.data[i + 3] = img.data[i + 3];
-    }
-    return g;
-  };
   const dir = join(root, 'assets', 'map');
-  for (const [kind, draw] of Object.entries(CAMPS)) {
-    const img = blank(N, N);
-    ground(img);
-    draw(img);
-    wisps(img);
-    write(dir, `camp-${kind}`, img, 50, 50);
-    write(dir, `camp-${kind}-defeated`, grey(img), 50, 50);
-  }
   const army = blank(N, N);
   paint(army, inEllipse(75, 75, 60, 60), () => [201, 161, 74]);
   paint(army, inEllipse(75, 75, 54, 54), (x, y) => [Math.round(37 - (y - 21) * 0.1), Math.round(99 - (y - 21) * 0.25), Math.round(201 - (y - 21) * 0.5)]);
@@ -399,7 +329,7 @@ for (const [name, [file, size, prepare]] of Object.entries(ICONS)) {
   const placed = blank(N, N);
   for (let y = 0; y < 84; y++) swords.data.copy(placed.data, ((y + 33) * N + 33) * 4, y * 84 * 4, (y + 1) * 84 * 4);
   write(dir, 'march-army', over(army, placed), 40, 40);
-  console.log('map/camp-*: 50 × 50 dp, map/march-army: 40 × 40 dp');
+  console.log('map/march-army: 40 × 40 dp');
 }
 
 

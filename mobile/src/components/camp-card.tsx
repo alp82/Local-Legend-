@@ -1,4 +1,5 @@
-// The card for a Mist camp tapped on the map: the camp, where it is and how far, its Defense,
+// The card for a Mist camp tapped on the map: the monster lair, where it is and how far, who
+// lives there (the bigger the camp, the more monsters), its Defense,
 // what it holds as loot tiles, and the army picker: how many of each unit to send, their Attack
 // against the camp's Defense, the expected outcome and losses (lib/army.ts, the server's own
 // formulas), and how long the march takes. The server checks everything again and fights the
@@ -7,7 +8,20 @@
 import { useState } from 'react';
 import { Image, type ImageSourcePropType, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { attackOf, CAMP_BLURBS, CAMP_NAMES, campPlace, marchMinutes, previewBattle, unitCount, type Units, unitsText } from '@/lib/army';
+import {
+  attackOf,
+  CAMP_BLURBS,
+  CAMP_MONSTERS,
+  CAMP_NAMES,
+  campPlace,
+  marchMinutes,
+  type MonsterId,
+  MONSTERS,
+  previewBattle,
+  unitCount,
+  type Units,
+  unitsText,
+} from '@/lib/army';
 import type { Army, Camp, CampKind, SendResult } from '@/lib/armyApi';
 import { RESOURCE_IDS } from '@/lib/kingdom';
 import { rules, type UnitId } from '@/lib/rules.generated';
@@ -16,15 +30,18 @@ import { LOOT } from './cache-card';
 import { UI } from './theme';
 import { UNIT_THUMBS } from './unit-screen';
 
-export const CAMP_ART: Record<CampKind, ImageSourcePropType> = {
-  raiders: require('@/assets/map/camp-raiders.png'),
-  warband: require('@/assets/map/camp-warband.png'),
-  stronghold: require('@/assets/map/camp-stronghold.png'),
-};
-const DEFEATED_ART: Record<CampKind, ImageSourcePropType> = {
-  raiders: require('@/assets/map/camp-raiders-defeated.png'),
-  warband: require('@/assets/map/camp-warband-defeated.png'),
-  stronghold: require('@/assets/map/camp-stronghold-defeated.png'),
+// Every camp is a monster lair (UI Assets/Camp - Monster lair.png); on the map its size tells
+// the kinds apart.
+const LAIR = require('@/assets/map/camp-lair.png');
+const LAIR_DEFEATED = require('@/assets/map/camp-lair-defeated.png');
+export const CAMP_ART: Record<CampKind, ImageSourcePropType> = { raiders: LAIR, warband: LAIR, stronghold: LAIR };
+const DEFEATED_ART: Record<CampKind, ImageSourcePropType> = { raiders: LAIR_DEFEATED, warband: LAIR_DEFEATED, stronghold: LAIR_DEFEATED };
+
+export const MONSTER_ART: Record<MonsterId, ImageSourcePropType> = {
+  goblin: require('@/assets/monsters/goblin.jpg'),
+  brute: require('@/assets/monsters/brute.jpg'),
+  shaman: require('@/assets/monsters/shaman.jpg'),
+  elder: require('@/assets/monsters/elder.jpg'),
 };
 
 const CREAM = '#F6E7C1';
@@ -90,6 +107,18 @@ export function CampCard({
             </View>
             <Text style={styles.place}>{`${campPlace(camp).replace(/^./, (c) => c.toUpperCase())} · ${(camp.distanceM / 1000).toFixed(1)} km from home`}</Text>
             <Text style={styles.blurb}>{CAMP_BLURBS[camp.kind]}</Text>
+
+            <Text style={styles.section}>{camp.defeated ? 'DRIVEN OUT' : 'WHO LIVES HERE'}</Text>
+            <View style={styles.monsters}>
+              {CAMP_MONSTERS[camp.kind].map((m) => (
+                <View key={m} style={styles.monster} accessible accessibilityLabel={`${MONSTERS[m].name}: ${MONSTERS[m].line}`}>
+                  <Image source={MONSTER_ART[m]} style={[styles.monsterFace, camp.defeated && styles.monsterGone]} />
+                  <Text style={styles.monsterName} numberOfLines={2}>
+                    {MONSTERS[m].name}
+                  </Text>
+                </View>
+              ))}
+            </View>
 
             <View style={styles.defense} accessible accessibilityLabel={`Defense ${camp.defense}`}>
               <Text style={styles.defenseLabel}>DEFENSE</Text>
@@ -251,6 +280,11 @@ const styles = StyleSheet.create({
   defense: { alignSelf: 'center', alignItems: 'center', marginTop: 12 },
   defenseLabel: { color: UI.gold, fontSize: 11, fontWeight: '800', letterSpacing: 2 },
   defenseValue: { color: CREAM, fontSize: 24, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  monsters: { flexDirection: 'row', justifyContent: 'center', gap: 10, marginTop: 8, paddingHorizontal: 12 },
+  monster: { width: 70, alignItems: 'center' },
+  monsterFace: { width: 56, height: 56, borderRadius: 28, borderWidth: 2, borderColor: UI.goldLine },
+  monsterGone: { opacity: 0.45 },
+  monsterName: { color: CREAM, fontSize: 11, fontWeight: '700', textAlign: 'center', marginTop: 4 },
   section: { color: UI.gold, fontSize: 12, fontWeight: '800', letterSpacing: 2, textAlign: 'center', marginTop: 14 },
   loot: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 8, paddingHorizontal: 10 },
   tile: {
