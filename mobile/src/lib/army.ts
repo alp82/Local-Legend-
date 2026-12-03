@@ -46,14 +46,14 @@ export function unitCount(units: Units): number {
 export function marchMinutes(units: Units, distanceM: number, army: ArmyRules): number | null {
   const speeds = (Object.keys(units) as UnitId[]).filter((u) => (units[u] ?? 0) > 0).map((u) => army.unitSpeedKmh[u] ?? 4);
   if (speeds.length === 0) return null;
-  return Math.round(distanceM / ((Math.min(...speeds) * 1000) / 60));
+  return Math.round(distanceM / ((Math.min(...speeds) * (1 + (army.speedBonus ?? 0)) * 1000) / 60));
 }
 
 export type BattlePreview = { won: boolean; attack: number; lossShare: number; lost: Units };
 
 /** The battle as the server would fight it now; `led`: the player leads the charge. */
 export function previewBattle(units: Units, defense: number, army: ArmyRules, led = false): BattlePreview {
-  const attack = Math.round(attackOf(units) * (1 + (led ? army.leadBonus : 0)) * 100) / 100;
+  const attack = Math.round(attackOf(units) * (1 + (led ? army.leadBonus : 0)) * (1 + (army.attackBonus ?? 0)) * 100) / 100;
   const won = attack > 0 && attack >= defense;
   const lossShare = won
     ? Math.min(army.winLossMax, Math.max(army.winLossMin, army.winLossScale * (defense / Math.max(attack, 1)) ** 2))

@@ -1,13 +1,16 @@
 // The bottom tab bar, styled like the kingdom mockup in UI Assets/, with the design
 // document's four tabs: Map, Kingdom, Army, Chronicle (see docs/art.md for why not Battle
 // and Store). The Chronicle shows as coming soon until it exists. Tab screens stay
-// mounted when you switch, so the map keeps its state.
+// mounted when you switch, so the map keeps its state. A new player picks a hero and names
+// their Ruler first: the hero picker covers the tabs until they do.
 
 import { TabList, TabSlot, TabTrigger, type TabTriggerSlotProps, Tabs } from 'expo-router/ui';
 import { Image, type ImageSourcePropType, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { HeroPicker } from '@/components/hero-picker';
 import { UI } from '@/components/theme';
+import { useRuler } from '@/hooks/use-ruler';
 
 const ICONS = {
   map: require('@/assets/ui/tab-map.png'),
@@ -44,25 +47,34 @@ function SoonTab({ icon, label }: { icon: ImageSourcePropType; label: string }) 
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
+  const { ruler } = useRuler();
   return (
-    <Tabs style={styles.root}>
-      <TabSlot />
-      <TabList asChild>
-        {/* TabList's asChild child must get one style object, not an array. */}
-        <View style={StyleSheet.flatten([styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }])}>
-          <TabTrigger name="map" href="/" asChild>
-            <TabButton icon={ICONS.map} label="Map" />
-          </TabTrigger>
-          <TabTrigger name="kingdom" href="/kingdom" asChild>
-            <TabButton icon={ICONS.kingdom} label="Kingdom" />
-          </TabTrigger>
-          <TabTrigger name="army" href="/army" asChild>
-            <TabButton icon={ICONS.army} label="Army" />
-          </TabTrigger>
-          <SoonTab icon={ICONS.chronicle} label="Chronicle" />
+    <View style={styles.root}>
+      <Tabs style={styles.root}>
+        <TabSlot />
+        <TabList asChild>
+          {/* TabList's asChild child must get one style object, not an array. */}
+          <View style={StyleSheet.flatten([styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }])}>
+            <TabTrigger name="map" href="/" asChild>
+              <TabButton icon={ICONS.map} label="Map" />
+            </TabTrigger>
+            <TabTrigger name="kingdom" href="/kingdom" asChild>
+              <TabButton icon={ICONS.kingdom} label="Kingdom" />
+            </TabTrigger>
+            <TabTrigger name="army" href="/army" asChild>
+              <TabButton icon={ICONS.army} label="Army" />
+            </TabTrigger>
+            <SoonTab icon={ICONS.chronicle} label="Chronicle" />
+          </View>
+        </TabList>
+      </Tabs>
+      {/* null: loaded, and no hero yet. undefined (loading, or offline) leaves the game playable. */}
+      {ruler === null && (
+        <View style={StyleSheet.absoluteFill}>
+          <HeroPicker onDone={() => {}} />
         </View>
-      </TabList>
-    </Tabs>
+      )}
+    </View>
   );
 }
 

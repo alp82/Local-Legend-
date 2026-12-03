@@ -2,6 +2,7 @@
 // clean.png, 941 × 1672 px) and what its spot shows: a + to build, the building with its
 // level, or a lock. Pure, so it can be tested without React Native.
 
+import type { HeroId } from './heroes';
 import { nextLevel } from './kingdom';
 import { type Kingdom, PLOTS, type PlotId } from './kingdomApi';
 import { type BuildingId, type Resources, rules } from './rules.generated';
@@ -52,12 +53,12 @@ export function isPlot(building: BuildingId): building is PlotId {
   return (PLOTS as readonly string[]).includes(building);
 }
 
-export function spotState(building: BuildingId, kingdom: Kingdom, balances: Resources, rulerLevel: number): SpotState {
+export function spotState(building: BuildingId, kingdom: Kingdom, balances: Resources, rulerLevel: number, hero?: HeroId | null): SpotState {
   const def = rules.buildings[building];
   if (rulerLevel < def.unlockRulerLevel) return { kind: 'locked', reason: 'ruler_level', required: def.unlockRulerLevel };
   if (!isPlot(building)) return { kind: 'locked', reason: 'coming_soon', required: def.unlockRulerLevel };
   const level = kingdom.buildings[building];
-  const next = nextLevel(building, kingdom, balances, rulerLevel);
+  const next = nextLevel(building, kingdom, balances, rulerLevel, hero);
   const ready = next !== null && next.blocker === null;
   if (level === 0) return { kind: 'build', ready };
   return { kind: 'built', level, maxLevel: def.maxLevel, upgradeReady: ready };

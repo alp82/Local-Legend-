@@ -1,4 +1,4 @@
-// The top bar on the main screens: the Ruler's portrait with level and XP (tap it for the Ruler
+// The top bar on the main screens: the Ruler's portrait (their hero) with level and XP (tap it for the Ruler
 // screen, app/ruler.tsx), and the five resources. Shows what the server returns; the app never
 // computes a reward.
 // Art comes from assets/ui/ (see scripts/cut-ui-assets.mjs).
@@ -6,10 +6,13 @@
 import { router } from 'expo-router';
 import { Image, type ImageSourcePropType, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useRuler } from '@/hooks/use-ruler';
 import type { Economy } from '@/lib/economyApi';
+import { rulerTitle } from '@/lib/heroes';
 import { rulerProgress } from '@/lib/rulerLevel';
 import type { Resources } from '@/lib/rules.generated';
 
+import { HERO_ART } from './hero-art';
 import { UI } from './theme';
 
 export const RESOURCES: { key: keyof Resources; label: string; icon: ImageSourcePropType }[] = [
@@ -45,6 +48,7 @@ type HudEconomy = Pick<Economy, 'resources' | 'rulerLevel' | 'rulerXp'>;
 
 export function GameHud({ economy, error }: { economy: HudEconomy | null; error?: string | null }) {
   const ruler = economy ? rulerProgress(economy.rulerXp) : null;
+  const hero = useRuler().ruler;
   return (
     <View style={styles.row} pointerEvents="box-none">
       <Pressable
@@ -55,11 +59,11 @@ export function GameHud({ economy, error }: { economy: HudEconomy | null; error?
         accessibilityHint="Opens the Ruler screen"
         accessibilityLabel={
           economy && ruler
-            ? `Ruler level ${economy.rulerLevel}, ${ruler.levelSpan === null ? 'top level' : `${ruler.intoLevel} of ${ruler.levelSpan} XP`}`
+            ? `${hero ? `${rulerTitle(hero.name, hero.hero)}, ` : ''}Ruler level ${economy.rulerLevel}, ${ruler.levelSpan === null ? 'top level' : `${ruler.intoLevel} of ${ruler.levelSpan} XP`}`
             : 'Ruler'
         }>
         <View style={styles.portraitFrame}>
-          <Image source={PORTRAIT} style={styles.portrait} />
+          <Image source={hero ? HERO_ART[hero.hero].portrait : PORTRAIT} style={styles.portrait} />
         </View>
         <View style={styles.levelBadge}>
           <Text style={styles.levelText}>{economy ? economy.rulerLevel : '–'}</Text>

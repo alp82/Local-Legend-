@@ -298,7 +298,7 @@ function KingdomBuildingCard({
   const def = rules.buildings[building];
   const place = SPOTS.find((s) => s.building === building);
   const level = isPlot(building) ? state.kingdom.buildings[building] : 0;
-  const next = isPlot(building) ? nextLevel(building, state.kingdom, state.resources, state.rulerLevel) : null;
+  const next = isPlot(building) ? nextLevel(building, state.kingdom, state.resources, state.rulerLevel, state.ruler?.hero) : null;
   // A painted building (Keep, Walls) shows itself in the backdrop; the others stand in front of it.
   const art = place?.painted ? undefined : BUILDING_ART[building]?.[artTier(Math.max(1, next?.level ?? level), def.maxLevel)];
 
@@ -524,7 +524,7 @@ export default function KingdomScreen() {
 
   const k = state.kingdom;
   const states = Object.fromEntries(
-    SPOTS.map((s) => [s.building, spotState(s.building, k, state.resources, state.rulerLevel)]),
+    SPOTS.map((s) => [s.building, spotState(s.building, k, state.resources, state.rulerLevel, state.ruler?.hero)]),
   ) as Partial<Record<BuildingId, SpotState>>;
   const mist = mistForecast(state.surge);
   const canBuildToday = k.buildsToday < k.buildsPerDay;
