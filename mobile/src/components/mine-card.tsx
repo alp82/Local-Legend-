@@ -44,7 +44,7 @@ export function MineCard({
       xp={info.xp}
       yields={{ icon, text: info.yieldsLine }}
       action={{ label: info.actionLabel, onPress: () => {}, disabled: true }}
-      hint={info.hint}
+      hint={`${info.captureLine}. ${info.hint}`}
     />
   );
 }

@@ -7,6 +7,7 @@ import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { RESOURCE_IDS } from '@/lib/kingdom';
 import { mineCard, mineForSite } from '@/lib/mines';
 import type { NewsItem } from '@/lib/newsApi';
+import type { Resources } from '@/lib/rules.generated';
 
 import { CACHE_ART, LOOT } from './cache-card';
 import { MINE_ART } from './mine-card';
@@ -19,7 +20,11 @@ export function NewsCard({ item, rulerLevel, onClose }: { item: NewsItem; rulerL
   const mine = item.kind === 'mine' ? mineForSite(item.subtype) : null;
   const info = mine ? mineCard(mine, true, rulerLevel) : null;
   const art = item.kind === 'chest' ? CACHE_ART.chest : mine ? MINE_ART[mine] : null;
-  const loot = item.kind === 'chest' ? RESOURCE_IDS.filter((r) => (item.reward[r] ?? 0) > 0) : [];
+  // What it gave: a chest's contents, or what capturing the mine paid.
+  const reward: Partial<Resources> & { xp: number } =
+    item.kind === 'chest' ? { ...item.reward, xp: item.xp } : { ...(item.reward ?? {}), xp: item.reward?.xp ?? 0 };
+  const loot = RESOURCE_IDS.filter((r) => (reward[r] ?? 0) > 0);
+  const gave = loot.length > 0 || reward.xp > 0;
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
@@ -40,31 +45,31 @@ export function NewsCard({ item, rulerLevel, onClose }: { item: NewsItem; rulerL
             </Text>
           </View>
 
-          {item.kind === 'chest' ? (
+          {gave && (
             <>
-              <Text style={styles.section}>YOU FOUND</Text>
+              <Text style={styles.section}>{item.kind === 'chest' ? 'YOU FOUND' : 'CAPTURING IT GAVE YOU'}</Text>
               <View style={styles.loot}>
                 {loot.map((r) => (
-                  <View key={r} style={styles.tile} accessible accessibilityLabel={`${fmt.format(item.reward[r] ?? 0)} ${LOOT[r].label.toLowerCase()}`}>
+                  <View key={r} style={styles.tile} accessible accessibilityLabel={`${fmt.format(reward[r] ?? 0)} ${LOOT[r].label.toLowerCase()}`}>
                     <Image source={LOOT[r].icon} style={styles.lootIcon} />
-                    <Text style={styles.amount}>{`+${fmt.format(item.reward[r] ?? 0)}`}</Text>
+                    <Text style={styles.amount}>{`+${fmt.format(Math.round(reward[r] ?? 0))}`}</Text>
                   </View>
                 ))}
-                <View style={styles.tile} accessible accessibilityLabel={`${Math.round(item.xp)} XP`}>
+                <View style={styles.tile} accessible accessibilityLabel={`${Math.round(reward.xp)} XP`}>
                   <Text style={styles.star}>★</Text>
-                  <Text style={styles.amount}>{`+${fmt.format(Math.round(item.xp))}`}</Text>
+                  <Text style={styles.amount}>{`+${fmt.format(Math.round(reward.xp))}`}</Text>
                 </View>
               </View>
               <Text style={styles.line}>Already in your treasury.</Text>
             </>
-          ) : (
+          )}
+          {item.kind === 'mine' &&
             info && (
               <>
                 <Text style={styles.line}>{info.yieldsLine.replace(/^./, (c) => c.toUpperCase())}</Text>
                 <Text style={styles.note}>{info.hint}</Text>
               </>
-            )
-          )}
+            )}
 
           <Pressable accessibilityRole="button" onPress={onClose} style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
             <Text style={styles.buttonText}>{item.kind === 'chest' ? 'Onward' : 'Glory to the realm'}</Text>

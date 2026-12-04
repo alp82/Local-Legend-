@@ -136,7 +136,7 @@ values (pg_temp.u(2), current_date, 1, 1, 'park', 'Planty', extensions.st_setsri
 select pg_temp.act_as(pg_temp.u(2));
 select is((select jsonb_agg(m ->> 'id') from jsonb_array_elements(public.get_news() -> 'mines') m), '["mine:quarry:1:new"]'::jsonb,
   'News lists the mines that came onto the player''s land in the last week');
-select is((public.get_news() -> 'mines' -> 0) - 'at' - 'lat' - 'lng',
+select is((public.get_news() -> 'mines' -> 0) - 'at' - 'lat' - 'lng' - 'reward',
   '{"id": "mine:quarry:1:new", "subtype": "quarry", "name": "Old Quarry"}'::jsonb, 'with their names');
 select is((public.get_news() -> 'chests' -> 0) - 'at' - 'id',
   '{"name": "Planty", "rewardKind": "crystal", "reward": {"gold": 120, "crystal": 2}, "xp": 30}'::jsonb,

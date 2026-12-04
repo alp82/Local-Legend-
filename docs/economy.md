@@ -149,12 +149,34 @@ classifies it and stores it in `public.terrain_areas`:
 
   Everything else is none and pays gold only.
 
+## Capturing a mine
+
+The first time a mine comes onto the player's land (a walk claims its cell, or a pocket the walk
+closed holds it), it pays at once: 5 days of its level 1 output and 30 XP, through the ledger
+(reason `mine`, the site id as `ref`, unique per player). Treasury caps apply.
+
+| Mine | Capturing it pays |
+| ---- | ----------------- |
+| Sawmill | 15 wood, 30 XP |
+| Quarry | 15 stone, 30 XP |
+| Gold Mine | 1,000 gold, 30 XP |
+
+Once per mine per player, ever: land a surge took and the player takes back doesn't pay again.
+Mines already on players' land were paid once when this shipped. Building mines (their daily
+output) comes later; until then the capture is what a mine gives, and its wood or stone helps
+build. The SQL is `supabase/migrations/*_mine_capture.sql` (`private.pay_mine_captures`, called
+by `private.claim_settled`), the tests `supabase/tests/mine_capture_test.sql`. The 5 days and
+30 XP are placeholders in `private.mine_capture_settings()`, mirrored in `mobile/src/lib/mines.ts`
+for the card. The mine card says what capturing it pays, and the "Mine captured!" announcement
+shows what it paid.
+
 ## Ruler XP and levels
 
 | Source | XP |
 | ------ | -- |
 | Usual routes | 15 per km, at most 75 a day |
 | New ground | 100 per km for the first 3 km of the day, 50 for the next 3 km, then 20 |
+| Capturing a mine | 30, once per mine |
 
 The Ruler level is the highest level in the sheet's XP table whose total XP
 the player has reached: level 2 at 100 XP, level 3 at 350, up to level 30 at

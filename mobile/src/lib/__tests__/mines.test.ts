@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { mineCard, mineForSite } from '../mines';
+import { captureReward, mineCard, mineForSite } from '../mines';
 import { rules } from '../rules.generated';
 
 describe('mineForSite', () => {
@@ -26,6 +26,13 @@ describe('mineCard', () => {
       levelLine: 'Yours · not built yet',
       actionLabel: 'Build · coming soon',
     });
+  });
+
+  it('pays 5 days of output and 30 XP once for capturing a mine', () => {
+    const first = rules.mines.types.quarry.levels[0];
+    expect(captureReward('quarry')).toEqual({ resource: 'stone', amount: first.outputPerDay * 5, xp: 30 });
+    expect(mineCard('quarry', false, unlock).captureLine).toBe(`Capture it: +${first.outputPerDay * 5} stone, +30 XP, once`);
+    expect(mineCard('quarry', true, unlock).captureLine).toBe(`Captured: +${first.outputPerDay * 5} stone, +30 XP, paid once`);
   });
 
   it('says the mine gives nothing until it is built', () => {
