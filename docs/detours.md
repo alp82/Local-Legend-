@@ -26,6 +26,13 @@ counts as a route the player walks often. Offers are placed around those
 tiles, most-walked first. Today's walks don't count, so a day's offers don't
 depend on what the player already walked that morning.
 
+**Monday to Friday, offers go around the castle** instead: the center of the
+player's home cell (`private.home_point`), so weekday offers are walks from
+home. On Saturday and Sunday they go around routes as above
+(`private.detour_home_days()` lists the ISO weekdays: 1 to 5). A player
+without a home yet gets the usual offers every day. The card says "81 m from
+your castle".
+
 A player without such routes falls back, in this order, to:
 
 1. **Recent walks:** any tile walked in the last 28 days, today included. A

@@ -58,6 +58,7 @@ export function offerPlace(offer: Pick<DetourOffer, 'name' | 'spotKind' | 'spotS
 }
 
 const MEASURED_FROM: Record<NonNullable<Detours['source']>, string> = {
+  home: 'from your castle',
   routes: 'off your usual route',
   recent: 'from a recent walk',
   land: 'from your land',

@@ -1,7 +1,22 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { attackOf, campPlace, cellsJson, marchMinutes, marchPhase, marchTarget, previewBattle, previewReclaimMarch, unitsText } from '../army';
-import type { ArmyRules, March } from '../armyApi';
+import {
+  attackOf,
+  campPlace,
+  campsJson,
+  cellsJson,
+  clearSightLevel,
+  defenseText,
+  lairPossibilities,
+  marchMinutes,
+  marchPhase,
+  marchTarget,
+  previewBattle,
+  previewLair,
+  previewReclaimMarch,
+  unitsText,
+} from '../army';
+import type { ArmyRules, Camp, LairPossibility, Loot, March } from '../armyApi';
 import { rules } from '../rules.generated';
 
 // The server's settings (private.camp_settings in *_mist_camps.sql).
@@ -108,5 +123,49 @@ describe('reclaiming', () => {
     const base = { id: 1, units: {}, attack: 0, departedAt: '', arriveAt: '', returnAt: '', status: 'marching' as const, result: null, cells: 0 };
     expect(marchTarget({ ...base, kind: 'reclaim', campId: null, target: { lat: 1, lng: 2 } }, [])).toEqual({ lat: 1, lng: 2 });
     expect(marchTarget({ ...base, kind: 'camp', campId: 7, target: null }, [])).toBeNull();
+  });
+});
+
+const LOOT: Loot = { gold: 400, wood: 5, stone: 5, crystal: 0, gems: 0, xp: 40 };
+const NONE: Loot = { gold: 0, wood: 0, stone: 0, crystal: 0, gems: 0, xp: 0 };
+// A tier 1 lair (Defense 45) as a player without a Watchtower sees it (private.lair_possible).
+const POSSIBLE: LairPossibility[] = [
+  { scenario: 'ordinary', defense: 45, loot: LOOT },
+  { scenario: 'hoard', defense: 54, loot: { ...LOOT, gold: 1000, wood: 13, stone: 13 } },
+  { scenario: 'warhost', defense: 113, loot: { ...LOOT, gold: 600, xp: 80 } },
+  { scenario: 'trap', defense: 36, loot: NONE },
+];
+
+describe('lairs', () => {
+  const camp = (c: Partial<Camp>): Camp => ({
+    id: 1, tier: 1, kind: 'raiders', name: null, spotKind: 'park', spotSubtype: null, lat: 50, lng: 20,
+    distanceM: 800, defense: 113, loot: LOOT, possible: POSSIBLE, scenario: null, defeated: false, targeted: false, ...c,
+  });
+
+  it('shows what the lair could hide until an army has fought there', () => {
+    expect(lairPossibilities(camp({}))).toEqual(POSSIBLE);
+    expect(lairPossibilities(camp({ scenario: 'hoard', defense: 54 }))).toEqual([{ scenario: 'hoard', defense: 54, loot: LOOT }]);
+    expect(lairPossibilities(camp({ possible: undefined, defense: 45 }))).toEqual([{ scenario: 'ordinary', defense: 45, loot: LOOT }]);
+  });
+
+  it('labels the Defense as a range while unsure', () => {
+    expect(defenseText(POSSIBLE)).toBe('🛡 36–113');
+    expect(defenseText(POSSIBLE.slice(0, 1))).toBe('🛡 45');
+    expect(JSON.parse(campsJson([camp({})])).features[0].properties.label).toBe('🛡 36–113');
+  });
+
+  it('previews the battle against each possibility, the trap taking half of every unit, Archers too', () => {
+    const o = previewLair({ pikeman: 30, archer: 2 }, POSSIBLE, { ...ARMY, trapLoss: 0.5 });
+    expect(o.map((x) => x.won)).toEqual([true, true, false, false]);
+    expect(o[3]).toMatchObject({ trap: true, won: false, lost: { pikeman: 15, archer: 1 } });
+    expect(o[2].lost).toEqual({ pikeman: 10, archer: 0 });
+  });
+
+  it('names the Watchtower level that shows the truth, until the player has it', () => {
+    const intel = [4, 3, 3, 2, 2, 1, 1, 1];
+    expect(clearSightLevel({ ...ARMY, lairIntel: intel, watchtower: 0 })).toBe(5);
+    expect(clearSightLevel({ ...ARMY, lairIntel: intel, watchtower: 3 })).toBe(5);
+    expect(clearSightLevel({ ...ARMY, lairIntel: intel, watchtower: 5 })).toBeNull();
+    expect(clearSightLevel(ARMY)).toBeNull();
   });
 });

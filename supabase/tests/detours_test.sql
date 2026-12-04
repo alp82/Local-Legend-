@@ -1,11 +1,21 @@
 -- pgTAP tests for detour offers: spots at public, walkable places, frequent
 -- routes, generation, collection within 30 m paid once (retries, reordered
 -- batches, two sessions), the 4 a.m. boundary in several time zones, the
--- scheduled job, and privileges.
+-- scheduled job, privileges, and offers around the castle on weekdays.
 -- Run with: npx supabase test db
 begin;
 
-select plan(117);
+select plan(121);
+
+-- Offers go around the routes every day here; the castle's weekdays have their own tests at the end.
+create or replace function private.detour_home_days()
+returns int[]
+language sql
+immutable
+set search_path = ''
+as $$
+  select '{}'::int[]
+$$;
 
 insert into auth.users (id, aud, role, is_anonymous)
 select ('d0000000-0000-0000-0000-0000000000' || lpad(i::text, 2, '0'))::uuid, 'authenticated', 'authenticated', true
@@ -15,7 +25,7 @@ from generate_series(1, 15) as i;
 -- and a second session. d03: the 30 m radius and offers made after a walk.
 -- d04 to d08: the 4 a.m. boundary in two zones. d09: a new player. d10:
 -- offers a day. d11: privileges. d12 to d14: offer days in Warsaw and New York.
--- d15: the short band's fallback.
+-- d15: the short band's fallback. d18: no castle.
 
 -- ---------------------------------------------------------------------------
 -- Helpers. Positions are meters north (n) and east (e) of a point in Krakow.
@@ -745,6 +755,30 @@ select pg_temp.act_as(pg_temp.u(1));
 select is((select count(*)::int from public.detour_offers),
   (select count(*)::int from public.detour_offers o where o.user_id = pg_temp.u(1)) , 'A player sees their own offers');
 reset role;
+
+-- ---------------------------------------------------------------------------
+-- Offers around the castle, Monday to Friday (d09, d18)
+-- ---------------------------------------------------------------------------
+
+create or replace function private.detour_home_days()
+returns int[]
+language sql
+immutable
+set search_path = ''
+as $$
+  select array[1, 2, 3, 4, 5]
+$$;
+
+select is((select source from private.detour_anchors(pg_temp.u(9), '2026-12-07', null, null)), 'home',
+  'On a Monday, offers go around the castle');
+select ok((select extensions.st_equals(route, private.home_point(pg_temp.u(9)))
+           from private.detour_anchors(pg_temp.u(9), '2026-12-07', null, null)),
+  'measured from the castle''s home cell');
+select is((select source from private.detour_anchors(pg_temp.u(9), '2026-12-12', null, null)), 'land',
+  'On a Saturday, as before');
+insert into auth.users (id, aud, role, is_anonymous) values (pg_temp.u(18), 'authenticated', 'authenticated', true);
+select is((select source from private.detour_anchors(pg_temp.u(18), '2026-12-07', pg_temp.lat(0), pg_temp.lng(300))), 'position',
+  'A player without a castle gets offers as before');
 
 select * from finish();
 rollback;

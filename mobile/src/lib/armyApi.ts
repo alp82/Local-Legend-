@@ -5,7 +5,8 @@
 // server returns.
 // Server side: supabase/migrations/*_mist_camps.sql (get_army, send_army, and
 // the army in get_kingdom) and *_army_reclaim.sql (preview_reclaim,
-// send_reclaim). docs/camps.md has the rules.
+// send_reclaim), *_daily_lairs.sql (a lair every day, each hiding a scenario).
+// docs/camps.md has the rules.
 
 import { randomUUID } from 'expo-crypto';
 
@@ -17,6 +18,12 @@ import type { Resources, UnitId } from './rules.generated';
 export type CampKind = 'raiders' | 'warband' | 'stronghold';
 
 export type Loot = Resources & { xp: number };
+
+/** What a lair can hide (docs/camps.md): the server picks one, unseen, for each lair. */
+export type LairScenario = 'ordinary' | 'hoard' | 'sleeping' | 'empty' | 'warhost' | 'trap';
+
+/** One thing a lair could hide, with the Defense and loot it would have. */
+export type LairPossibility = { scenario: LairScenario; defense: number; loot: Loot };
 
 export type Camp = {
   id: number;
@@ -30,8 +37,18 @@ export type Camp = {
   lng: number;
   /** Straight-line distance from home, in meters: the march's length each way. */
   distanceM: number;
+  /** The true Defense once fought, else the highest it could be. */
   defense: number;
+  /** The true loot once fought, else an ordinary lair's. */
   loot: Loot;
+  /**
+   * What the lair could hide, as far as the Watchtower can tell: four
+   * possibilities without one, the truth alone from level 5. Always includes
+   * the truth.
+   */
+  possible?: LairPossibility[];
+  /** What it hid, once an army has fought there; null before. */
+  scenario?: LairScenario | null;
   defeated: boolean;
   /** Found by a scout (a warband or stronghold shows only once found, or inside the Watchtower's sight). */
   scouted?: boolean;
@@ -43,13 +60,17 @@ export type BattleResult = {
   won: boolean;
   /** With the lead bonus when the player led the charge. */
   attack: number;
-  defense: number;
+  /** Null when the lair was a trap. */
+  defense: number | null;
   led: boolean;
   lossShare: number;
   lost: Partial<Record<UnitId, number>>;
   loot: Loot | null;
   /** A reclaim: the cells it reclaimed. */
   cells?: number;
+  /** A raid: what the lair hid, and whether it was a trap (no fight, no loot). */
+  scenario?: LairScenario;
+  trap?: boolean;
 };
 
 export type March = {
@@ -87,6 +108,12 @@ export type ArmyRules = {
   reclaimRadiusM: number;
   reclaimAttackPerCell: number;
   reclaimLoss: number;
+  /** The share of every unit, Archers too, a trap takes. */
+  trapLoss?: number;
+  /** How many possibilities a lair shows at each Watchtower level (index 0: none). */
+  lairIntel?: number[];
+  /** The player's Watchtower level. */
+  watchtower?: number;
 };
 
 export type Army = {
@@ -125,7 +152,7 @@ export type SendResult = { army: Army; economy: Economy; kingdom: Kingdom } & (
   | ({ ok: false } & SendFailure)
 );
 
-/** This week's camps, the latest march and the garrison, after settling marches. */
+/** Today's lairs, the latest march and the garrison, after settling marches. */
 export async function fetchArmy(): Promise<Army> {
   await ensureSession();
   const { data, error } = await client().rpc('get_army');
