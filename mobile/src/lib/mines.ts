@@ -21,6 +21,20 @@ export const MINE_BLURBS: Record<MineId, string> = {
   goldMine: 'Digs gold from a busy street. Visit it once a week to keep it running.',
 };
 
+/**
+ * Capturing a mine (its land becoming the player's) pays once: this many days of its level 1
+ * output, and this much XP. The server's own values are private.mine_capture_settings() in
+ * supabase/migrations/*_mine_capture.sql; keep the two the same.
+ */
+export const MINE_CAPTURE_DAYS = 5;
+export const MINE_CAPTURE_XP = 30;
+
+/** What capturing this mine pays: its resource and XP. */
+export function captureReward(id: MineId): { resource: ResourceId; amount: number; xp: number } {
+  const mine = rules.mines.types[id];
+  return { resource: mine.produces, amount: mine.levels[0].outputPerDay * MINE_CAPTURE_DAYS, xp: MINE_CAPTURE_XP };
+}
+
 export type MineCardInfo = {
   name: string;
   produces: ResourceId;
@@ -32,6 +46,8 @@ export type MineCardInfo = {
   yieldsLine: string;
   /** The button: why it can't be pressed. */
   actionLabel: string;
+  /** "Capture it: +15 stone, +30 XP", or what capturing it paid once it's the player's. */
+  captureLine: string;
   hint: string;
 };
 
@@ -43,21 +59,23 @@ export function mineCard(id: MineId, owned: boolean, rulerLevel: number): MineCa
   const mine = rules.mines.types[id];
   const first = mine.levels[0];
   const unlock = rules.mines.unlockRulerLevel;
+  const capture = captureReward(id);
+  const paid = `+${capture.amount} ${capture.resource}, +${capture.xp} XP`;
   let levelLine: string;
   let actionLabel: string;
   let hint: string;
   if (!owned) {
     levelLine = 'Under the Mist';
     actionLabel = 'Walk there first';
-    hint = 'Walk closer to reveal it and make the land around it yours.';
+    hint = 'Walk around it to make its land yours.';
   } else if (rulerLevel < unlock) {
     levelLine = `Yours · locked until Ruler Lv. ${unlock}`;
     actionLabel = `Build at Ruler Lv. ${unlock}`;
-    hint = `It's on your land, but it gives nothing until it's built, and mines can be built from Ruler level ${unlock}. You're level ${rulerLevel}.`;
+    hint = `Its daily output starts once it's built, and mines can be built from Ruler level ${unlock}. You're level ${rulerLevel}.`;
   } else {
     levelLine = 'Yours · not built yet';
     actionLabel = 'Build · coming soon';
-    hint = "It's on your land, but it gives nothing until it's built. Building mines comes in a later update.";
+    hint = "Its daily output starts once it's built. Building mines comes in a later update.";
   }
   return {
     name: mine.name,
@@ -68,6 +86,7 @@ export function mineCard(id: MineId, owned: boolean, rulerLevel: number): MineCa
     levelLine,
     yieldsLine: `Once built: +${first.outputPerDay} ${mine.produces} a day · now: nothing`,
     actionLabel,
+    captureLine: owned ? `Captured: ${paid}, paid once` : `Capture it: ${paid}, once`,
     hint,
   };
 }
