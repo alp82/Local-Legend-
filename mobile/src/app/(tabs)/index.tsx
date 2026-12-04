@@ -23,6 +23,7 @@ import { LegendMapLayer } from '@/components/legend-map-layer';
 import { PerfReadout, type PerfStats } from '@/components/perf-readout';
 import { GameHud, todayText } from '@/components/game-hud';
 import { MineCard } from '@/components/mine-card';
+import { NewsCard } from '@/components/news-card';
 import { CacheCard } from '@/components/cache-card';
 import { CampCard } from '@/components/camp-card';
 import { MarchReport } from '@/components/march-report';
@@ -38,6 +39,7 @@ import { useHome } from '@/hooks/use-home';
 import { useLegendMap } from '@/hooks/use-legend-map';
 import { useLegendMapPanBounds } from '@/hooks/use-legend-map-reach';
 import { useFollowCamera } from '@/hooks/use-follow-camera';
+import { useNews } from '@/hooks/use-news';
 import { useSites } from '@/hooks/use-sites';
 import { useZoomFloor } from '@/hooks/use-zoom-floor';
 import { getKv, onQueueEvent, setKv } from '@/lib/db';
@@ -197,6 +199,8 @@ export default function MapScreen() {
   const sitesData = useMemo(() => sitesJson(sites), [sites]);
 
   const detoursState = useDetours(!debug.fakeTerritory);
+  // Mines captured and chests opened, announced once each.
+  const news = useNews(!debug.fakeTerritory);
   const legendMap = useLegendMap(view, debug.legendMap, process.env.EXPO_PUBLIC_SUPABASE_URL);
   const offers = useMemo(() => (fakeOn ? [] : (detoursState.detours?.offers ?? [])), [fakeOn, detoursState.detours]);
   const detoursData = useMemo(() => detoursJson(offers), [offers]);
@@ -612,6 +616,10 @@ export default function MapScreen() {
               place={cachePlace(offer, detoursState.detours?.source ?? null)}
               onClose={() => setSelectedOffer(null)}
             />
+          )}
+
+          {news.item && !offer && !selected && !camp && !report && (
+            <NewsCard item={news.item} rulerLevel={economy.economy?.rulerLevel ?? 1} onClose={news.dismiss} />
           )}
 
           {prompt && (

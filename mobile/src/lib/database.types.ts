@@ -907,6 +907,7 @@ export type Database = {
       get_economy: { Args: { p_time_zone?: string }; Returns: Json };
       get_legend_map_config: { Args: Record<PropertyKey, never>; Returns: Json };
       get_army: { Args: Record<PropertyKey, never>; Returns: Json };
+      get_news: { Args: Record<PropertyKey, never>; Returns: Json };
       get_ruler: { Args: Record<PropertyKey, never>; Returns: Json };
       get_kingdom: { Args: { p_time_zone?: string }; Returns: Json };
       get_sites: {

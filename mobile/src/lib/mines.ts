@@ -1,6 +1,6 @@
 // Mines on the map: which game mine a map site is, and what its card says. The rules
 // (lib/rules.generated.ts) hold the costs and daily output; the server can't build mines yet,
-// so the card shows what a mine would give and how to get there.
+// so the card says the mine gives nothing now, what it would give once built, and how to get there.
 
 import { type MineId, type ResourceId, type Resources, rules } from './rules.generated';
 
@@ -28,6 +28,10 @@ export type MineCardInfo = {
   cost: Resources;
   xp: number;
   levelLine: string;
+  /** "Once built: +3 stone a day · now: nothing", so it's clear the mine gives nothing yet. */
+  yieldsLine: string;
+  /** The button: why it can't be pressed. */
+  actionLabel: string;
   hint: string;
 };
 
@@ -40,16 +44,20 @@ export function mineCard(id: MineId, owned: boolean, rulerLevel: number): MineCa
   const first = mine.levels[0];
   const unlock = rules.mines.unlockRulerLevel;
   let levelLine: string;
+  let actionLabel: string;
   let hint: string;
   if (!owned) {
     levelLine = 'Under the Mist';
+    actionLabel = 'Walk there first';
     hint = 'Walk closer to reveal it and make the land around it yours.';
   } else if (rulerLevel < unlock) {
-    levelLine = `Locked · Ruler Lv. ${unlock}`;
-    hint = `Mines unlock at Ruler level ${unlock}. You're level ${rulerLevel}.`;
+    levelLine = `Yours · locked until Ruler Lv. ${unlock}`;
+    actionLabel = `Build at Ruler Lv. ${unlock}`;
+    hint = `It's on your land, but it gives nothing until it's built, and mines can be built from Ruler level ${unlock}. You're level ${rulerLevel}.`;
   } else {
-    levelLine = 'Build · Lv. 1';
-    hint = 'Building mines comes in a later update.';
+    levelLine = 'Yours · not built yet';
+    actionLabel = 'Build · coming soon';
+    hint = "It's on your land, but it gives nothing until it's built. Building mines comes in a later update.";
   }
   return {
     name: mine.name,
@@ -58,6 +66,8 @@ export function mineCard(id: MineId, owned: boolean, rulerLevel: number): MineCa
     cost: first.cost,
     xp: first.constructionXp,
     levelLine,
+    yieldsLine: `Once built: +${first.outputPerDay} ${mine.produces} a day · now: nothing`,
+    actionLabel,
     hint,
   };
 }
