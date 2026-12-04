@@ -260,7 +260,7 @@ later; until then it says "Your Ruler".
 ### Markers on the map
 
 Chests, lairs and mines each get their own light under the painting, so they read apart at a
-glance over the Mist and the parchment ():
+glance over the Mist and the parchment (`components/map-layers.tsx`):
 
 - **A chest** glows in its cache's color (gold supplies, blue crystal, pink gems) and pulses
   quickly, about once a second. Collected chests don't glow.
