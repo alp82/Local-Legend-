@@ -124,7 +124,7 @@ export default function RulerScreen() {
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
-        {/* The hero over the castle view; its foot fades into the page under a gentle arc. */}
+        {/* The hero on the castle terrace (the profile background); its feet fade into the page under a gentle arc. */}
         <View style={{ height: bannerHeight, overflow: 'hidden' }}>
           <Image source={me ? HERO_ART[me.hero].banner : SCENE} style={[styles.banner, { width, height: bannerHeight }]} resizeMode="cover" />
           <View style={[styles.arc, { width, height: width, top: bannerHeight - 34, borderRadius: width / 2 }]} />

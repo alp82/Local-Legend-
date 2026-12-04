@@ -1,10 +1,11 @@
 // The battle report, HoMM-style, shown once after the server fights a march: victory or defeat
-// against which camp, Attack against Defense (and whether the player led the charge), the units
-// that fell, the loot taken, and when the survivors are home.
+// against which camp and what it hid (a hoard, a war host, a trap...), Attack against Defense
+// (and whether the player led the charge), the units that fell, the loot taken, and when the
+// survivors are home.
 
 import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { CAMP_NAMES, campPlace, unitCount, unitsText } from '@/lib/army';
+import { CAMP_NAMES, campPlace, LAIR_SCENARIOS, unitCount, unitsText } from '@/lib/army';
 import type { Camp, March } from '@/lib/armyApi';
 import { RESOURCE_IDS } from '@/lib/kingdom';
 
@@ -26,6 +27,7 @@ export function MarchReport({ march, camp, onClose }: { march: March; camp: Camp
   const back = new Date(march.returnAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const loot = r.loot ? RESOURCE_IDS.filter((id) => (r.loot?.[id] ?? 0) > 0) : [];
   const reclaim = march.kind === 'reclaim';
+  const scenario = !reclaim && r.scenario ? LAIR_SCENARIOS[r.scenario] : null;
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
@@ -36,16 +38,17 @@ export function MarchReport({ march, camp, onClose }: { march: March; camp: Camp
             {camp && !reclaim && <Image source={CAMP_ART[camp.kind]} style={styles.art} />}
             {reclaim && <Text style={styles.flag}>⚑</Text>}
             <Text style={styles.title} accessibilityRole="header">
-              {reclaim ? (r.won ? 'Land reclaimed!' : 'The Mist held') : r.won ? 'Victory!' : 'Defeat'}
+              {reclaim ? (r.won ? 'Land reclaimed!' : 'The Mist held') : r.trap ? 'A trap!' : r.won ? 'Victory!' : 'Defeat'}
             </Text>
             {camp && !reclaim && <Text style={styles.subtitle}>{`${CAMP_NAMES[camp.kind]} ${campPlace(camp)}`}</Text>}
+            {scenario && <Text style={styles.scenario}>{r.trap ? scenario.line : `It was: ${scenario.name}. ${scenario.line}`}</Text>}
             {reclaim && <Text style={styles.subtitle}>{`${fmt.format(r.cells ?? 0)} cell${r.cells === 1 ? '' : 's'} of land are yours again`}</Text>}
           </View>
 
           <View style={styles.versus}>
             <Text style={[styles.value, { color: r.won ? GREEN : UI.ember }]}>{`⚔ ${fmt.format(r.attack)}`}</Text>
             <Text style={styles.vs}>{reclaim ? 'needed' : 'vs'}</Text>
-            <Text style={styles.value}>{reclaim ? `⚔ ${fmt.format(r.defense)}` : `🛡 ${fmt.format(r.defense)}`}</Text>
+            <Text style={styles.value}>{reclaim ? `⚔ ${fmt.format(r.defense ?? 0)}` : r.trap ? '⚠ trap' : `🛡 ${fmt.format(r.defense ?? 0)}`}</Text>
           </View>
           {r.led && <Text style={styles.led}>You led the charge: +25% Attack</Text>}
 
@@ -102,6 +105,7 @@ const styles = StyleSheet.create({
   flag: { color: UI.gold, fontSize: 44, lineHeight: 52 },
   title: { color: CREAM, fontSize: 30, fontWeight: '900', letterSpacing: 1 },
   subtitle: { color: UI.text, fontSize: 14, fontWeight: '700', marginTop: 2, paddingHorizontal: 16, textAlign: 'center' },
+  scenario: { color: CREAM, fontSize: 12, fontWeight: '600', marginTop: 4, paddingHorizontal: 18, textAlign: 'center', opacity: 0.85 },
   versus: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 12, marginTop: 14 },
   value: { color: CREAM, fontSize: 22, fontWeight: '900', fontVariant: ['tabular-nums'] },
   vs: { color: UI.muted, fontSize: 13, fontWeight: '700' },

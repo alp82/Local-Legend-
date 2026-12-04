@@ -38,6 +38,7 @@ code and the design document stay consistent.
 | Camp - Monster lair | **Mist camps**: one lair for every camp, bigger for bigger camps, grey once defeated | `map/camp-*` | Map, camp card, battle report |
 | Camp - Lair monsters | **The lairs' monsters**: Goblin Trickster, Rhino Brute, Storm Shaman, Stone Elder, cut as round portraits | `monsters/*` | Camp card |
 | Inside castle view (both mockups) | The reference for the interface style | `ui/tab-*`, `ui/ruler-portrait` | Tab bar, top bar |
+| Profile - background | **The Ruler screen's backdrop**: the castle, waterfalls and bridge, the hero standing on the stone terrace, low enough to clear a phone's camera | `heroes/*-banner` | Ruler screen |
 
 Tiers: buildings have 3 looks but up to 10 levels. `artTier` in `mobile/src/lib/kingdom.ts`
 picks the look from the level.

@@ -33,7 +33,9 @@ it returns.
 When a scout is back (settled by the next `get_kingdom`, `get_army`, or
 `send_scout`):
 
-- **Camps:** this week's Mist camps in the wedge are now scouted.
+- **Camps:** today's Mist camps in the wedge are now scouted. What a lair
+  hides is another matter: the Watchtower's level decides how sure the camp
+  card can be (see [Scenarios](camps.md#scenarios)).
 - **Mines:** up to 5 mines (`sites` of kind `mine`) in the wedge, nearest
   first, with their names.
 - **A find:** 50 to 200 gold, × (1 + 0.25 × (Watchtower level − 1)), rounded

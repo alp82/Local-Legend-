@@ -1,20 +1,38 @@
--- pgTAP tests for Mist camps and marches: where camps appear, their Defense and
--- loot, sending an army (and every way it can't be sent), the fight on
--- arrival (losses, loot paid once, Archers never lost, a defeat), leading the
--- charge, the army coming home, the surge bringing armies home first, the
--- public API, and privileges.
+-- pgTAP tests for Mist camps (monster lairs) and marches: where lairs appear,
+-- every game day, their Defense and loot, sending an army (and every way it
+-- can't be sent), the fight on arrival (losses, loot paid once, Archers never
+-- lost, a defeat), leading the charge, the army coming home, the surge bringing
+-- armies home first, the public API, privileges, and the lairs' hidden
+-- scenarios: what the player sees by Watchtower level, a trap, a hoard.
 -- Run with: npx supabase test db
 begin;
 
-select plan(41);
+select plan(53);
+
+-- Every lair is an ordinary one here, so its Defense and loot are the tier's.
+create or replace function private.lair_settings(out scenarios jsonb, out intel jsonb)
+language sql
+immutable
+set search_path = ''
+as $$
+  select
+    '[{"id": "ordinary", "weight": 1, "defense": 1,   "loot": 1,   "xp": 1},
+      {"id": "hoard",    "weight": 0, "defense": 1.2, "loot": 2.5, "xp": 1},
+      {"id": "sleeping", "weight": 0, "defense": 0.5, "loot": 1,   "xp": 1},
+      {"id": "empty",    "weight": 0, "defense": 0.3, "loot": 0,   "xp": 0.5},
+      {"id": "warhost",  "weight": 0, "defense": 2.5, "loot": 1.5, "xp": 2},
+      {"id": "trap",     "weight": 0, "defense": 0.8, "loot": 0,   "xp": 0, "trapLoss": 0.5}]'::jsonb,
+    '[4, 3, 3, 2, 2, 1, 1, 1]'::jsonb
+$$;
 
 insert into auth.users (id, aud, role, is_anonymous)
 select ('e1000000-0000-0000-0000-0000000000' || lpad(i::text, 2, '0'))::uuid, 'authenticated', 'authenticated', true
-from generate_series(1, 5) as i;
+from generate_series(1, 6) as i;
 
 -- e01: placement, sending, the fight, coming home, a defeat. e02: leading the
 -- charge. e03: the surge brings the army home first. e04: privileges. e05: the
--- public API. Each lives 10 km from the others, so their camps never mix.
+-- public API. e06: scenarios. Each lives 10 km from the others, so their camps
+-- never mix.
 
 -- ---------------------------------------------------------------------------
 -- Helpers
@@ -83,7 +101,7 @@ create function pg_temp.camp(who uuid, t int)
 returns public.mist_camps
 language sql
 as $$
-  select * from public.mist_camps where user_id = who and tier = t order by week desc limit 1
+  select * from public.mist_camps where user_id = who and tier = t order by day desc limit 1
 $$;
 
 create function pg_temp.count(who uuid, p_unit text)
@@ -143,16 +161,16 @@ select is((select array_agg(defense order by tier) from public.mist_camps where 
 select is((pg_temp.camp(pg_temp.u(1), 1)).loot, '{"gold": 400, "wood": 5, "stone": 5, "crystal": 0, "gems": 0, "xp": 40}'::jsonb,
   'Loot at Keep level 1');
 select ok((pg_temp.camp(pg_temp.u(1), 1)).distance_m between 790 and 810, 'The distance from home is in meters');
-select is((pg_temp.camp(pg_temp.u(1), 1)).week, '2026-12-07'::date, 'Camps belong to the game week');
+select is((pg_temp.camp(pg_temp.u(1), 1)).day, '2026-12-09'::date, 'Lairs belong to the game day');
 
 select private.ensure_camps(pg_temp.u(1), pg_temp.t(60));
-select is((select count(*)::int from public.mist_camps where user_id = pg_temp.u(1)), 3, 'A second call in the same week adds none');
+select is((select count(*)::int from public.mist_camps where user_id = pg_temp.u(1)), 3, 'A second call on the same day adds none');
 
 insert into public.player_buildings (user_id, building, level) values (pg_temp.u(1), 'keep', 3);
-select private.ensure_camps(pg_temp.u(1), pg_temp.t(7 * 24 * 60));
-select is((select array_agg(defense order by tier) from public.mist_camps where user_id = pg_temp.u(1) and week = '2026-12-14'),
-  array[81, 270, 720]::numeric[], 'Next week''s camps are placed anew, stronger with a Keep at level 3');
-delete from public.mist_camps where user_id = pg_temp.u(1) and week = '2026-12-14';
+select private.ensure_camps(pg_temp.u(1), pg_temp.t(24 * 60));
+select is((select array_agg(defense order by tier) from public.mist_camps where user_id = pg_temp.u(1) and day = '2026-12-10'),
+  array[81, 270, 720]::numeric[], 'The next day''s lairs are placed anew, stronger with a Keep at level 3');
+delete from public.mist_camps where user_id = pg_temp.u(1) and day = '2026-12-10';
 delete from public.player_buildings where user_id = pg_temp.u(1);
 
 -- ---------------------------------------------------------------------------
@@ -197,7 +215,7 @@ select ok((select fought_at is null from public.marches where request_id = pg_te
 select private.settle_marches(pg_temp.u(1), pg_temp.t(13));
 select is((select result - 'lossShare' from public.marches where request_id = pg_temp.r(5)),
   jsonb_build_object('won', true, 'attack', 80, 'defense', 45, 'led', false, 'lost', jsonb_build_object('pikeman', 3),
-    'loot', (pg_temp.camp(pg_temp.u(1), 1)).loot),
+    'loot', (pg_temp.camp(pg_temp.u(1), 1)).loot, 'scenario', 'ordinary', 'trap', false),
   'Attack 80 beats Defense 45; a quarter of (45/80)² of the Pikemen fall (3)');
 select is((select gold::int from public.economy_ledger where user_id = pg_temp.u(1) and reason = 'camp'), 400, 'The loot is paid');
 select ok((pg_temp.camp(pg_temp.u(1), 1)).defeated_at is not null, 'The camp is defeated');
@@ -261,6 +279,7 @@ select private.ensure_camps(pg_temp.u(4), now());
 
 select pg_temp.act_as(pg_temp.u(4));
 select is((select count(*)::int from public.mist_camps), 1, 'Players read only their own camps');
+select throws_ok($$select scenario from public.mist_camps$$, '42501', null, 'but not what a lair hides');
 select throws_ok($$insert into public.marches (user_id, request_id, camp_id, units, attack, departed_at, arrive_at, return_at)
   values (auth.uid(), gen_random_uuid(), 1, '{}', 0, now(), now(), now())$$, '42501', null, 'Players can''t write marches');
 select throws_ok($$select private.send_army(auth.uid(), 1, '{}', gen_random_uuid(), now())$$, '42501', null,
@@ -281,6 +300,60 @@ select is(pg_temp.outcome(public.send_army(((public.get_army() -> 'camps' -> 0 -
   'ok', 'send_army sends the army');
 select is(public.get_kingdom() -> 'army' -> 'away', '{"pikeman": 5}'::jsonb, 'get_kingdom shows the units away');
 select set_config('role', 'postgres', true);
+
+-- ---------------------------------------------------------------------------
+-- Scenarios (e06, 50 km east)
+-- ---------------------------------------------------------------------------
+
+select pg_temp.home(pg_temp.u(6), 0, 50000);
+select pg_temp.spot(601, 'place', 'Cave', 800, 50000);
+select private.ensure_camps(pg_temp.u(6), pg_temp.t());
+-- The raiders' lair hides a trap.
+update public.mist_camps set scenario = 'trap', defense = 36,
+  loot = '{"gold": 0, "wood": 0, "stone": 0, "crystal": 0, "gems": 0, "xp": 0}'
+where user_id = pg_temp.u(6);
+
+select is((select array_agg(jsonb_array_length(private.lair_possible(pg_temp.camp(pg_temp.u(6), 1), l)) order by l)
+           from unnest(array[0, 1, 3, 5]) l),
+  array[4, 3, 2, 1], 'Four possibilities without a Watchtower, three from level 1, two from level 3, the truth alone from level 5');
+select ok((select bool_and(private.lair_possible(pg_temp.camp(pg_temp.u(6), 1), l) @> '[{"scenario": "trap"}]')
+           from unnest(array[0, 1, 3, 5]) l),
+  'The truth is always among them');
+select ok((select private.lair_possible(x.c, 0) @> private.lair_possible(x.c, 1)
+             and private.lair_possible(x.c, 1) @> private.lair_possible(x.c, 3)
+           from (select pg_temp.camp(pg_temp.u(6), 1) as c) x),
+  'A higher Watchtower only rules possibilities out');
+select is(private.lair_possible(pg_temp.camp(pg_temp.u(6), 1), 5),
+  '[{"scenario": "trap", "defense": 36, "loot": {"gold": 0, "wood": 0, "stone": 0, "crystal": 0, "gems": 0, "xp": 0}}]'::jsonb,
+  'Each possibility with the Defense and loot it would have: a trap looks weak (45 × 0.8)');
+
+select is(jsonb_array_length(private.army_json(pg_temp.u(6), pg_temp.t()) -> 'camps' -> 0 -> 'possible'), 4,
+  'The map shows what the lair could hide');
+select is(private.army_json(pg_temp.u(6), pg_temp.t()) -> 'camps' -> 0 -> 'scenario', 'null'::jsonb, 'but not what it hides');
+
+-- Attack 40 × 2 + 10 × 14 = 220 would beat Defense 36, but it's a trap.
+select pg_temp.troops(pg_temp.u(6), 'pikeman', 40);
+select pg_temp.troops(pg_temp.u(6), 'archer', 10);
+select private.send_army(pg_temp.u(6), (pg_temp.camp(pg_temp.u(6), 1)).id, '{"pikeman": 40, "archer": 10}', pg_temp.r(60), pg_temp.t());
+select private.settle_marches(pg_temp.u(6), pg_temp.t(13));
+select is((select result - 'lossShare' - 'attack' from public.marches where request_id = pg_temp.r(60)),
+  '{"won": false, "trap": true, "scenario": "trap", "defense": null, "led": false, "lost": {"pikeman": 20, "archer": 5}, "loot": null}'::jsonb,
+  'A trap springs whatever the Attack: half of every unit falls, Archers too, and nothing is paid');
+select ok((pg_temp.camp(pg_temp.u(6), 1)).defeated_at is not null, 'The trap is spent');
+select is(private.army_json(pg_temp.u(6), pg_temp.t(13)) -> 'camps' -> 0 ->> 'scenario', 'trap', 'The fight reveals what the lair hid');
+
+-- The next day: a treasure hoard. Attack 20 × 2 + 5 × 14 = 110 beats 45 × 1.2 = 54.
+select private.settle_marches(pg_temp.u(6), pg_temp.t(30));
+select private.ensure_camps(pg_temp.u(6), pg_temp.t(24 * 60));
+select is((select count(*)::int from public.mist_camps where user_id = pg_temp.u(6) and day = '2026-12-10'), 1,
+  'The next day brings a new lair');
+update public.mist_camps set scenario = 'hoard', defense = 54,
+  loot = private.lair_loot(base_loot, '{"loot": 2.5, "xp": 1}')
+where user_id = pg_temp.u(6) and day = '2026-12-10';
+select private.send_army(pg_temp.u(6), (pg_temp.camp(pg_temp.u(6), 1)).id, '{"pikeman": 20, "archer": 5}', pg_temp.r(61), pg_temp.t(24 * 60));
+select private.settle_marches(pg_temp.u(6), pg_temp.t(24 * 60 + 13));
+select is((select gold::int from public.economy_ledger where user_id = pg_temp.u(6) and reason = 'camp'), 1000,
+  'A treasure hoard pays 2.5 times the spoils');
 
 select * from finish();
 rollback;

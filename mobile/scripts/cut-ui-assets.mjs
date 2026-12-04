@@ -407,22 +407,24 @@ const HERO_ART = {
   }
 }
 
-// The Ruler screen (app/ruler.tsx). Each hero's banner: the whole figure standing over the sky and
-// castles of the castle view, fading at the bottom into the screen's navy, 314 × 368 dp (the
-// castle view's own width, so nothing scales up). Then gold pieces drawn here, large and scaled
+// The Ruler screen (app/ruler.tsx). Each hero's banner: the whole figure standing on the stone
+// terrace of the profile background (UI Assets/Profile - background.png: the castle, the
+// waterfalls and the bridge behind), fading at the bottom into the screen's navy, 314 × 368 dp
+// (the background's own width, so nothing scales up). The figure starts 17% down, below a
+// phone's camera notch, and its feet stand on the terrace. Then gold pieces drawn here, large and scaled
 // down so their edges stay smooth: the level shield, a laurel sprig (the app mirrors it for the
 // right side), a compass star for the hero's gift, and a hammer for the buildings tile.
 {
   const INK = [28, 35, 64];
   const W = 942;
   const H = 1104;
-  const backdrop = dim(crop(source('Inside castle view - clean.png'), 0, 0, 941, H), 0.95);
+  const backdrop = dim(crop(source('Profile - background.png'), 0, 120, 941, H), 0.93);
   const dir = join(root, 'assets', 'heroes');
   for (const [hero, def] of Object.entries(HERO_ART)) {
     const figure = trim(source(def.file), { min: 20 });
-    const fh = Math.round(H * 0.84);
+    const fh = Math.round(H * 0.75);
     const fw = Math.round((figure.width * fh) / figure.height);
-    const placed = placeOn(resize(figure, fw, fh), W, H, Math.round((W - fw) / 2), Math.round(H * 0.88) - fh);
+    const placed = placeOn(resize(figure, fw, fh), W, H, Math.round((W - fw) / 2), Math.round(H * 0.92) - fh);
     const banner = fadeBottom(over(resize(backdrop, W, H), placed), INK, 0.2);
     await writePicture(dir, `${hero}-banner`, banner, 314, 368, 74);
   }

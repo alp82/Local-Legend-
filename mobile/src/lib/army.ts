@@ -3,7 +3,7 @@
 // (supabase/migrations/*_mist_camps.sql, private.fight and private.send_army)
 // with the settings the server sends. The server fights the real battle.
 
-import type { ArmyRules, Camp, CampKind, March } from './armyApi';
+import type { ArmyRules, Camp, CampKind, LairPossibility, LairScenario, March } from './armyApi';
 import { rules, type UnitId } from './rules.generated';
 
 export const CAMP_NAMES: Record<CampKind, string> = {
@@ -17,6 +17,49 @@ export const CAMP_BLURBS: Record<CampKind, string> = {
   warband: 'A Storm Shaman has gathered a warband in this lair to loot the realm. Bring Archers.',
   stronghold: 'The Stone Elder’s own lair, deep in the Mist. Its spoils are worth a real army.',
 };
+
+/** What a lair can hide, for the camp card and the battle report. */
+export const LAIR_SCENARIOS: Record<LairScenario, { name: string; line: string }> = {
+  ordinary: { name: 'Ordinary lair', line: 'The usual monsters, the usual spoils.' },
+  hoard: { name: 'Treasure hoard', line: 'A little better guarded, and piled high with loot.' },
+  sleeping: { name: 'Sleeping monsters', line: 'Half of them are snoring. Easy spoils.' },
+  empty: { name: 'Empty lair', line: 'Hardly anyone home, and nothing left to take.' },
+  warhost: { name: 'War host', line: 'An army gathers here: far stronger, with spoils to match.' },
+  trap: { name: 'Trap', line: 'It looks weak. Whoever goes in loses a big part of the army, Archers too.' },
+};
+
+/**
+ * What the lair could hide as the app shows it: the server's possibilities,
+ * or just the truth once an army has fought there. Older servers send none:
+ * then it's an ordinary lair.
+ */
+export function lairPossibilities(camp: Pick<Camp, 'possible' | 'scenario' | 'defense' | 'loot'>): LairPossibility[] {
+  if (camp.scenario) return [{ scenario: camp.scenario, defense: camp.defense, loot: camp.loot }];
+  return camp.possible?.length ? camp.possible : [{ scenario: 'ordinary', defense: camp.defense, loot: camp.loot }];
+}
+
+/** The lowest and highest Defense among the possibilities. */
+export function defenseRange(possible: LairPossibility[]): [number, number] {
+  const d = possible.map((p) => p.defense);
+  return [Math.min(...d), Math.max(...d)];
+}
+
+/** "🛡 45" when sure, "🛡 14–113" when not. */
+export function defenseText(possible: LairPossibility[]): string {
+  const [lo, hi] = defenseRange(possible);
+  return lo === hi ? `🛡 ${fmt.format(lo)}` : `🛡 ${fmt.format(lo)}–${fmt.format(hi)}`;
+}
+
+/**
+ * The Watchtower level from which the lair shows only the truth, or null when
+ * the player is there already (or the server didn't say).
+ */
+export function clearSightLevel(army: ArmyRules): number | null {
+  const intel = army.lairIntel;
+  if (!intel) return null;
+  const level = intel.findIndex((n) => n <= 1);
+  return level > (army.watchtower ?? 0) ? level : null;
+}
 
 export type MonsterId = 'goblin' | 'brute' | 'shaman' | 'elder';
 
@@ -41,6 +84,8 @@ const SPOT_PLACES: Record<string, string> = {
   square: 'on a square',
   path: 'on a footway',
 };
+
+const fmt = new Intl.NumberFormat('en-US');
 
 /** Where the camp is: "at Planty Park", "in a park". */
 export function campPlace(camp: Pick<Camp, 'name' | 'spotKind'>): string {
@@ -83,6 +128,26 @@ export function previewBattle(units: Units, defense: number, army: ArmyRules, le
   return { won, attack, lossShare, lost };
 }
 
+export type LairPreview = BattlePreview & { scenario: LairScenario; trap: boolean };
+
+/**
+ * The battle against each thing the lair could hide. A trap springs whatever
+ * the Attack: no win, and its trapLoss of every unit falls, Archers too.
+ */
+export function previewLair(units: Units, possible: LairPossibility[], army: ArmyRules, led = false): LairPreview[] {
+  return possible.map((p) => {
+    if (p.scenario !== 'trap') return { ...previewBattle(units, p.defense, army, led), scenario: p.scenario, trap: false };
+    const lossShare = army.trapLoss ?? 0.5;
+    const lost: Units = {};
+    for (const u of Object.keys(units) as UnitId[]) {
+      const n = units[u] ?? 0;
+      if (n > 0) lost[u] = Math.floor(n * lossShare);
+    }
+    const attack = previewBattle(units, p.defense, army, led).attack;
+    return { won: false, attack, lossShare, lost, scenario: 'trap', trap: true };
+  });
+}
+
 export type MarchPhase = {
   status: March['status'];
   /** Where the army is along home → camp: 0 at home, 1 at the camp. */
@@ -114,9 +179,7 @@ export function unitsText(units: Units): string {
   return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 }
 
-const fmt = new Intl.NumberFormat('en-US');
-
-/** Camps as map features: the icon by kind (grey once defeated), labeled with their Defense. */
+/** Camps as map features: the icon by kind (grey once defeated), labeled with their Defense (a range while unsure). */
 export function campsJson(camps: Camp[]): string {
   return JSON.stringify({
     type: 'FeatureCollection',
@@ -125,7 +188,7 @@ export function campsJson(camps: Camp[]): string {
       properties: {
         id: c.id,
         icon: c.defeated ? `camp-${c.kind}-defeated` : `camp-${c.kind}`,
-        label: c.defeated ? '✓' : `🛡 ${fmt.format(c.defense)}`,
+        label: c.defeated ? '✓' : defenseText(lairPossibilities(c)),
         defeated: c.defeated,
       },
       geometry: { type: 'Point', coordinates: [c.lng, c.lat] },

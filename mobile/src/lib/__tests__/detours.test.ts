@@ -74,6 +74,7 @@ describe('detoursJson', () => {
 describe('offerDistance', () => {
   it('names what the server measured the offer from', () => {
     const o = offer({ offRouteM: 80.6 });
+    expect(offerDistance(o, 'home')).toBe('81 m from your castle');
     expect(offerDistance(o, 'routes')).toBe('81 m off your usual route');
     expect(offerDistance(o, 'recent')).toBe('81 m from a recent walk');
     expect(offerDistance(o, 'land')).toBe('81 m from your land');

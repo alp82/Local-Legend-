@@ -7,6 +7,22 @@ begin;
 
 select plan(25);
 
+-- Every lair is an ordinary one here, so its Defense and loot are the tier's.
+create or replace function private.lair_settings(out scenarios jsonb, out intel jsonb)
+language sql
+immutable
+set search_path = ''
+as $$
+  select
+    '[{"id": "ordinary", "weight": 1, "defense": 1,   "loot": 1,   "xp": 1},
+      {"id": "hoard",    "weight": 0, "defense": 1.2, "loot": 2.5, "xp": 1},
+      {"id": "sleeping", "weight": 0, "defense": 0.5, "loot": 1,   "xp": 1},
+      {"id": "empty",    "weight": 0, "defense": 0.3, "loot": 0,   "xp": 0.5},
+      {"id": "warhost",  "weight": 0, "defense": 2.5, "loot": 1.5, "xp": 2},
+      {"id": "trap",     "weight": 0, "defense": 0.8, "loot": 0,   "xp": 0, "trapLoss": 0.5}]'::jsonb,
+    '[4, 3, 3, 2, 2, 1, 1, 1]'::jsonb
+$$;
+
 insert into auth.users (id, aud, role, is_anonymous)
 select ('e3000000-0000-0000-0000-0000000000' || lpad(i::text, 2, '0'))::uuid, 'authenticated', 'authenticated', true
 from generate_series(1, 3) as i;

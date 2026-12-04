@@ -6,7 +6,8 @@ on arrival (a calculation, no fight on screen), and the survivors march home
 with the loot. It gives the army something to do between Sunday surges, and a
 real decision: units out on a march don't defend against the surge.
 
-The SQL lives in `supabase/migrations/*_mist_camps.sql`, and the tests in
+The SQL lives in `supabase/migrations/*_mist_camps.sql` (and
+`*_daily_lairs.sql`: a lair every day, each hiding a scenario), and the tests in
 `supabase/tests/camps_test.sql`. The app shows camps on the map
 (`mobile/src/components/map-layers.tsx`), the camp card with the army picker
 (`components/camp-card.tsx`), and the battle report (`components/march-report.tsx`).
@@ -29,10 +30,10 @@ camp card shows who lives there, cut from `UI Assets/Camp - Lair monsters.png`:
 | Mist stronghold | Goblin Trickster, Rhino Brute, Storm Shaman, Stone Elder |
 
 The monsters are for show: a camp's Defense and loot come from its tier, as
-below.
+below, and from what the lair hides (see [Scenarios](#scenarios)).
 
-Each game week (Monday 4 a.m. to Monday 4 a.m.), up to three camps appear,
-one of each tier:
+Each game day (4 a.m. to 4 a.m. in the player's time zone), up to three camps
+appear, one of each tier:
 
 | Tier | Camp | Distance from home | Defense at Keep 1 | Loot at Keep 1 |
 | ---- | ---- | ------------------ | ----------------- | -------------- |
@@ -42,17 +43,56 @@ one of each tier:
 
 - **Where.** Camps stand at the same public, walkable spots detour offers use
   (landmarks, parks, squares, and footways; see [Detours](detours.md)), on
-  land the player hasn't claimed: under the Mist. Two camps of the same week
+  land the player hasn't claimed: under the Mist. Two camps of the same day
   stand at least 250 m apart. Among the spots that fit, a per-player,
-  per-week hash picks one, so camps differ between players and weeks. A tier
-  with no spot that fits has no camp that week, and a player without a home
+  per-day hash picks one, so camps differ between players and days. A tier
+  with no spot that fits has no camp that day, and a player without a home
   (no land yet) has none.
-- **When.** Camps are placed the first time the app asks in a week
+- **When.** Camps are placed the first time the app asks in a game day
   (`get_kingdom` or `get_army`), from the Keep level at that moment. They
-  stay all week; a defeated camp stays on the map, grey, until Monday.
+  stay all day; a defeated camp stays on the map, grey, until the next day's
+  lairs appear at 4 a.m.
 - **Strength.** Defense × (1 + 0.4 × (Keep level − 1)), and loot ×
   (1 + 0.25 × (Keep level − 1)): a stronger kingdom draws stronger camps, for
   better spoils. Gold is rounded to tens.
+
+## Scenarios
+
+Every lair hides one of six scenarios, picked by a per-player, per-day,
+per-tier hash with these weights. The scenario multiplies the tier's Defense
+and loot:
+
+| Scenario | Chance | Defense | Loot | XP | What happens |
+| -------- | ------ | ------- | ---- | -- | ------------ |
+| Ordinary lair | 30% | × 1 | × 1 | × 1 | The usual fight. |
+| Treasure hoard | 15% | × 1.2 | × 2.5 | × 1 | A little stronger, far richer. |
+| Sleeping monsters | 15% | × 0.5 | × 1 | × 1 | Easy spoils. |
+| Empty lair | 15% | × 0.3 | nothing | × 0.5 | An easy fight for almost nothing. |
+| War host | 15% | × 2.5 | × 1.5 | × 2 | A real army, with spoils to match. |
+| Trap | 10% | × 0.8 (it looks weak) | nothing | nothing | See below. |
+
+- **A trap** springs whatever the Attack: the army doesn't win, 50% of every
+  unit sent falls, **Archers too**, nothing is paid, and the trap is spent
+  (the lair turns grey).
+- **What the player sees.** Not the scenario: the camp card lists what the
+  lair *could* hide, each with the Defense and spoils it would have, the
+  truth always among them. How many depends on the Watchtower:
+
+  | Watchtower | Possibilities shown |
+  | ---------- | ------------------- |
+  | none | 4 |
+  | 1–2 | 3 |
+  | 3–4 | 2 |
+  | 5 and up | 1: the truth |
+
+  The decoys come in a fixed order per lair, so a higher level only rules
+  possibilities out. On the map a lair is labeled with its Defense range
+  ("🛡 36–113") until only one possibility is left.
+- **After a fight** the scenario is revealed, on the card and in the battle
+  report.
+- The scenario column of `mist_camps` is hidden from players: they read the
+  table through column grants without it, and `get_army` sends only what the
+  Watchtower allows.
 
 ## Marches
 
@@ -63,14 +103,16 @@ one of each tier:
   Pikemen, Archers and Battlemages, 8 km/h for Knights, 12 km/h for Angels.
   The march back takes as long. 800 m takes 12 minutes each way.
 - **The fight.** On arrival, the army's Attack (each unit's Attack times how
-  many go) against the camp's Defense. Attack ≥ Defense wins.
+  many go) against the camp's Defense. Attack ≥ Defense wins. A trap is the
+  exception: see [Scenarios](#scenarios).
   - **A win** pays the loot (Treasury caps apply) and defeats the camp. Each
     unit sent loses 0.25 × (Defense ÷ Attack)² of its number, at least 3% and
     at most 25%, rounded down: the more the army outnumbers the camp, the
     fewer fall.
   - **A defeat** pays nothing and loses 35% of each unit sent. The camp
     stands.
-  - **Archers are never lost** (the design document's "From the walls").
+  - **Archers are never lost** (the design document's "From the walls"),
+    except in a trap.
 - **Leading the charge.** If the player walks within 100 m of the camp
   between the march's departure and its arrival, the army fights with +25%
   Attack. Routine players can raid from home; walkers raid better.
@@ -133,32 +175,39 @@ later by the job or the next call.
 
 ## In the app
 
-- **The map** shows the week's camps with their Defense, grey once defeated.
+- **The map** shows the day's camps with their Defense (a range while the
+  lair could hide several things), grey once defeated.
   While an army is out, a dashed blue line runs from home to its camp, the
   army's badge moves along it, and a pill says where it is and how long is
   left. The army is loaded again when its leg ends, so the battle report
   shows as soon as the server has fought.
-- **The camp card** shows the camp, where it is and how far, its Defense and
-  spoils, and the army picker: units with −, +, and All, Attack against
-  Defense, the expected outcome and losses, whether leading the charge would
-  turn a defeat into a win, and the march time.
-- **The battle report** shows once per march: victory or defeat, Attack
-  against Defense, whether the player led the charge, who was sent, who fell,
-  the spoils, and when the survivors are home.
+- **The camp card** shows the camp, where it is and how far, and what it
+  could hide: a list of the possibilities with their Defense and spoils and,
+  once the army is chosen, ✓ or ✗ for each; or, when only one is left, the
+  scenario with its Defense and spoils. Then the army picker: units with −,
+  +, and All, Attack against Defense, the expected outcome and losses ("Wins
+  against 2 of the 4. If it's a trap, about 21 Pikemen would fall."), whether
+  leading the charge would win more, and the march time.
+- **The battle report** shows once per march: victory, defeat or "A trap!",
+  what the lair hid, Attack against Defense, whether the player led the
+  charge, who was sent, who fell, the spoils, and when the survivors are home.
 - **The Army tab** says which units are out on a march.
 
 ## API
 
 | Function | What it does |
 | -------- | ------------ |
-| `get_army()` | Settles marches, places the week's camps, returns `{camps, march, away, rules, garrison}`. |
+| `get_army()` | Settles marches, places the day's camps, returns `{camps, march, away, rules, garrison}`. Each camp has `possible` (`[{scenario, defense, loot}]`), `scenario` (null until fought), and `defense`/`loot` (the truth once fought, else the highest Defense and an ordinary lair's loot). |
 | `send_army(p_camp, p_units, p_request_id)` | Sends `{unit: count}` against a camp, once per request id. Returns `{ok, march}` or `{ok: false, reason}` (`no_camp`, `camp_defeated`, `army_away`, `no_units`, `not_enough_units`), with the army, economy and kingdom. |
 | `get_kingdom()` | Now also settles marches, places camps, and returns `army`. |
 
 ## Values the sheet doesn't give
 
-Every number on this page is a placeholder in `private.camp_settings()`,
-until the economy sheet has a camps table: the tiers (distance, Defense,
+Every number on this page is a placeholder in `private.camp_settings()` and
+`private.lair_settings()` (the scenarios, their weights, and what each
+Watchtower level shows), until the economy sheet has a camps table. Lairs
+used to be weekly; daily lairs pay up to 7 times as much a week at the same
+tier values, so the tiers likely need tuning: the tiers (distance, Defense,
 loot), the Keep growth (0.4 and 0.25), the spot kinds, the 250 m spacing, the
 unit speeds, the loss formula (0.25, 3%, 25%), the 35% defeat loss, the units
 never lost, and the lead radius (100 m) and bonus (25%).
