@@ -19,13 +19,13 @@ $$;
 
 insert into auth.users (id, aud, role, is_anonymous)
 select ('d0000000-0000-0000-0000-0000000000' || lpad(i::text, 2, '0'))::uuid, 'authenticated', 'authenticated', true
-from generate_series(1, 16) as i;
+from generate_series(1, 15) as i;
 
 -- d01: generation, collection, retries, the next day. d02: reordered batches
 -- and a second session. d03: the 30 m radius and offers made after a walk.
 -- d04 to d08: the 4 a.m. boundary in two zones. d09: a new player. d10:
 -- offers a day. d11: privileges. d12 to d14: offer days in Warsaw and New York.
--- d15: the short band's fallback. d16: no castle.
+-- d15: the short band's fallback. d18: no castle.
 
 -- ---------------------------------------------------------------------------
 -- Helpers. Positions are meters north (n) and east (e) of a point in Krakow.
@@ -757,7 +757,7 @@ select is((select count(*)::int from public.detour_offers),
 reset role;
 
 -- ---------------------------------------------------------------------------
--- Offers around the castle, Monday to Friday (d09, d16)
+-- Offers around the castle, Monday to Friday (d09, d18)
 -- ---------------------------------------------------------------------------
 
 create or replace function private.detour_home_days()
@@ -776,7 +776,8 @@ select ok((select extensions.st_equals(route, private.home_point(pg_temp.u(9)))
   'measured from the castle''s home cell');
 select is((select source from private.detour_anchors(pg_temp.u(9), '2026-12-12', null, null)), 'land',
   'On a Saturday, as before');
-select is((select source from private.detour_anchors(pg_temp.u(16), '2026-12-07', pg_temp.lat(0), pg_temp.lng(300))), 'position',
+insert into auth.users (id, aud, role, is_anonymous) values (pg_temp.u(18), 'authenticated', 'authenticated', true);
+select is((select source from private.detour_anchors(pg_temp.u(18), '2026-12-07', pg_temp.lat(0), pg_temp.lng(300))), 'position',
   'A player without a castle gets offers as before');
 
 select * from finish();
