@@ -257,6 +257,21 @@ buildings built, garrison, Walls, builds today), this Sunday's surge, today's wa
 treasury against its caps. The Ruler's name and banner, chosen at onboarding in the design, come
 later; until then it says "Your Ruler".
 
+### Markers on the map
+
+Chests, lairs and mines each get their own light under the painting, so they read apart at a
+glance over the Mist and the parchment (`components/map-layers.tsx`):
+
+- **A chest** glows in its cache's color (gold supplies, blue crystal, pink gems) and pulses
+  quickly, about once a second. Collected chests don't glow.
+- **A lair** smolders red under a red danger ring and pulses slowly, about every 2 seconds.
+  Defeated lairs don't.
+- **A mine on the player's land** sits on a calm ring in its resource's color: green for a
+  Sawmill, pale stone for a Quarry, gold for a Gold Mine. It grows with the map like the mine.
+  Mines under the Mist have none.
+
+The pulses are paint transitions the map runs natively; JS only flips the target.
+
 ### Home on the map
 
 Home shows as the Keep's painting (Castle 1, `map/home-castle`) with a "Home" label. Zoomed out,

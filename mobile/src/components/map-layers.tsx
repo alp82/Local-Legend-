@@ -97,6 +97,43 @@ function useDrift(on: boolean): boolean {
   return phase;
 }
 
+/**
+ * Marker auras: each kind of thing on the map gets its own light, so chests, lairs and mines
+ * read apart at a glance. A chest glows in its cache's color and pulses quickly, a lair smolders
+ * red with a danger ring and pulses slowly, a mine of the player's sits on a calm ring in its
+ * resource's color. The map tweens each pulse natively; JS only flips the target.
+ */
+const CHEST_PULSE_MS = 1100;
+const LAIR_PULSE_MS = 1900;
+const LAIR_RED = '#E0342B';
+/** The ring under a mine of the player's, by site subtype: wood green, stone pale, gold. */
+const MINE_RING = ['match', ['get', 'subtype'], 'sawmill', '#5FD068', 'quarry', '#D5DEEA', 'gold_mine', '#FFD34D', '#F4C55A'] as never;
+
+// The helpers below build MapLibre expressions from stops. Their types can't follow a spread, so
+// they return never, which every paint property accepts.
+
+/** A radius (or width) that follows the zoom: [zoom, value] stops, times k. */
+function byZoom(stops: [number, number][], k = 1, curve: unknown = ['linear']): never {
+  return ['interpolate', curve, ['zoom'], ...stops.flatMap(([z, v]) => [z, v * k])] as never;
+}
+
+/** The y offset that lifts a glow from a bottom-anchored icon's foot to its middle. */
+function lift(stops: [number, number][]): never {
+  return ['interpolate', ['linear'], ['zoom'], ...stops.flatMap(([z, v]) => [z, ['literal', [0, -v]]])] as never;
+}
+
+/** Flips every `ms` while the app is in front: the beat of a marker's pulse. */
+function usePulse(ms: number): boolean {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active') setOn((p) => !p);
+    }, ms);
+    return () => clearInterval(timer);
+  }, [ms]);
+  return on;
+}
+
 export const ParchmentLayer = memo(function ParchmentLayer() {
   return (
     <GeoJSONSource id="parchment" data={WORLD}>
@@ -303,6 +340,8 @@ export const SitesLayer = memo(function SitesLayer({
   data: string;
   onPress: (feature: GeoJSON.Feature) => void;
 }) {
+  // About 0.6 of the painted mine's width, growing with the map from street zoom like the mine.
+  const ring = byZoom([[11, 13], [14, 22], [MAP_SCALE_FROM, 36], [MAP_SCALE_TO, 36 * GROWTH]], 1, ['exponential', 2]);
   return (
     <>
       <Images images={OVERLAY_ICONS} />
@@ -316,6 +355,20 @@ export const SitesLayer = memo(function SitesLayer({
           const feature = e.nativeEvent.features[0];
           if (feature) onPress(feature);
         }}>
+        <Layer
+          type="circle"
+          id="sites-mine-ring"
+          filter={['all', ['==', ['get', 'kind'], 'mine'], ['==', ['get', 'vis'], 'owned'], ['get', 'painted']]}
+          paint={{
+            'circle-radius': ring,
+            'circle-color': MINE_RING,
+            'circle-opacity': 0.22,
+            'circle-stroke-color': MINE_RING,
+            'circle-stroke-width': byZoom([[11, 1.5], [16, 3]]),
+            'circle-stroke-opacity': 0.9,
+            'circle-pitch-alignment': 'map',
+          }}
+        />
         <Layer
           type="symbol"
           id="sites-symbol"
@@ -387,6 +440,8 @@ export const DetoursLayer = memo(function DetoursLayer({
   data: string;
   onPress: (feature: GeoJSON.Feature) => void;
 }) {
+  const beat = usePulse(CHEST_PULSE_MS);
+  const glow = [[11, 22], [15, 36], [17, 46]] as [number, number][];
   return (
     <>
       <Images images={CACHE_ICONS} />
@@ -409,6 +464,20 @@ export const DetoursLayer = memo(function DetoursLayer({
             'line-width': 2,
             'line-dasharray': [1, 2],
             'line-opacity': ['case', ['get', 'collected'], 0.25, 0.8],
+          }}
+        />
+        <Layer
+          type="circle"
+          id="detours-glow"
+          filter={['all', ['==', ['get', 'kind'], 'offer'], ['!', ['get', 'collected']]]}
+          paint={{
+            'circle-radius': byZoom(glow, beat ? 1.2 : 0.85),
+            'circle-radius-transition': { duration: CHEST_PULSE_MS, delay: 0 },
+            'circle-color': ['get', 'color'],
+            'circle-opacity': beat ? 0.95 : 0.6,
+            'circle-opacity-transition': { duration: CHEST_PULSE_MS, delay: 0 },
+            'circle-blur': 0.75,
+            'circle-translate': lift([[11, 11], [15, 18], [17, 23]]),
           }}
         />
         <Layer
@@ -469,6 +538,9 @@ export const CampsLayer = memo(function CampsLayer({
   army: string;
   onPress: (feature: GeoJSON.Feature) => void;
 }) {
+  const beat = usePulse(LAIR_PULSE_MS);
+  const size = [[11, 14], [15, 24], [17, 31]] as [number, number][];
+  const middle = lift([[11, 10], [15, 18], [17, 24]]);
   return (
     <>
       <Images images={CAMP_ICONS} />
@@ -490,6 +562,34 @@ export const CampsLayer = memo(function CampsLayer({
           const feature = e.nativeEvent.features[0];
           if (feature) onPress(feature);
         }}>
+        <Layer
+          type="circle"
+          id="camps-glow"
+          filter={['!', ['get', 'defeated']]}
+          paint={{
+            'circle-radius': byZoom(size, beat ? 1.35 : 1.05),
+            'circle-radius-transition': { duration: LAIR_PULSE_MS, delay: 0 },
+            'circle-color': LAIR_RED,
+            'circle-opacity': beat ? 0.75 : 0.4,
+            'circle-opacity-transition': { duration: LAIR_PULSE_MS, delay: 0 },
+            'circle-blur': 0.8,
+            'circle-translate': middle,
+          }}
+        />
+        <Layer
+          type="circle"
+          id="camps-ring"
+          filter={['!', ['get', 'defeated']]}
+          paint={{
+            'circle-radius': byZoom(size, 0.95),
+            'circle-color': '#000000',
+            'circle-opacity': 0,
+            'circle-stroke-color': LAIR_RED,
+            'circle-stroke-width': byZoom([[11, 1.5], [16, 2.5]]),
+            'circle-stroke-opacity': 0.85,
+            'circle-translate': middle,
+          }}
+        />
         <Layer
           type="symbol"
           id="camps-symbol"
