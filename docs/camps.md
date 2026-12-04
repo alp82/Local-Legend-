@@ -142,6 +142,16 @@ picks on the map (`supabase/migrations/*_army_reclaim.sql`, tests in
 
 Open Mist next to the land is never reclaimable.
 
+**Small pockets fill themselves.** When a walk claims land, any area it
+closes off that is completely enclosed by the player's land and no bigger
+than 2 ha (a courtyard, a condo block, the strip between two parallel
+streets) is claimed too, at once and for free: no walking pay, no XP
+(`private.fill_pockets`, called by `private.claim_settled` after
+`private.claim_walk`; tests in `supabase/tests/pockets_test.sql`). The
+pockets that were already there were filled once when this shipped. Bigger
+pockets, and pockets holding land a surge took, stay for the army. The 2 ha
+is a placeholder in `private.pocket_settings()`.
+
 - **Cost:** 3 Attack for every cell. A march that's too weak can't be sent.
 - **The march:** like a raid, from home to the spot and back, at the slowest
   unit's speed, and one army out at a time. Units out don't defend in a surge.

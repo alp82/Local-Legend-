@@ -185,6 +185,12 @@ The collection pays the offer's reward and XP through the ledger, with reason
 `detour` and the offer id as `ref`. The batch result's `detours` field lists
 what the batch collected.
 
+The app announces each opened chest once ("Chest opened!" with what was
+inside), and each mine that comes onto the player's land ("Mine captured!",
+with what it will give once built). `public.get_news()` lists both for the
+last 7 days; the app remembers which ones it has shown (`lib/newsApi.ts`,
+`hooks/use-news.ts`) and stays quiet about the week before its first call.
+
 ### Paying once
 
 - A repeated batch id returns `duplicate: true` before anything runs.

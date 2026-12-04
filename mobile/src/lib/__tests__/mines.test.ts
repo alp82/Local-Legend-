@@ -23,8 +23,14 @@ describe('mineCard', () => {
       outputPerDay: first.outputPerDay,
       cost: first.cost,
       xp: first.constructionXp,
-      levelLine: 'Build · Lv. 1',
+      levelLine: 'Yours · not built yet',
+      actionLabel: 'Build · coming soon',
     });
+  });
+
+  it('says the mine gives nothing until it is built', () => {
+    const first = rules.mines.types.quarry.levels[0];
+    expect(mineCard('quarry', true, unlock).yieldsLine).toBe(`Once built: +${first.outputPerDay} stone a day · now: nothing`);
   });
 
   it('says a silhouette is under the Mist, before any level check', () => {
@@ -32,6 +38,9 @@ describe('mineCard', () => {
   });
 
   it('locks owned mines until the Ruler level that unlocks mines', () => {
-    expect(mineCard('goldMine', true, unlock - 1).levelLine).toBe(`Locked · Ruler Lv. ${unlock}`);
+    expect(mineCard('goldMine', true, unlock - 1)).toMatchObject({
+      levelLine: `Yours · locked until Ruler Lv. ${unlock}`,
+      actionLabel: `Build at Ruler Lv. ${unlock}`,
+    });
   });
 });
