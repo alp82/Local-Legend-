@@ -6,7 +6,16 @@ import { ensureSession } from './playerState';
 import type { Resources } from './rules.generated';
 import { supabase, supabaseConfigError } from './supabase';
 
-export type NewsMine = { id: string; subtype: string; name: string | null; lat: number; lng: number; at: string };
+export type NewsMine = {
+  id: string;
+  subtype: string;
+  name: string | null;
+  lat: number;
+  lng: number;
+  at: string;
+  /** What capturing it paid (through the ledger), or null if it wasn't paid. */
+  reward?: { gold: number; wood: number; stone: number; xp: number } | null;
+};
 export type NewsChest = {
   id: number;
   name: string | null;
