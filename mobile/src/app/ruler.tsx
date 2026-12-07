@@ -1,9 +1,11 @@
 // The Ruler screen, opened from the portrait in the top bar: the Ruler and their kingdom at a
 // glance. The hero standing over the castle view, the level shield in its laurels, "<name> the
 // <title>" with Ruler and Keep levels and XP to the next level, the hero's gift (rename any time,
-// change the hero once a season), the next three Ruler levels' unlocks, the kingdom (Keep,
-// buildings, garrison, territory), this Sunday's surge, today's walk, and the treasury against its
-// caps. Everything comes from the server's kingdom state and the rules; nothing here is spent.
+// change the hero once a season). Then what matters today, then what's built, then what's coming:
+// today's walk (on parchment), this Sunday's surge (in the Mist), the kingdom (Keep, buildings,
+// garrison, territory, over the castle view), the treasury against its caps (by the gold), and
+// last the next three Ruler levels' unlocks. Everything comes from the server's kingdom state and
+// the rules; nothing here is spent.
 
 import { router } from 'expo-router';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -48,11 +50,25 @@ const ICONS = {
   swords: require('@/assets/ui/icon-swords.png'),
   map: require('@/assets/ui/tab-map.png'),
   mine: require('@/assets/map/gold-mine-1.png'),
+  gold: require('@/assets/ui/loot-gold.png'),
 };
+const MIST = {
+  clouds: require('@/assets/overlays/mist-clouds.png'),
+  swirl: require('@/assets/overlays/mist-swirl-a.png'),
+};
+/** The scene's shape: the kingdom card shows its top, the Keep on the hill. */
+const SCENE_RATIO = 941 / 1672;
+/** The gap above the kingdom figures where the Keep shows, and its middle's height in the card. */
+const KINGDOM_WINDOW = 84;
+const KINGDOM_WINDOW_MID = 12 + 17 + 12 + KINGDOM_WINDOW / 2;
 const CREAM = '#F6E7C1';
 const GREEN = '#8CE08A';
 const CARD = '#141A33';
 const TILE = '#0F1530';
+/** Parchment and its ink, for today's walk. */
+const PARCHMENT = '#EADCB4';
+const INK = '#3B2A12';
+const LAVENDER = '#CFC8FF';
 const SERIF = Platform.select({ ios: 'Georgia', android: 'serif', default: 'Georgia, serif' });
 /** The banner art's shape (scripts/cut-ui-assets.mjs). */
 const BANNER_RATIO = 314 / 368;
@@ -200,6 +216,57 @@ export default function RulerScreen() {
           </View>
         )}
 
+        <Section title="Today's walk" theme="walk">
+          <View style={[styles.row, styles.gap]}>
+            <Tile tone="walk" label="New ground" value={km(today.newGroundKm)} note={`+${fmt.format(Math.round(today.newGroundXp))} XP`} />
+            <Tile tone="walk" label="Own land" value={km(today.usualPaidKm)} note={`of ${km(today.usualCapKm)} paid`} />
+          </View>
+        </Section>
+
+        <Section title="This Sunday's surge" theme="surge">
+          {surge.notYet ? (
+            <Text style={styles.body}>Your first surge comes next week. Build Walls and train Pikemen before then.</Text>
+          ) : (
+            <View style={styles.surge}>
+              <View style={[styles.row, styles.vsRow]}>
+                <Tile tone="surge" label="The Mist" value={fmt.format(Math.round(surge.strength))} note="strength" />
+                <Text style={styles.vs}>vs</Text>
+                <Tile tone="surge" label="Your walls" value={fmt.format(Math.round(surge.defense))} note="defense" />
+              </View>
+              <Text style={[styles.verdict, { color: surge.defense >= surge.strength ? GREEN : UI.ember }]}>
+                {surge.defense >= surge.strength ? 'Holding' : 'At risk'}
+              </Text>
+            </View>
+          )}
+        </Section>
+
+        <Section title="Your kingdom" theme="kingdom">
+          <View style={styles.kingdomWindow} />
+          <View style={[styles.row, styles.gap]}>
+            <Stat icon={ICONS.castle} label="Keep" value={`Lv ${keep}`} />
+            <Stat icon={ICONS.hammer} label="Buildings" value={String(built)} />
+            <Stat icon={ICONS.swords} label="Garrison" value={fmt.format(owned)} />
+            <Stat icon={ICONS.map} label="Territory" value={areaM2 === null ? '–' : `${(areaM2 / 1e6).toFixed(areaM2 < 1e7 ? 1 : 0)} km²`} />
+          </View>
+        </Section>
+
+        <Section title="Treasury" theme="treasury">
+          {RESOURCES.map((r) => (
+            <View
+              key={r.key}
+              style={styles.resource}
+              accessible
+              accessibilityLabel={`${r.label}: ${fmt.format(state.resources[r.key])}${caps[r.key] ? ` of ${fmt.format(caps[r.key]!)}` : ''}`}>
+              <Image source={r.icon} style={styles.resourceIcon} />
+              <Text style={styles.resourceLabel}>{r.label}</Text>
+              <Text style={styles.resourceValue}>
+                {fmt.format(state.resources[r.key])}
+                {caps[r.key] ? <Text style={styles.cap}>{` / ${fmt.format(caps[r.key]!)}`}</Text> : null}
+              </Text>
+            </View>
+          ))}
+        </Section>
+
         {unlocks.length > 0 && (
           <Section title="Next unlocks">
             <View style={styles.row}>
@@ -234,52 +301,6 @@ export default function RulerScreen() {
             </View>
           </Section>
         )}
-
-        <Section title="Your kingdom">
-          <View style={[styles.row, styles.gap]}>
-            <Stat icon={ICONS.castle} label="Keep" value={`Lv ${keep}`} />
-            <Stat icon={ICONS.hammer} label="Buildings" value={String(built)} />
-            <Stat icon={ICONS.swords} label="Garrison" value={fmt.format(owned)} />
-            <Stat icon={ICONS.map} label="Territory" value={areaM2 === null ? '–' : `${(areaM2 / 1e6).toFixed(areaM2 < 1e7 ? 1 : 0)} km²`} />
-          </View>
-        </Section>
-
-        <Section title="This Sunday's surge">
-          {surge.notYet ? (
-            <Text style={styles.body}>Your first surge comes next week. Build Walls and train Pikemen before then.</Text>
-          ) : (
-            <View style={styles.surge}>
-              <Text style={styles.body}>{`Mist strength ${fmt.format(Math.round(surge.strength))} · your defense ${fmt.format(Math.round(surge.defense))}`}</Text>
-              <Text style={[styles.verdict, { color: surge.defense >= surge.strength ? GREEN : UI.ember }]}>
-                {surge.defense >= surge.strength ? 'Holding' : 'At risk'}
-              </Text>
-            </View>
-          )}
-        </Section>
-
-        <Section title="Today's walk">
-          <View style={[styles.row, styles.gap]}>
-            <Tile label="New ground" value={km(today.newGroundKm)} note={`+${fmt.format(Math.round(today.newGroundXp))} XP`} />
-            <Tile label="Own land" value={km(today.usualPaidKm)} note={`of ${km(today.usualCapKm)} paid`} />
-          </View>
-        </Section>
-
-        <Section title="Treasury">
-          {RESOURCES.map((r) => (
-            <View
-              key={r.key}
-              style={styles.resource}
-              accessible
-              accessibilityLabel={`${r.label}: ${fmt.format(state.resources[r.key])}${caps[r.key] ? ` of ${fmt.format(caps[r.key]!)}` : ''}`}>
-              <Image source={r.icon} style={styles.resourceIcon} />
-              <Text style={styles.resourceLabel}>{r.label}</Text>
-              <Text style={styles.resourceValue}>
-                {fmt.format(state.resources[r.key])}
-                {caps[r.key] ? <Text style={styles.cap}>{` / ${fmt.format(caps[r.key]!)}`}</Text> : null}
-              </Text>
-            </View>
-          ))}
-        </Section>
       </ScrollView>
       {back}
       <Modal visible={editing !== null} animationType="slide" onRequestClose={() => setEditing(null)}>
@@ -291,11 +312,76 @@ export default function RulerScreen() {
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+/** A section's look: plain, or painted with its own art behind it. */
+type Theme = 'walk' | 'surge' | 'kingdom' | 'treasury';
+
+function Section({ title, theme, children }: { title: string; theme?: Theme; children: ReactNode }) {
   return (
-    <View style={styles.card}>
-      <Text style={styles.sectionTitle}>{title.toUpperCase()}</Text>
+    <View style={[styles.card, theme && THEMES[theme]]}>
+      {theme && <Backdrop theme={theme} />}
+      <View style={styles.titleRow}>
+        <Text
+          style={[
+            styles.sectionTitle,
+            theme === 'walk' && styles.titleInk,
+            theme === 'surge' && styles.titleMist,
+            theme === 'kingdom' && styles.titleOverArt,
+          ]}>
+          {title.toUpperCase()}
+        </Text>
+        {/* The section's emblem by its name, overhanging so the card stays its height. */}
+        {theme === 'walk' && <Image source={ICONS.compass} style={styles.compassEmblem} resizeMode="contain" />}
+        {theme === 'treasury' && <Image source={ICONS.gold} style={styles.goldHeap} resizeMode="contain" />}
+      </View>
       {children}
+    </View>
+  );
+}
+
+/** The art behind a themed section; it never takes a tap. */
+function Backdrop({ theme }: { theme: Theme }) {
+  const { width } = useWindowDimensions();
+  if (theme === 'walk') {
+    // A map maker's parchment, darker at its worn edges.
+    return (
+      <View style={styles.backdrop}>
+        <View style={[StyleSheet.absoluteFill, styles.parchmentEdge]} />
+        <View style={[StyleSheet.absoluteFill, styles.parchmentEdgeInner]} />
+      </View>
+    );
+  }
+  if (theme === 'surge') {
+    // The Mist rolling in, the same textures it has on the map.
+    return (
+      <View style={styles.backdrop}>
+        <Image source={MIST.swirl} style={[StyleSheet.absoluteFill, styles.mistSwirl]} resizeMode="cover" />
+        <Image source={MIST.clouds} style={styles.mistClouds} resizeMode="cover" />
+      </View>
+    );
+  }
+  if (theme === 'kingdom') {
+    // The castle view with the Keep on its hill in the window above the figures (the card is
+    // the screen's width less its margins; the Keep stands about 290 px down the 941 px art).
+    const artWidth = width - 24;
+    const scale = artWidth / 941;
+    return (
+      <View style={styles.backdrop}>
+        <Image
+          source={SCENE}
+          style={[styles.kingdomArt, { width: artWidth, height: Math.round(artWidth / SCENE_RATIO), top: Math.round(KINGDOM_WINDOW_MID - 290 * scale) }]}
+          resizeMode="cover"
+        />
+        <View style={styles.kingdomShade} />
+        <View style={styles.kingdomTitleShade} />
+      </View>
+    );
+  }
+  // The treasury: a warm glow from the gold by its name, in soft rings.
+  return (
+    <View style={styles.backdrop}>
+      {[200, 150, 100].map((d) => (
+        <View key={d} style={[styles.goldGlow, { width: d * 2, height: d * 2, borderRadius: d, top: 20 - d, right: 40 - d }]} />
+      ))}
     </View>
   );
 }
@@ -315,15 +401,23 @@ function Stat({ icon, label, value }: { icon: ImageSourcePropType; label: string
   );
 }
 
-function Tile({ label, value, note }: { label: string; value: string; note: string }) {
+function Tile({ label, value, note, tone }: { label: string; value: string; note: string; tone: 'walk' | 'surge' }) {
+  const ink = tone === 'walk';
   return (
-    <View style={styles.tile} accessible accessibilityLabel={`${label}: ${value}, ${note}`}>
-      <Text style={styles.tileLabel}>{label.toUpperCase()}</Text>
-      <Text style={styles.tileValue}>{value}</Text>
-      <Text style={styles.tileNote}>{note}</Text>
+    <View style={[styles.tile, ink ? styles.tileInk : styles.tileMist]} accessible accessibilityLabel={`${label}: ${value}, ${note}`}>
+      <Text style={[styles.tileLabel, ink ? styles.inkLabel : styles.mistLabel]}>{label.toUpperCase()}</Text>
+      <Text style={[styles.tileValue, ink && styles.inkValue]}>{value}</Text>
+      <Text style={[styles.tileNote, ink && styles.inkNote]}>{note}</Text>
     </View>
   );
 }
+
+const THEMES = StyleSheet.create({
+  walk: { backgroundColor: PARCHMENT, borderColor: '#9C7A45' },
+  surge: { backgroundColor: '#262056', borderColor: 'rgba(170,160,255,0.6)' },
+  kingdom: { borderColor: UI.goldLine },
+  treasury: { backgroundColor: '#2B2112', borderColor: 'rgba(232,178,58,0.85)' },
+});
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: UI.ink },
@@ -395,8 +489,25 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(201,161,74,0.65)',
     backgroundColor: CARD,
     gap: 12,
+    overflow: 'hidden',
   },
   sectionTitle: { color: UI.gold, fontSize: 14, fontWeight: '800', letterSpacing: 2.5 },
+  titleInk: { color: '#7A5420' },
+  titleMist: { color: LAVENDER },
+  titleOverArt: { color: '#FFD98A', textShadowColor: 'rgba(0,0,0,0.85)', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
+  backdrop: { ...StyleSheet.absoluteFill, pointerEvents: 'none' },
+  parchmentEdge: { borderRadius: 14, borderWidth: 6, borderColor: 'rgba(122,84,32,0.08)' },
+  parchmentEdgeInner: { borderRadius: 14, borderWidth: 3, borderColor: 'rgba(122,84,32,0.08)' },
+  compassEmblem: { width: 30, height: 30, marginVertical: -8 },
+  mistSwirl: { opacity: 0.3 },
+  mistClouds: { position: 'absolute', top: 0, bottom: 0, right: 0, width: '60%', opacity: 0.25 },
+  kingdomArt: { position: 'absolute', left: 0 },
+  kingdomShade: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(12,16,36,0.18)' },
+  kingdomTitleShade: { position: 'absolute', top: 0, left: 0, right: 0, height: 40, backgroundColor: 'rgba(12,16,36,0.4)' },
+  kingdomWindow: { height: KINGDOM_WINDOW },
+  goldGlow: { position: 'absolute', backgroundColor: 'rgba(232,178,58,0.06)' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  goldHeap: { width: 56, height: 56, marginVertical: -20 },
   row: { flexDirection: 'row', alignItems: 'stretch' },
   gap: { gap: 8 },
 
@@ -454,8 +565,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(201,161,74,0.45)',
-    backgroundColor: TILE,
+    borderColor: 'rgba(201,161,74,0.55)',
+    backgroundColor: 'rgba(15,21,48,0.8)',
   },
   statIcon: { width: 26, height: 26, marginBottom: 2 },
   statLabel: { color: UI.muted, fontSize: 12, fontWeight: '600' },
@@ -468,16 +579,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(201,161,74,0.4)',
-    backgroundColor: TILE,
     alignItems: 'center',
   },
-  tileLabel: { color: UI.gold, fontSize: 10, fontWeight: '800', letterSpacing: 1 },
+  // On parchment: inked boxes with a dashed edge, like a surveyor's notes.
+  tileInk: { borderStyle: 'dashed', borderColor: 'rgba(122,84,32,0.6)', backgroundColor: 'rgba(255,248,226,0.55)' },
+  tileMist: { borderColor: 'rgba(170,160,255,0.5)', backgroundColor: 'rgba(20,16,56,0.7)' },
+  tileLabel: { fontSize: 10, fontWeight: '800', letterSpacing: 1 },
+  inkLabel: { color: '#7A5420' },
+  mistLabel: { color: LAVENDER },
   tileValue: { color: CREAM, fontSize: 19, fontWeight: '900', fontVariant: ['tabular-nums'], marginTop: 2 },
+  inkValue: { color: INK },
   tileNote: { color: UI.muted, fontSize: 11, fontWeight: '600' },
+  inkNote: { color: '#6B5433' },
   body: { color: UI.text, fontSize: 14, fontWeight: '600' },
-  surge: { gap: 4 },
-  verdict: { fontSize: 18, fontWeight: '900' },
+  surge: { gap: 8, alignItems: 'stretch' },
+  vsRow: { alignItems: 'center', gap: 8 },
+  vs: { color: LAVENDER, fontFamily: SERIF, fontSize: 16, fontWeight: '700', fontStyle: 'italic' },
+  verdict: { fontSize: 18, fontWeight: '900', textAlign: 'center' },
   resource: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   resourceIcon: { width: 32, height: 32 },
   resourceLabel: { flex: 1, color: UI.muted, fontSize: 14, fontWeight: '600' },

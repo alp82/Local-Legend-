@@ -250,12 +250,18 @@ or that it's collected.
 ### The Ruler screen
 
 Tapping the portrait in the top bar opens the Ruler screen (`mobile/src/app/ruler.tsx`), as the
-design document's top bar describes. It shows the Keep's painting over the kingdom scene, the
-portrait with level and XP to the next level, the next three Ruler levels that unlock something
-(buildings, units, mines, the Keep's levels; `mobile/src/lib/ruler.ts`), the kingdom (Keep,
-buildings built, garrison, Walls, builds today), this Sunday's surge, today's walk, and the
-treasury against its caps. The Ruler's name and banner, chosen at onboarding in the design, come
-later; until then it says "Your Ruler".
+design document's top bar describes. At the top, the hero standing on the castle terrace, the
+level shield, "<name> the <title>", XP to the next level and the hero's gift. Then what matters
+today, then what's built, then what's coming, each block in its own dress so they read apart:
+
+- **Today's walk** on a map maker's parchment, with a compass by its name.
+- **This Sunday's surge** in the Mist: the map's Mist textures over deep violet, the Mist's
+  strength against your walls, and whether they hold.
+- **Your kingdom** over the castle view, the Keep on its hill above the Keep level, buildings,
+  garrison and territory.
+- **The treasury** by a heap of gold, in a warm glow, against its caps.
+- **Next unlocks**, last and plain: the next three Ruler levels that unlock something (buildings,
+  units, mines, the Keep's levels; `mobile/src/lib/ruler.ts`).
 
 ### Markers on the map
 
