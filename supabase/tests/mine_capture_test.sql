@@ -27,10 +27,10 @@ as $$
     19.935 + e / (111320.0 * cos(radians(50.057))), 50.057 + n / 111320.0), 4326), 3857), 21)
 $$;
 
-select is(private.mine_capture_reward('quarry'), '{"gold": 0, "wood": 0, "stone": 15, "xp": 30}'::jsonb,
-  'A Quarry pays 5 days of its stone, 3 a day, and 30 XP');
-select is(private.mine_capture_reward('sawmill') ->> 'wood', '15', 'a Sawmill 15 wood');
-select is(private.mine_capture_reward('gold_mine') ->> 'gold', '1000', 'a Gold Mine 1,000 gold');
+select is(private.mine_capture_reward('quarry'), '{"gold": 0, "wood": 0, "stone": 6, "xp": 30}'::jsonb,
+  'A Quarry pays 2 days of its stone, 3 a day, and 30 XP');
+select is(private.mine_capture_reward('sawmill') ->> 'wood', '6', 'a Sawmill 6 wood');
+select is(private.mine_capture_reward('gold_mine') ->> 'gold', '400', 'a Gold Mine 400 gold');
 
 select private.ensure_economy(pg_temp.u(1));
 insert into public.sites (id, kind, subtype, name, geom, cell, area) values
@@ -41,7 +41,7 @@ insert into public.claimed_cells (user_id, cell, first_claimed_at) values (pg_te
 select is(private.pay_mine_captures(pg_temp.u(1), array[pg_temp.base(0, 0), pg_temp.base(0, 400)]), 1,
   'Only the mine on the player''s land is paid');
 select is((select array[stone::int, xp::int] from public.economy_ledger where user_id = pg_temp.u(1) and reason = 'mine' and ref = 'mine:quarry:9:a'),
-  array[15, 30], 'with its stone and XP, through the ledger');
+  array[6, 30], 'with its stone and XP, through the ledger');
 select is(private.pay_mine_captures(pg_temp.u(1)), 0, 'Once per mine: a second capture pays nothing');
 
 -- Lost to a surge and walked again: still nothing.
@@ -54,7 +54,7 @@ select ok(position('pay_mine_captures' in pg_get_functiondef('private.claim_sett
 
 select set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(1), 'role', 'authenticated')::text, true);
 set local role authenticated;
-select is(public.get_news() -> 'mines' -> 0 -> 'reward', '{"gold": 0, "wood": 0, "stone": 15, "xp": 30}'::jsonb,
+select is(public.get_news() -> 'mines' -> 0 -> 'reward', '{"gold": 0, "wood": 0, "stone": 6, "xp": 30}'::jsonb,
   'The news says what capturing the mine paid');
 reset role;
 

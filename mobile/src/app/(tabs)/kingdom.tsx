@@ -134,8 +134,9 @@ function unitsTrainedAt(building: BuildingId): UnitId[] {
 const SCREEN_THEMES: Partial<Record<BuildingId, ScreenTheme>> = { treasury: 'terrace' };
 
 /**
- * Buildings that fight the Mist, or train units that do, open the combat building screen
- * (UI Assets/Template - building screen.png).
+ * The buildings on plots open the painted building screen (UI Assets/Template - building
+ * screen.png), with the icon by their name: those that fight the Mist or train units that do,
+ * and the Tavern, Trading Post and Cartographers' Guild, so every plot opens the same way.
  */
 const COMBAT: Partial<Record<BuildingId, ImageSourcePropType>> = {
   barracks: SCREEN_ICONS.swords,
@@ -144,6 +145,9 @@ const COMBAT: Partial<Record<BuildingId, ImageSourcePropType>> = {
   mageGuild: SCREEN_ICONS.swords,
   walls: SCREEN_ICONS.shield,
   watchtower: SCREEN_ICONS.castle,
+  tavern: require('@/assets/ui/icon-coins.png'),
+  tradingPost: require('@/assets/ui/icon-coins.png'),
+  cartographersGuild: require('@/assets/ui/icon-compass.png'),
 };
 
 const WALLS_GATE = require('@/assets/kingdom/walls-gate.png');
@@ -176,9 +180,30 @@ function combatStats(building: BuildingId, level: number, nextLvl: number | null
     const def = (l: number) => (l > 0 ? fmt.format(rules.buildings.walls.levels[l - 1].effects.defense) : '0');
     return [{ label: 'Defense against the Mist', now: def(level), next: nextLvl ? def(nextLvl) : null }];
   }
+  const pct = (v: number) => `+${Math.round(v * 100)}%`;
+  if (building === 'tavern') {
+    const fx = (l: number) => rules.buildings.tavern.levels[l - 1].effects;
+    return [
+      { label: 'Detour offers with gems', now: level > 0 ? `${Math.round(fx(level).gemOfferShare * 100)}%` : '—', next: preview ? `${Math.round(fx(preview).gemOfferShare * 100)}%` : null },
+      { label: 'Free rerolls a day', now: level > 0 ? String(fx(level).freeRerollsPerDay) : '—', next: preview ? String(fx(preview).freeRerollsPerDay) : null },
+    ];
+  }
+  if (building === 'tradingPost') {
+    const fx = (l: number) => rules.buildings.tradingPost.levels[l - 1].effects;
+    return [
+      { label: 'Better trade rates', now: level > 0 ? pct(fx(level).rateImprovement) : '—', next: preview ? pct(fx(preview).rateImprovement) : null },
+      { label: 'Free trade tickets a week', now: level > 0 ? String(fx(level).freeTicketsPerWeek) : '—', next: preview ? String(fx(preview).freeTicketsPerWeek) : null },
+    ];
+  }
+  if (building === 'cartographersGuild') {
+    const fx = (l: number) => rules.buildings.cartographersGuild.levels[l - 1].effects;
+    return [
+      { label: 'Walking strip', now: level > 0 ? `${fx(level).walkingStripM} m` : '—', next: preview ? `${fx(preview).walkingStripM} m` : null },
+      { label: 'New-ground gold', now: level > 0 ? pct(fx(level).newGroundGoldBonus) : '—', next: preview ? pct(fx(preview).newGroundGoldBonus) : null },
+    ];
+  }
   if (building === 'watchtower') {
     const fx = (l: number) => rules.buildings.watchtower.levels[l - 1].effects;
-    const pct = (v: number) => `+${Math.round(v * 100)}%`;
     return [
       { label: 'Detour offers a day', now: level > 0 ? String(fx(level).offersPerDay) : '—', next: preview ? String(fx(preview).offersPerDay) : null },
       { label: 'Surge defense', now: level > 0 ? pct(fx(level).defenseBonus) : '—', next: preview ? pct(fx(preview).defenseBonus) : null },

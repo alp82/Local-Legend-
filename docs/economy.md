@@ -149,26 +149,39 @@ classifies it and stores it in `public.terrain_areas`:
 
   Everything else is none and pays gold only.
 
-## Capturing a mine
+## Mines
+
+### What a mine makes
+
+A mine on the player's land produces its level 1 output every game day, from the day after it was
+captured: a Sawmill 3 wood, a Quarry 3 stone, a Gold Mine 200 gold. It's paid with the Keep tax
+(`private.settle_keep_tax` calls `private.settle_mine_output`, which runs whenever the app loads
+the kingdom), as one ledger entry a day (reason `mine_output`, the game day as `ref`), into the
+treasury against its caps. Missed days pile up for at most `keep_tax_max_days`, like the tax. A
+mine whose land a surge takes stops paying until it's taken back.
+`player_economy.mines_paid_through` is the last day paid; the first time, the mines pay for that
+day. Upgrading a mine (more output, at the level 2 cost the card shows) comes later. The SQL is
+`supabase/migrations/*_mines_produce.sql`, the tests `supabase/tests/mine_output_test.sql`.
+
+### Capturing a mine
 
 The first time a mine comes onto the player's land (a walk claims its cell, or a pocket the walk
-closed holds it), it pays at once: 5 days of its level 1 output and 30 XP, through the ledger
+closed holds it), it pays at once: 2 days of its level 1 output and 30 XP, through the ledger
 (reason `mine`, the site id as `ref`, unique per player). Treasury caps apply.
 
 | Mine | Capturing it pays |
 | ---- | ----------------- |
-| Sawmill | 15 wood, 30 XP |
-| Quarry | 15 stone, 30 XP |
-| Gold Mine | 1,000 gold, 30 XP |
+| Sawmill | 6 wood, 30 XP |
+| Quarry | 6 stone, 30 XP |
+| Gold Mine | 400 gold, 30 XP |
 
 Once per mine per player, ever: land a surge took and the player takes back doesn't pay again.
-Mines already on players' land were paid once when this shipped. Building mines (their daily
-output) comes later; until then the capture is what a mine gives, and its wood or stone helps
-build. The SQL is `supabase/migrations/*_mine_capture.sql` (`private.pay_mine_captures`, called
-by `private.claim_settled`), the tests `supabase/tests/mine_capture_test.sql`. The 5 days and
-30 XP are placeholders in `private.mine_capture_settings()`, mirrored in `mobile/src/lib/mines.ts`
-for the card. The mine card says what capturing it pays, and the "Mine captured!" announcement
-shows what it paid.
+It paid 5 days at first; mines captured then keep what they paid. The SQL is
+`supabase/migrations/*_mine_capture.sql` (`private.pay_mine_captures`, called by
+`private.claim_settled`), the tests `supabase/tests/mine_capture_test.sql`. The 2 days and 30 XP
+are placeholders in `private.mine_capture_settings()`, mirrored in `mobile/src/lib/mines.ts` for
+the card. The mine card says what capturing it pays and what the mine makes a day, and the "Mine
+captured!" announcement shows what it paid.
 
 ## Ruler XP and levels
 
