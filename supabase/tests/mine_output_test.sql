@@ -51,7 +51,7 @@ select is(private.settle_mine_output(pg_temp.u(), '2026-12-23 09:00+00') - 'days
   'Three days later: 3 days of each, the Sawmill from the day after its capture');
 
 select is((private.settle_mine_output(pg_temp.u(), '2027-01-30 09:00+00') ->> 'stone')::numeric,
-  3 * (select p.keep_tax_max_days from private.economy_placeholders() p),
+  (3 * (select p.keep_tax_max_days from private.economy_placeholders() p))::numeric,
   'Missed days are paid up to keep_tax_max_days');
 
 delete from public.claimed_cells where user_id = pg_temp.u() and cell = pg_temp.base(0, 0);
