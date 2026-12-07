@@ -1,9 +1,9 @@
 // Simulates typical players over their first 6 weeks of Mist surges and
 // compares strength with defense under several balance variants. It reads the
 // generated rules, so walking pay, costs, Walls, and Pikemen match the server.
-// The game has no Keep draw (private.surge_settings() in
-// supabase/migrations/*_surge_keep_draw.sql sets it to 0, the sheet's own
-// surge model). KEEP_DRAW is the design document's table, used only by the
+// The game's Keep draw is BALANCE_DRAW, from the balance pass
+// (private.surge_settings() in supabase/migrations/*_balance_pass.sql; see
+// docs/balance.md). KEEP_DRAW is the design document's table, used only by the
 // comparison variants. docs/mist.md explains the assumptions and the results.
 //
 // Usage, from the repository root: node scripts/simulate-surge.mjs
@@ -16,6 +16,8 @@ const rulesPath = process.argv[2]
 const src = fs.readFileSync(rulesPath, 'utf8');
 const R = JSON.parse(src.slice(src.indexOf('export const rules: Rules = ') + 28).replace(/;\s*$/, ''));
 
+// The balance pass: 400 at Keep level 1, about x1.55 a level. Mirrors private.surge_settings().
+const BALANCE_DRAW = [400, 620, 960, 1490, 2310, 3580, 5550, 8600, 13330, 20660];
 // Design document, section 7. Not used by the game; for the comparisons only.
 const KEEP_DRAW = [800, 1200, 1800, 2700, 4050, 6080, 9110, 13670, 20500, 30750];
 const TERRAIN = { builtUp: 0.5, park: 0.3, waterside: 0.2 }; // assumed share of km by terrain
@@ -28,7 +30,8 @@ const TYPES = {
 };
 
 const VARIANTS = {
-  'as built: no Keep draw, 10/km (the sheet model)': { draw: () => 0, perKm: R.mist.strengthPerFrontierKm },
+  'as built: balance pass Keep draw 400+, 10/km': { draw: (k) => BALANCE_DRAW[k - 1], perKm: R.mist.strengthPerFrontierKm },
+  'no Keep draw, 10/km (the sheet model)': { draw: () => 0, perKm: R.mist.strengthPerFrontierKm },
   'before the fix: design Keep draw 800+, 10/km': { draw: (k) => KEEP_DRAW[k - 1], perKm: R.mist.strengthPerFrontierKm },
   'design Keep draw x 0.1 (80+), 10/km': { draw: (k) => KEEP_DRAW[k - 1] * 0.1, perKm: R.mist.strengthPerFrontierKm },
   'design Keep draw 800+, 20/km (design doc per km)': { draw: (k) => KEEP_DRAW[k - 1], perKm: 20 },

@@ -30,7 +30,7 @@ $$;
 select is(private.mine_capture_reward('quarry'), '{"gold": 0, "wood": 0, "stone": 6, "xp": 30}'::jsonb,
   'A Quarry pays 2 days of its stone, 3 a day, and 30 XP');
 select is(private.mine_capture_reward('sawmill') ->> 'wood', '6', 'a Sawmill 6 wood');
-select is(private.mine_capture_reward('gold_mine') ->> 'gold', '400', 'a Gold Mine 400 gold');
+select is(private.mine_capture_reward('gold_mine') ->> 'gold', '300', 'a Gold Mine 300 gold');
 
 select private.ensure_economy(pg_temp.u(1));
 insert into public.sites (id, kind, subtype, name, geom, cell, area) values

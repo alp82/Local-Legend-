@@ -13,7 +13,8 @@ The server is the authority for every reward. The app only shows what
 
 Each player has one row in `public.player_economy` with gold, wood, stone,
 crystal, gems, and Ruler XP. The row is created on first use with the sheet's
-starting resources: 2,000 gold, 20 wood, and 20 stone.
+starting resources: 2,500 gold, 25 wood, and 40 stone, enough for the founding
+day's three constructions (see [Balance](balance.md)).
 
 Pay is per meter, so balances are stored as decimals: 0.25 km of park at 5 wood
 per km pays 1.25 wood. `get_economy` and the app show whole units (rounded
@@ -21,8 +22,9 @@ down).
 
 Every change is also written to `public.economy_ledger`, so a balance always
 equals the sum of its ledger rows. The ledger records the reason (`start`,
-`keep_tax`, `walk`, `terrain`, `build`, `recruit`, `detour`, or `surge`) and
-the batch, session, day, area, request, offer, or surge week that caused it.
+`keep_tax`, `walk`, `terrain`, `build`, `recruit`, `detour`, `surge`, `camp`,
+`scout`, `mine`, `mine_output`, or `goal`) and the batch, session, day, area,
+request, offer, surge week, site, or weekly goal that caused it.
 
 Holding the weekly Mist surge also pays a trade ticket. Tickets are a separate
 balance, `player_economy.trade_tickets`, recorded in the ledger's `tickets`
@@ -154,7 +156,7 @@ classifies it and stores it in `public.terrain_areas`:
 ### What a mine makes
 
 A mine on the player's land produces its level 1 output every game day, from the day after it was
-captured: a Sawmill 3 wood, a Quarry 3 stone, a Gold Mine 200 gold. It's paid with the Keep tax
+captured: a Sawmill 3 wood, a Quarry 3 stone, a Gold Mine 150 gold (200 before the balance pass). It's paid with the Keep tax
 (`private.settle_keep_tax` calls `private.settle_mine_output`, which runs whenever the app loads
 the kingdom), as one ledger entry a day (reason `mine_output`, the game day as `ref`), into the
 treasury against its caps. Missed days pile up for at most `keep_tax_max_days`, like the tax. A
@@ -173,7 +175,7 @@ closed holds it), it pays at once: 2 days of its level 1 output and 30 XP, throu
 | ---- | ----------------- |
 | Sawmill | 6 wood, 30 XP |
 | Quarry | 6 stone, 30 XP |
-| Gold Mine | 400 gold, 30 XP |
+| Gold Mine | 300 gold, 30 XP |
 
 Once per mine per player, ever: land a surge took and the player takes back doesn't pay again.
 It paid 5 days at first; mines captured then keep what they paid. The SQL is
@@ -187,20 +189,33 @@ captured!" announcement shows what it paid.
 
 | Source | XP |
 | ------ | -- |
-| Usual routes | 15 per km, at most 75 a day |
+| Usual routes | 20 per km, at most 100 a day |
 | New ground | 100 per km for the first 3 km of the day, 50 for the next 3 km, then 20 |
 | Capturing a mine | 30, once per mine |
+| Weekly distance goals | 100 at 10 km, 100 more at 20 km, 150 more at 40 km, in a game week |
 
 The Ruler level is the highest level in the sheet's XP table whose total XP
-the player has reached: level 2 at 100 XP, level 3 at 350, up to level 30 at
-48,850.
+the player has reached: level 2 at 100 XP, level 3 at 300, level 4 at 600,
+level 5 at 1,050, level 10 at 4,875, level 15 at 10,825, level 20 at 18,900, up
+to level 30 at 41,425 (the balance pass lowered the table; see
+[Balance](balance.md)).
+
+### Weekly distance goals
+
+A game week runs from Monday 4 a.m. to the next Monday 4 a.m., local time. Its
+km are every km walked: usual routes before the daily cap, and new ground
+(`private.week_km`). Each goal in the sheet's `xp.weeklyGoals` pays its XP
+once, through the ledger (reason `goal`, ref like `2026-12-07:20`, unique per
+player). `private.settle_weekly_goals` pays the current week's goals and last
+week's (for walks uploaded late), and runs with the Keep tax, whenever the app
+loads the kingdom or the economy. `get_economy` returns the week:
+`week: {start, km, goals: [{km, xp, done}]}`, and the Ruler screen shows the
+next goal under today's walk.
 
 ## What isn't paid yet
 
 These rules are in the sheet or the design document but aren't paid yet:
 
-- Weekly distance goals (10, 20, and 40 km). The sheet has the values, but not
-  when a week starts.
 - Boss, place card, and outpost XP. They come with the features that award
   them. Construction XP is paid when building (see
   [The kingdom](kingdom.md)), detour XP when an offer is collected (see

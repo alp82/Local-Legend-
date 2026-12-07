@@ -59,7 +59,7 @@ select is(private.settle_mine_output(pg_temp.u(), '2027-01-31 09:00+00') - 'days
   '{"mines": 1, "gold": 0, "wood": 3, "stone": 0}'::jsonb,
   'A mine whose land is lost stops paying');
 
-select is(private.mine_output('gold_mine'), '{"produces": "gold", "perDay": 200}'::jsonb, 'A Gold Mine makes 200 gold a day');
+select is(private.mine_output('gold_mine'), '{"produces": "gold", "perDay": 150}'::jsonb, 'A Gold Mine makes 150 gold a day');
 select ok(position('settle_mine_output' in pg_get_functiondef('private.settle_keep_tax(uuid, timestamptz)'::regprocedure)) > 0,
   'The mines are paid with the Keep tax');
 select is((select output_days from private.mine_capture_settings()), 2::numeric, 'Capturing a mine pays 2 days of its output');

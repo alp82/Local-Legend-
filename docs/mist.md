@@ -47,7 +47,7 @@ The analytics event's `game_day` is the Monday the surge was due, and its
 ## Strength and defense
 
 ```text
-strength = season pressure × first-surge factor × 10 × effective frontier km
+strength = season pressure × first-surge factor × (Keep draw + 10 × effective frontier km)
 defense  = (Walls defense + garrison power) × (1 + Watchtower defense bonus)
 ```
 
@@ -55,13 +55,13 @@ The surge holds when defense is at least the strength.
 
 | Value | Where it comes from | Value now |
 | ----- | ------------------- | --------- |
-| Season pressure | Sheet (`Pressure_Start`, `Pressure_End`): rises linearly over the season's weeks | 1.0 in week 1 to 2.0 in week 9 |
+| Season pressure | Sheet (`Pressure_Start`, `Pressure_End`): rises linearly over the season's weeks | 1.0 in week 1 to 1.5 in week 9 |
 | First-surge factor | Design document, section 7 and 16 | 0.5 for the first surge, then 1 |
-| Keep draw | The user's decision: none, as in the sheet's own surge model. See [Balance](#balance-the-first-six-weeks) | 0 at every Keep level |
+| Keep draw | The balance pass (see [Balance](balance.md)); was none, the user's earlier decision | 400 at Keep level 1, about ×1.55 a level, 20,660 at level 10 |
 | Strength per frontier km | Sheet (`Mist_Per_km`). The design document says 20; the user chose the sheet's value | 10 |
 | Faded frontier | Sheet (`Faded_Mult`, `Faded_Days`) | Counts twice after 30 days without a visit |
-| Walls defense | Sheet (**Building Effects**) | 150 at level 1, about ×1.5 a level |
-| Garrison power | Sheet (**Units**: `power`) | 1 per Pikeman |
+| Walls defense | Sheet (**Building Effects**) | 500 at level 1, about ×1.5 a level |
+| Garrison power | Sheet (**Units**: `power`, equal to each unit's Defense) | 6 per Pikeman, 10 per Archer |
 | Watchtower bonus | Sheet (**Building Effects**) | 0 for now: the Watchtower can't be built yet |
 
 Frontier km are counted like new ground in walking pay: each cell's ground
@@ -215,7 +215,8 @@ week 1 or 4, balanced or defensive):
 
 | Variant | Routine | Detour-taker | Explorer |
 | ------- | ------- | ------------ | -------- |
-| **As built: no Keep draw, 10 per km** (the sheet's own surge calculator) | 6 | 2 to 6 | 1 to 3 |
+| **As built: the balance pass's Keep draw (400 and up), 10 per km**, Walls 500, a Pikeman 6 | 5 to 6 | 1 to 5 | 1 |
+| Before the balance pass: no Keep draw, 10 per km, Walls 150, a Pikeman 1 | 6 | 2 to 6 | 1 to 3 |
 | Before the fix: design document Keep draw (800 and up), 10 per km | 0 | 0 | 0 |
 | Design document Keep draw × 0.1 (80 and up), 10 per km | 4 to 6 | 1 to 3 | 1 |
 | Design document Keep draw (800 and up), 20 per km | 0 | 0 | 0 |
@@ -234,7 +235,15 @@ stays at the sheet's 10. `supabase/migrations/*_surge_keep_draw.sql` sets
 every level's Keep draw to 0 in `private.surge_settings()`. The column stays,
 so a Keep draw can come back by changing that one array.
 
-With no Keep draw:
+The balance pass brought it back, smaller: 400 at Keep level 1, about ×1.55 a
+level, next to Walls of 500 (×1.5 a level) and units that defend with their
+Defense (6 per Pikeman). Without a draw, no simulated routine or
+detour-taking player ever lost a surge in 26 weeks. The first six weeks with
+the pass are in the first row of the table above: players who keep Walls and
+the army up hold; a Keep upgrade raises the draw, so Walls that lag behind it
+break through, mostly partly held. See [Balance](balance.md).
+
+Before the balance pass, with no Keep draw:
 
 - Routine players hold every surge: their frontier stays small, because their
   usual routes become roads in week 3.
@@ -252,11 +261,11 @@ week. Its constants are marked as starting values to calibrate.
 
 The design document's values, the user's decisions, and the placeholders are
 all in `private.surge_settings()`, last replaced in
-`supabase/migrations/*_surge_keep_draw.sql`:
+`supabase/migrations/*_balance_pass.sql`:
 
 | Value | Source | Value |
 | ----- | ------ | ----- |
-| Keep draw by Keep level | The user's decision (was design document 7) | 0 at every level |
+| Keep draw by Keep level | The balance pass (was 0, the user's decision; before that design document 7) | 400, 620, 960, 1,490, 2,310, 3,580, 5,550, 8,600, 13,330, 20,660 |
 | First-surge factor | Design document 7, 16 | 0.5 |
 | Days before Sunday to have a first surge that week | Design document 16 | 5 |
 | Partly held threshold | Design document 7 | Defense ≥ 0.5 × strength |

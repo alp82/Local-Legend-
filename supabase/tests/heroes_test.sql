@@ -153,9 +153,9 @@ select is((private.settle_keep_tax(pg_temp.u(2), pg_temp.t()) ->> 'gold')::numer
 -- Warden: surge defense.
 select private.ensure_economy(pg_temp.u(3));
 select pg_temp.troops(pg_temp.u(3), 100);
-select is((private.surge_numbers(pg_temp.u(3), '2026-12-07') ->> 'defense')::numeric, 100::numeric, '100 Pikemen defend with 100');
+select is((private.surge_numbers(pg_temp.u(3), '2026-12-07') ->> 'defense')::numeric, 600::numeric, '100 Pikemen defend with 600');
 select pg_temp.pick(pg_temp.u(3), 'warden');
-select is((private.surge_numbers(pg_temp.u(3), '2026-12-07') ->> 'defense')::numeric, 110::numeric, 'and with 110 under the Warden');
+select is((private.surge_numbers(pg_temp.u(3), '2026-12-07') ->> 'defense')::numeric, 660::numeric, 'and with 660 under the Warden');
 
 -- Builder: less wood and stone.
 select private.ensure_economy(pg_temp.u(4));

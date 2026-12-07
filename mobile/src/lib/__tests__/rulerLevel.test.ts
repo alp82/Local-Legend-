@@ -6,12 +6,12 @@ import { rules } from '../rules.generated';
 describe('rulerProgress', () => {
   // The same table points the database test checks for private.ruler_level.
   it('matches the XP table at its edges', () => {
-    const levels = [0, 99, 100, 349, 350, 48849, 48850, 1e9].map((xp) => rulerProgress(xp).level);
+    const levels = [0, 99, 100, 299, 300, 41424, 41425, 1e9].map((xp) => rulerProgress(xp).level);
     expect(levels).toEqual([1, 1, 2, 2, 3, 29, 30, 30]);
   });
 
   it('measures progress toward the next level', () => {
-    expect(rulerProgress(175)).toEqual({ level: 2, intoLevel: 75, levelSpan: 250, fraction: 0.3 });
+    expect(rulerProgress(175)).toEqual({ level: 2, intoLevel: 75, levelSpan: 200, fraction: 0.375 });
   });
 
   it('stops at the top level', () => {

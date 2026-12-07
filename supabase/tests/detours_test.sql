@@ -273,7 +273,9 @@ select is(array[private.detour_added_m(80), private.detour_added_m(199.9), priva
 select is(private.economy_rules() -> 'detours' -> 'rewards',
   '{"common": {"gold": 600, "wood": 8, "stone": 8}, "crystal": {"crystal": 3}, "gem": {"gems": 1}}'::jsonb,
   'Rewards come from the sheet''s detour section');
-select is((private.economy_rules() -> 'xp' ->> 'detour')::int, 75, 'A detour pays the sheet''s 75 XP');
+select is((select array[(b -> 'short' ->> 'xp')::int, (b -> 'long' ->> 'xp')::int, (b -> 'expedition' ->> 'xp')::int]
+           from (select private.detour_band_rewards() as b) x),
+  array[50, 100, 150], 'A detour pays 50, 100 or 150 XP by its length');
 
 -- ---------------------------------------------------------------------------
 -- Spots (ingest_detour_area)
@@ -417,9 +419,10 @@ select ok((select bool_and(extensions.st_distance(o.anchor::extensions.geography
 select ok((select bool_and(exists (select 1 from public.detour_spots s where s.id = o.spot_id and extensions.st_equals(s.geom, o.geom)))
            from public.detour_offers o where o.user_id = pg_temp.u(1)),
   'Offers sit exactly at spots');
-select ok((select bool_and(o.reward = private.economy_rules() -> 'detours' -> 'rewards' -> o.reward_kind and o.xp = 75)
+select ok((select bool_and(o.reward = private.detour_reward(o.reward_kind, o.band)
+                           and o.xp = (private.detour_band_rewards() -> o.band ->> 'xp')::numeric)
            from public.detour_offers o where o.user_id = pg_temp.u(1)),
-  'Each offer carries its kind''s reward and 75 XP');
+  'Each offer carries its kind''s reward and XP for its length');
 select is((select array[min(valid_from), max(valid_until)] from public.detour_offers where user_id = pg_temp.u(1)),
   array[pg_temp.lt(pg_temp.tz_a(), -1, '04:00'), pg_temp.lt(pg_temp.tz_a(), 0, '04:00')],
   'Offers are valid from 4 a.m. to 4 a.m. local');

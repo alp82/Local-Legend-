@@ -20,7 +20,7 @@ import { UNIT_THUMBS, UnitScreen } from '@/components/unit-screen';
 import { useKingdom } from '@/hooks/use-kingdom';
 import { useNews } from '@/hooks/use-news';
 import { timeOf } from '@/lib/format';
-import { artTier, formatResources, nextLevel, type Blocker, weeklyRecruits } from '@/lib/kingdom';
+import { artTier, constructionsReady, formatResources, nextLevel, type Blocker, weeklyRecruits } from '@/lib/kingdom';
 import {
   buildBuilding,
   recruitUnits,
@@ -571,7 +571,7 @@ export default function KingdomScreen() {
     SPOTS.map((s) => [s.building, spotState(s.building, k, state.resources, state.rulerLevel, state.ruler?.hero)]),
   ) as Partial<Record<BuildingId, SpotState>>;
   const mist = mistForecast(state.surge);
-  const canBuildToday = k.buildsToday < k.buildsPerDay;
+  const ready = constructionsReady(k);
   const openSpot = open && open !== 'mist' ? states[open] : undefined;
 
   return (
@@ -588,7 +588,7 @@ export default function KingdomScreen() {
         <GameHud economy={state} />
         <View style={styles.pills} pointerEvents="box-none">
           <View style={styles.pill}>
-            <Text style={styles.pillText}>{canBuildToday ? 'A construction is ready today' : `Next construction ${timeOf(k.nextBuildAt)}`}</Text>
+            <Text style={styles.pillText}>{ready ?? `Next construction ${timeOf(k.nextBuildAt)}`}</Text>
           </View>
           <Pressable
             accessibilityRole="button"

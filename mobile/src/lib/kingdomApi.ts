@@ -39,7 +39,10 @@ export type Kingdom = {
   /** Building levels; 0 is an empty plot. */
   buildings: Record<PlotId, number>;
   buildsToday: number;
+  /** Constructions allowed today: 3 on the founding day, 2 from Ruler level 15, otherwise 1. */
   buildsPerDay: number;
+  /** True on the player's first game day, whose extra constructions build the first kingdom. */
+  foundingDay?: boolean;
   /** When the next construction opens (ISO time), or null while one is open today. */
   nextBuildAt: string | null;
   /** Treasury storage caps, or null without a Treasury. */

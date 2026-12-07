@@ -31,16 +31,23 @@ To build a level, all of these must hold:
 | The building isn't at its top level (10, or 7 for the Barracks). | `maxLevel` |
 | The Ruler level is at least the level's Ruler requirement. Keep level N needs Ruler level 3N − 2; other buildings need the same Ruler level as the Keep level they match. | `requiredRulerLevel`, `unlockRulerLevel` |
 | The Keep is at least the level being built. No building can pass the Keep. | `requiredKeepLevel` |
-| No construction yet on this game day. | `construction.buildsPerDay` |
+| Fewer constructions than the day allows (see below). | `private.builds_per_day()` |
 | The balances cover the cost. | `cost` |
 
 The app sends the level the player tapped. If the building already has that
 level, or the level isn't the next one, the server refuses, so a tap on an
 out-of-date screen can't build the level after it.
 
-### One construction a day
+### Constructions a day
 
-A player can build once per game day. Game days start at 4 a.m. in the
+A player can build once per game day (the sheet's `construction.buildsPerDay`),
+three times on the founding day (the game day they signed up), and twice a day
+from Ruler level 15 (the sheet's second builder, `Builder2_Ruler`).
+`private.builds_per_day()` counts them; the founding day's 3 is a placeholder in
+`private.founding_settings()`, from the balance pass (see
+[Balance](balance.md)). The starting resources pay for Walls, a Barracks, and a
+Treasury that day. `get_kingdom` returns `buildsPerDay` and `foundingDay`, and
+the kingdom screen's pill counts the founding day's constructions down. Game days start at 4 a.m. in the
 player's time zone, as described in
 [The game day and time zones](economy.md#the-game-day-and-time-zones). The
 count comes from the server's record of constructions, so restarting or
@@ -56,10 +63,7 @@ kingdom's game day never goes back:
 - **Moving east** (for example, from Los Angeles to Kiritimati) can make the
   next 4 a.m. come sooner, but a day that already built still can't build
   again. Combined with the server accepting a time zone change at most once a
-  day, a player can't build more often than once per game day.
-
-The sheet also has a second builder from Ruler level 15 (`Builder2_Ruler`).
-It isn't applied yet: phase 2 allows one construction a day.
+  day, a player can't build more often than the day allows.
 
 ## Pikemen and Archers
 

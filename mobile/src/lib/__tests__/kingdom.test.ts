@@ -1,6 +1,16 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { affordablePikemen, artTier, formatResources, nextLevel, pikemenCost, shortfall, weeklyPikemen, weeklyRecruits } from '../kingdom';
+import {
+  affordablePikemen,
+  artTier,
+  constructionsReady,
+  formatResources,
+  nextLevel,
+  pikemenCost,
+  shortfall,
+  weeklyPikemen,
+  weeklyRecruits,
+} from '../kingdom';
 import type { Kingdom } from '../kingdomApi';
 import { rules, type Resources } from '../rules.generated';
 
@@ -112,5 +122,19 @@ describe('weeklyRecruits', () => {
     expect(weeklyRecruits('archer', 0)).toBe(0);
     expect(weeklyRecruits('archer', 1)).toBe(unit.recruitsPerWeek);
     expect(weeklyRecruits('archer', 3)).toBe(Math.round(unit.recruitsPerWeek * (1 + 2 * rules.recruitment.barracksBonusPerLevel)));
+  });
+});
+
+describe('constructionsReady', () => {
+  it('counts down the founding day', () => {
+    expect(constructionsReady(kingdom({ foundingDay: true, buildsPerDay: 3 }))).toBe('Founding day: 3 constructions left');
+    expect(constructionsReady(kingdom({ foundingDay: true, buildsPerDay: 3, buildsToday: 2 }))).toBe('Founding day: 1 construction left');
+    expect(constructionsReady(kingdom({ foundingDay: true, buildsPerDay: 3, buildsToday: 3 }))).toBeNull();
+  });
+
+  it('says how many are ready on other days', () => {
+    expect(constructionsReady(kingdom())).toBe('A construction is ready today');
+    expect(constructionsReady(kingdom({ buildsPerDay: 2 }))).toBe('2 constructions ready today');
+    expect(constructionsReady(kingdom({ buildsToday: 1 }))).toBeNull();
   });
 });
