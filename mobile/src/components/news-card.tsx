@@ -66,7 +66,7 @@ export function NewsCard({ item, rulerLevel, onClose }: { item: NewsItem; rulerL
           {item.kind === 'mine' &&
             info && (
               <>
-                <Text style={styles.line}>{info.yieldsLine.replace(/^./, (c) => c.toUpperCase())}</Text>
+                <Text style={styles.line}>{`From tomorrow: +${info.outputPerDay} ${info.produces} every day`}</Text>
                 <Text style={styles.note}>{info.hint}</Text>
               </>
             )}
