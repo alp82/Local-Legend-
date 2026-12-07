@@ -50,8 +50,17 @@ export type Economy = {
     newGroundKm: number;
     newGroundXp: number;
   };
+  /** This game week's walking, Monday to Sunday, and its distance goals. Each goal pays its XP once. */
+  week?: WeekGoals;
   /** Km of walking whose terrain resources wait for the terrain function. */
   pendingTerrainKm: number;
+};
+
+export type WeekGoals = {
+  /** The week's Monday (YYYY-MM-DD). */
+  start: string;
+  km: number;
+  goals: { km: number; xp: number; done: boolean }[];
 };
 
 /** The device's IANA time zone, such as "Europe/Warsaw", or null if the runtime doesn't say. */

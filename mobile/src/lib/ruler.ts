@@ -3,6 +3,7 @@
 // waits for the Ruler (rules.buildings.*.levels[].requiredRulerLevel), so units trained above
 // level 1 come later than their building.
 
+import type { WeekGoals } from './economyApi';
 import { unitPlural } from './units';
 import { type BuildingId, rules, type UnitId } from './rules.generated';
 
@@ -23,6 +24,15 @@ export type Unlock = {
   /** Each entry in one line: "Knights (Stable Lv 3)". */
   items: string[];
 };
+
+/** The week's distance goals in one line: km walked, and the next goal or that all are reached. */
+export function weekGoalLine(week: Pick<WeekGoals, 'km' | 'goals'>): string {
+  const walked = `${(Math.floor(week.km * 10) / 10).toFixed(1)} km this week`;
+  const next = week.goals.find((g) => !g.done);
+  if (!next) return `${walked} · every weekly goal reached`;
+  const left = Math.max(0.1, Math.ceil((next.km - week.km) * 10) / 10);
+  return `${walked} · ${left.toFixed(1)} km to the ${next.km} km goal (+${next.xp} XP)`;
+}
 
 /** Everything the rules unlock at each Ruler level, in level order. */
 export function unlockLadder(): Unlock[] {

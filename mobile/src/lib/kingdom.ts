@@ -56,6 +56,14 @@ function blocker(unlockRulerLevel: number, lvl: Level, cost: Resources, kingdom:
   return missing ? { reason: 'not_enough', missing } : null;
 }
 
+/** What the kingdom's pill says while a construction is open today, or null once the day's are used. */
+export function constructionsReady(kingdom: Kingdom): string | null {
+  const left = kingdom.buildsPerDay - kingdom.buildsToday;
+  if (left <= 0) return null;
+  if (kingdom.foundingDay) return `Founding day: ${left} construction${left === 1 ? '' : 's'} left`;
+  return left === 1 ? 'A construction is ready today' : `${left} constructions ready today`;
+}
+
 /** What's missing to pay `cost`, or null when the balances cover it. */
 export function shortfall(balances: Resources, cost: Resources): Partial<Resources> | null {
   const missing: Partial<Resources> = {};

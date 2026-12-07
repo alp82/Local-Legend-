@@ -37,9 +37,12 @@ appear, one of each tier:
 
 | Tier | Camp | Distance from home | Defense at Keep 1 | Loot at Keep 1 |
 | ---- | ---- | ------------------ | ----------------- | -------------- |
-| 1 | Mist raiders | 300 to 900 m | 45 | 400 gold, 5 wood, 5 stone, 40 XP |
-| 2 | Monster warband | 700 m to 1.6 km | 150 | 900 gold, 12 wood, 12 stone, 1 crystal, 90 XP |
-| 3 | Mist stronghold | 1.2 to 2.5 km | 400 | 2,000 gold, 25 wood, 25 stone, 3 crystal, 1 gem, 200 XP |
+| 1 | Mist raiders | 300 to 900 m | 25 | 80 gold, 2 wood, 2 stone, 15 XP |
+| 2 | Monster warband | 700 m to 1.6 km | 120 | 200 gold, 4 wood, 4 stone, 1 crystal, 35 XP |
+| 3 | Mist stronghold | 1.2 to 2.5 km | 350 | 500 gold, 8 wood, 8 stone, 2 crystal, 1 gem, 80 XP |
+
+The balance pass set these (see [Balance](balance.md)): daily lairs used to pay
+more than half of all gold.
 
 - **Where.** Camps stand at the same public, walkable spots detour offers use
   (landmarks, parks, squares, and footways; see [Detours](detours.md)), on
@@ -52,9 +55,12 @@ appear, one of each tier:
   (`get_kingdom` or `get_army`), from the Keep level at that moment. They
   stay all day; a defeated camp stays on the map, grey, until the next day's
   lairs appear at 4 a.m.
-- **Strength.** Defense × (1 + 0.4 × (Keep level − 1)), and loot ×
-  (1 + 0.25 × (Keep level − 1)): a stronger kingdom draws stronger camps, for
-  better spoils. Gold is rounded to tens.
+- **Strength.** Defense × 1.35^(Keep level − 1), and gold, wood, and stone ×
+  1.2^(Keep level − 1): a stronger kingdom draws stronger camps, for better
+  spoils. Crystal, gems, and XP stay as in the table. Gold is rounded to tens.
+- **The founding week.** In a player's first 7 game days, the raiders' lair
+  never hides a trap or a war host (`private.founding_settings()`), so a new
+  player's first raids can't wipe out their army. Bigger lairs can.
 
 ## Scenarios
 
@@ -213,14 +219,14 @@ later by the job or the next call.
 
 ## Values the sheet doesn't give
 
-Every number on this page is a placeholder in `private.camp_settings()` and
+Every number on this page is a placeholder in `private.camp_settings()`
+(last set in `supabase/migrations/*_balance_pass.sql`) and
 `private.lair_settings()` (the scenarios, their weights, and what each
-Watchtower level shows), until the economy sheet has a camps table. Lairs
-used to be weekly; daily lairs pay up to 7 times as much a week at the same
-tier values, so the tiers likely need tuning: the tiers (distance, Defense,
-loot), the Keep growth (0.4 and 0.25), the spot kinds, the 250 m spacing, the
-unit speeds, the loss formula (0.25, 3%, 25%), the 35% defeat loss, the units
-never lost, and the lead radius (100 m) and bonus (25%).
+Watchtower level shows), until the economy sheet has a camps table: the tiers
+(distance, Defense, loot), the Keep growth (×1.35 and ×1.2), the spot kinds,
+the 250 m spacing, the unit speeds, the loss formula (0.25, 3%, 25%), the 35%
+defeat loss, the units never lost, and the lead radius (100 m) and bonus
+(25%). The founding week's safe lairs are in `private.founding_settings()`.
 
 ## Not done yet
 

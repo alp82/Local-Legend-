@@ -128,19 +128,23 @@ the closest fit from any band.
 
 ### Rewards
 
-The reward comes from the sheet's detour section. Each offer rolls its kind
-from the sheet's shares, the same way for the same player, day, and slot:
+The reward comes from the sheet's detour section, scaled by the offer's
+length. Each offer rolls its kind from the sheet's shares, the same way for the
+same player, day, and slot:
 
-| Kind | Share | Reward |
-| ---- | ----- | ------ |
-| Gem cache | 10% (the Tavern's `gemOfferShare` replaces it) | 1 gem |
-| Crystal vein | 35% | 3 crystal |
-| Supply cache | The rest | 600 gold, 8 wood, and 8 stone |
+| Kind | Share | Short | Long | Expedition |
+| ---- | ----- | ----- | ---- | ---------- |
+| Gem cache | 10% (the Tavern's `gemOfferShare` replaces it) | 1 gem | 1 gem | 2 gems |
+| Crystal vein | 35% | 2 crystal | 3 crystal | 8 crystal |
+| Supply cache | The rest | 300 gold, 4 wood, 4 stone | 600 gold, 8 wood, 8 stone | 1,500 gold, 20 wood, 20 stone |
+| Ruler XP | Every offer | 50 | 100 | 150 |
 
-Every offer also pays 75 Ruler XP, the sheet's `xp.detour`. The design
-document scales detour XP from 50 to 150 by size, but the sheet gives only the
-average, so every offer pays the average. The reward and XP are fixed when the
-offer is made.
+The sheet's rewards are a long offer's. A short one pays half, an expedition
+2.5 times (gold rounded to tens, the rest to whole units), as set by the
+balance pass (see [Balance](balance.md)) in `private.detour_band_rewards()`
+and `private.detour_reward()`. The XP follows the design document's 50 to 150
+by size; the sheet's `xp.detour` (75) is about the average of a short and a
+long offer. The reward and XP are fixed when the offer is made.
 
 ## When offers are made
 
@@ -228,5 +232,4 @@ direction.
 - No offers in parks after dark (design document).
 - Rerolls (Tavern), Lure, Far Sight, and the season pass's extra offer.
 - "On your way to work": offers don't know which route or direction they belong to.
-- Detour XP by size.
 - Real walking routes for the added time.

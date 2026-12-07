@@ -108,14 +108,14 @@ $$;
 -- Costs, XP, and retries (c01, UTC)
 -- ---------------------------------------------------------------------------
 
--- Start: 2,000 gold, 20 wood, 20 stone. Building settles the day's Keep tax
+-- Start: 2,500 gold, 25 wood, 40 stone. Building settles the day's Keep tax
 -- (300) first. Treasury level 1 costs 700 gold, 5 wood, 10 stone, and pays 75 XP.
 select is(pg_temp.build(pg_temp.u(1), 'treasury', 1, 101, '2026-11-16 10:00 UTC') - 'rulerLevel' - 'levelUp',
   '{"ok": true, "duplicate": false, "building": "treasury", "level": 1, "xp": 75,
     "cost": {"gold": 700, "wood": 5, "stone": 10, "crystal": 0, "gems": 0}}'::jsonb,
   'Building pays the level''s cost from the rules and reports its XP');
 select is(pg_temp.bal(pg_temp.u(1)),
-  '{"gold": 1600, "wood": 15, "stone": 10, "crystal": 0, "gems": 0, "xp": 75}'::jsonb,
+  '{"gold": 2100, "wood": 20, "stone": 30, "crystal": 0, "gems": 0, "xp": 75}'::jsonb,
   'Balances drop by the cost and Ruler XP rises by the construction XP');
 select is((select level from public.player_buildings where user_id = pg_temp.u(1) and building = 'treasury'), 1,
   'The Treasury is at level 1');
@@ -125,7 +125,7 @@ select is(pg_temp.build(pg_temp.u(1), 'treasury', 1, 101, '2026-11-16 10:01 UTC'
 select is(pg_temp.build(pg_temp.u(1), 'treasury', 1, 101, '2026-11-17 10:00 UTC') ->> 'duplicate', 'true',
   'A request retried on a later day is still a duplicate');
 select is(pg_temp.bal(pg_temp.u(1)),
-  '{"gold": 1600, "wood": 15, "stone": 10, "crystal": 0, "gems": 0, "xp": 75}'::jsonb,
+  '{"gold": 2100, "wood": 20, "stone": 30, "crystal": 0, "gems": 0, "xp": 75}'::jsonb,
   'Retries spend nothing and pay no XP or tax');
 select is((select count(*)::int from public.kingdom_actions where user_id = pg_temp.u(1)), 1,
   'Retries record no action');
@@ -163,7 +163,7 @@ select is(pg_temp.outcome(pg_temp.build(pg_temp.u(2), 'treasury', 1, 205, '2026-
 select is(pg_temp.outcome(pg_temp.build(pg_temp.u(2), 'treasury', 1, 206, '2026-11-12 04:00 Europe/Warsaw')), 'ok',
   'Warsaw: and again at 04:00');
 select is(pg_temp.bal(pg_temp.u(2)) - 'xp',
-  jsonb_build_object('gold', 12000 + 3 * 300 - 700 - 850 - 700, 'wood', 120 - 4 - 7 - 5, 'stone', 120 - 16 - 10 - 10,
+  jsonb_build_object('gold', 12500 + 3 * 300 - 700 - 850 - 700, 'wood', 125 - 4 - 7 - 5, 'stone', 140 - 16 - 10 - 10,
     'crystal', 0, 'gems', 0),
   'Warsaw: three constructions spent exactly their costs, plus three days of Keep tax');
 
@@ -231,8 +231,8 @@ select is(pg_temp.build(pg_temp.u(6), 'keep', 2, 601, '2026-11-10 12:00 UTC') - 
   'Keep level 2 needs Ruler level 4');
 select is(pg_temp.outcome(pg_temp.build(pg_temp.u(6), 'walls', 1, 602, '2026-11-10 12:00 UTC')), 'ok',
   'Walls level 1 needs only Ruler and Keep level 1');
--- Walls gave 75 XP; top up to exactly Ruler level 4 (750 XP).
-select private.credit(pg_temp.u(6), 'walk', 'test', 0, 0, 0, 0, 0, 750 - 75);
+-- Walls gave 75 XP; top up to exactly Ruler level 4 (600 XP).
+select private.credit(pg_temp.u(6), 'walk', 'test', 0, 0, 0, 0, 0, 600 - 75);
 select is(pg_temp.build(pg_temp.u(6), 'walls', 2, 603, '2026-11-11 12:00 UTC') - 'building',
   '{"ok": false, "reason": "keep_level", "level": 2, "required": 2, "current": 1}'::jsonb,
   'Walls can''t pass the Keep''s level');
@@ -246,13 +246,14 @@ select is(pg_temp.outcome(pg_temp.build(pg_temp.u(6), 'walls', 2, 606, '2026-11-
 select private.credit(pg_temp.u(6), 'walk', 'test', 0, 0, 0, 0, 0, 5000);
 select is(pg_temp.build(pg_temp.u(6), 'walls', 3, 607, '2026-11-13 12:00 UTC') - 'building',
   '{"ok": false, "reason": "keep_level", "level": 3, "required": 3, "current": 2}'::jsonb,
-  'With Ruler level 7, Walls level 3 still waits for the Keep');
+  'With Ruler level 10, Walls level 3 still waits for the Keep');
 insert into public.player_buildings (user_id, building, level) values (pg_temp.u(6), 'barracks', 7);
 select is(pg_temp.outcome(pg_temp.build(pg_temp.u(6), 'barracks', 8, 608, '2026-11-13 12:00 UTC')), 'max_level',
   'Nothing builds past its top level');
 
--- c07: 2,300 gold, 20 wood, 20 stone after the first tax. Barracks level 1
--- takes 10 stone; Walls level 1 needs 16.
+-- c07: 2,800 gold, 25 wood, 40 stone after the first tax, less 20 stone spent
+-- elsewhere. Barracks level 1 takes 10 stone; Walls level 1 needs 16.
+select pg_temp.give(pg_temp.u(7), 0, 0, -20);
 select is(pg_temp.outcome(pg_temp.build(pg_temp.u(7), 'barracks', 1, 701, '2026-11-10 12:00 UTC')), 'ok', 'c07 builds a Barracks');
 select is(pg_temp.build(pg_temp.u(7), 'walls', 1, 702, '2026-11-11 12:00 UTC') - 'building' - 'level',
   '{"ok": false, "reason": "not_enough", "missing": {"stone": 6}}'::jsonb,
@@ -264,16 +265,16 @@ select is((select stone from public.player_economy where user_id = pg_temp.u(7))
 -- ---------------------------------------------------------------------------
 
 select pg_temp.give(pg_temp.u(8), 10000, 100, 0);
-select is(pg_temp.bal(pg_temp.u(8)) ->> 'gold', '12000.000000', 'Without a Treasury, nothing is capped');
+select is(pg_temp.bal(pg_temp.u(8)) ->> 'gold', '12500.000000', 'Without a Treasury, nothing is capped');
 select is(pg_temp.outcome(pg_temp.build(pg_temp.u(8), 'treasury', 1, 801, '2026-11-10 12:00 UTC')), 'ok', 'c08 builds a Treasury');
--- Level 1 caps: 5,000 gold, 60 wood, 60 stone. Now 11,600 gold, 115 wood, 10 stone.
+-- Level 1 caps: 5,000 gold, 60 wood, 60 stone. Now 12,100 gold, 120 wood, 30 stone.
 select pg_temp.give(pg_temp.u(8), 500, 10, 100, 7);
 select is(pg_temp.bal(pg_temp.u(8)) - 'xp',
-  '{"gold": 11600, "wood": 115, "stone": 60, "crystal": 7, "gems": 0}'::jsonb,
+  '{"gold": 12100, "wood": 120, "stone": 60, "crystal": 7, "gems": 0}'::jsonb,
   'With a Treasury, pay fills stone up to its cap, keeps balances saved above a cap, and never caps crystal');
 select is((select details -> 'capped' from public.economy_ledger where user_id = pg_temp.u(8) order by id desc limit 1),
-  '{"gold": 500, "wood": 10, "stone": 50}'::jsonb, 'The ledger records what the Treasury couldn''t hold');
-select private.credit(pg_temp.u(8), 'walk', 'test', -7000, 0, 0, 0, 0, 0);
+  '{"gold": 500, "wood": 10, "stone": 70}'::jsonb, 'The ledger records what the Treasury couldn''t hold');
+select private.credit(pg_temp.u(8), 'walk', 'test', -7500, 0, 0, 0, 0, 0);
 select is(pg_temp.bal(pg_temp.u(8)) ->> 'gold', '4600.000000', 'Spending is never capped');
 select pg_temp.give(pg_temp.u(8), 1000, 0, 0);
 select is(pg_temp.bal(pg_temp.u(8)) ->> 'gold', '5000.000000', 'Pay fills gold up to the cap exactly');
@@ -319,14 +320,14 @@ select is(pg_temp.recruit(pg_temp.u(10), 10, 1003, '2026-11-11 13:00 Europe/Wars
   '{"ok": true, "duplicate": false, "unit": "pikeman", "count": 10, "garrison": 10,
     "cost": {"gold": 600, "wood": 0, "stone": 0, "crystal": 0, "gems": 0}}'::jsonb,
   'Recruiting 10 Pikemen costs 600 gold');
--- 7,000 gold, plus two days of tax, minus 850 for the Barracks, is 6,750.
-select is((pg_temp.bal(pg_temp.u(10)) ->> 'gold')::numeric, 6750.0 - 600, 'Recruiting spent the gold');
+-- 7,500 gold, plus two days of tax, minus 850 for the Barracks, is 7,250.
+select is((pg_temp.bal(pg_temp.u(10)) ->> 'gold')::numeric, 7250.0 - 600, 'Recruiting spent the gold');
 select is(pg_temp.recruit(pg_temp.u(10), 10, 1003, '2026-11-11 13:05 Europe/Warsaw') ->> 'duplicate', 'true',
   'A retried recruitment returns the first result as a duplicate');
 select is(
   array[(pg_temp.bal(pg_temp.u(10)) ->> 'gold')::numeric,
         (select count from public.player_garrison where user_id = pg_temp.u(10) and unit = 'pikeman')::numeric],
-  array[6150, 10]::numeric[],
+  array[6650, 10]::numeric[],
   'A retried recruitment spends nothing and adds no Pikemen');
 select is(pg_temp.recruit(pg_temp.u(10), 5, 1004, '2026-11-12 12:00 Europe/Warsaw') - 'unit',
   '{"ok": false, "reason": "not_enough_recruits", "available": 4}'::jsonb,
@@ -377,6 +378,8 @@ select is((select count from public.player_garrison where user_id = pg_temp.u(11
 -- The public API: what the app calls after a restart (c13)
 -- ---------------------------------------------------------------------------
 
+-- c13 signed up long ago, so its founding day (3 constructions) is past.
+update auth.users set created_at = '2026-01-01 12:00 UTC' where id = pg_temp.u(13);
 select pg_temp.act_as(pg_temp.u(13));
 select is(public.get_kingdom('Europe/Warsaw') -> 'kingdom' -> 'buildings',
   '{"keep": 1, "treasury": 0, "walls": 0, "barracks": 0, "archeryRange": 0, "watchtower": 0, "tavern": 0}'::jsonb, 'A new kingdom has only the Keep, at level 1');
@@ -388,7 +391,7 @@ select is(
   'Reloading the kingdom shows the day''s construction as used');
 select is(public.build_building('barracks', 1, pg_temp.r(1302)) ->> 'reason', 'daily_limit',
   'A second construction after a reload still fails');
-select is(public.build_building('walls', 1, pg_temp.r(1301)) -> 'economy' -> 'resources' ->> 'gold', '1600',
+select is(public.build_building('walls', 1, pg_temp.r(1301)) -> 'economy' -> 'resources' ->> 'gold', '2100',
   'A retried request after a reload returns the balances once spent');
 select set_config('role', 'postgres', true);
 

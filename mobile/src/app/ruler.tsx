@@ -34,7 +34,7 @@ import { useKingdom } from '@/hooks/use-kingdom';
 import { useRuler } from '@/hooks/use-ruler';
 import { HEROES, type HeroId, rulerTitle } from '@/lib/heroes';
 import { PLOTS } from '@/lib/kingdomApi';
-import { nextUnlocks, type UnlockArt } from '@/lib/ruler';
+import { nextUnlocks, type UnlockArt, weekGoalLine } from '@/lib/ruler';
 import { rulerProgress } from '@/lib/rulerLevel';
 import { rules, type UnitId } from '@/lib/rules.generated';
 import { fetchTerritory } from '@/lib/territoryApi';
@@ -221,6 +221,7 @@ export default function RulerScreen() {
             <Tile tone="walk" label="New ground" value={km(today.newGroundKm)} note={`+${fmt.format(Math.round(today.newGroundXp))} XP`} />
             <Tile tone="walk" label="Own land" value={km(today.usualPaidKm)} note={`of ${km(today.usualCapKm)} paid`} />
           </View>
+          {state.week && <Text style={[styles.body, styles.weekGoal]}>{weekGoalLine(state.week)}</Text>}
         </Section>
 
         <Section title="This Sunday's surge" theme="surge">
@@ -592,6 +593,7 @@ const styles = StyleSheet.create({
   tileNote: { color: UI.muted, fontSize: 11, fontWeight: '600' },
   inkNote: { color: '#6B5433' },
   body: { color: UI.text, fontSize: 14, fontWeight: '600' },
+  weekGoal: { marginTop: 10, textAlign: 'center' },
   surge: { gap: 8, alignItems: 'stretch' },
   vsRow: { alignItems: 'center', gap: 8 },
   vs: { color: LAVENDER, fontFamily: SERIF, fontSize: 16, fontWeight: '700', fontStyle: 'italic' },

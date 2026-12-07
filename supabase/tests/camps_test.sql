@@ -25,6 +25,32 @@ as $$
     '[4, 3, 3, 2, 2, 1, 1, 1]'::jsonb
 $$;
 
+-- The tiers before the balance pass (docs/balance.md), which the numbers below
+-- were worked out with. Defense and loot still compound with the Keep.
+create or replace function private.camp_settings(
+  out tiers jsonb, out keep_defense_growth numeric, out keep_loot_growth numeric, out spot_kinds text[],
+  out min_apart_m numeric, out unit_speed_kmh jsonb, out win_loss_scale numeric, out win_loss_min numeric,
+  out win_loss_max numeric, out defeat_loss numeric, out never_lost text[], out lead_radius_m numeric, out lead_bonus numeric)
+language sql
+immutable
+set search_path = ''
+as $$
+  select
+    '[{"tier": 1, "kind": "raiders", "minM": 300, "maxM": 900, "defense": 45,
+       "loot": {"gold": 400, "wood": 5, "stone": 5, "crystal": 0, "gems": 0, "xp": 40}},
+      {"tier": 2, "kind": "warband", "minM": 700, "maxM": 1600, "defense": 150,
+       "loot": {"gold": 900, "wood": 12, "stone": 12, "crystal": 1, "gems": 0, "xp": 90}},
+      {"tier": 3, "kind": "stronghold", "minM": 1200, "maxM": 2500, "defense": 400,
+       "loot": {"gold": 2000, "wood": 25, "stone": 25, "crystal": 3, "gems": 1, "xp": 200}}]'::jsonb,
+    0.4, 0.25,
+    array['place', 'park', 'square', 'path'],
+    250,
+    '{"pikeman": 4, "archer": 4, "knight": 8, "battlemage": 4, "angel": 12}'::jsonb,
+    0.25, 0.03, 0.25, 0.35,
+    array['archer'],
+    100, 0.25
+$$;
+
 insert into auth.users (id, aud, role, is_anonymous)
 select ('e1000000-0000-0000-0000-0000000000' || lpad(i::text, 2, '0'))::uuid, 'authenticated', 'authenticated', true
 from generate_series(1, 6) as i;
@@ -169,7 +195,7 @@ select is((select count(*)::int from public.mist_camps where user_id = pg_temp.u
 insert into public.player_buildings (user_id, building, level) values (pg_temp.u(1), 'keep', 3);
 select private.ensure_camps(pg_temp.u(1), pg_temp.t(24 * 60));
 select is((select array_agg(defense order by tier) from public.mist_camps where user_id = pg_temp.u(1) and day = '2026-12-10'),
-  array[81, 270, 720]::numeric[], 'The next day''s lairs are placed anew, stronger with a Keep at level 3');
+  array[88, 294, 784]::numeric[], 'The next day''s lairs are placed anew, stronger with a Keep at level 3 (1.4 squared)');
 delete from public.mist_camps where user_id = pg_temp.u(1) and day = '2026-12-10';
 delete from public.player_buildings where user_id = pg_temp.u(1);
 
@@ -202,7 +228,7 @@ select is((private.send_army(pg_temp.u(1), (pg_temp.camp(pg_temp.u(1), 1)).id, '
   'true', 'A retried request returns the same march');
 select is(pg_temp.outcome(private.send_army(pg_temp.u(1), (pg_temp.camp(pg_temp.u(1), 2)).id, '{"archer": 5}', pg_temp.r(6), pg_temp.t(2))),
   'army_away', 'One march at a time');
-select is((private.surge_numbers(pg_temp.u(1), '2026-12-07') ->> 'garrisonPower')::numeric, 30::numeric,
+select is((private.surge_numbers(pg_temp.u(1), '2026-12-07') ->> 'garrisonPower')::numeric, 100::numeric,
   'Units on the march don''t defend against a surge: only the 10 Archers count');
 
 -- ---------------------------------------------------------------------------
@@ -267,7 +293,7 @@ select pg_temp.troops(pg_temp.u(3), 'pikeman', 30);
 select private.send_army(pg_temp.u(3), (pg_temp.camp(pg_temp.u(3), 1)).id, '{"pikeman": 30}', pg_temp.r(30), '2026-12-13 03:00 UTC');
 select private.settle_surge(pg_temp.u(3), '2026-12-14 05:00 UTC');
 select is((select (numbers ->> 'garrisonPower')::numeric from public.surge_results where user_id = pg_temp.u(3) and week = '2026-12-07'),
-  26::numeric, 'The army came home before the surge was due, so its 26 survivors defend');
+  156::numeric, 'The army came home before the surge was due, so its 26 survivors defend (6 each)');
 
 -- ---------------------------------------------------------------------------
 -- Privileges (e04, 30 km east)

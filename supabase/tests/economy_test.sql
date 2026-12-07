@@ -169,13 +169,13 @@ $$;
 -- ---------------------------------------------------------------------------
 
 select is(private.economy_rules() -> 'startingResources',
-  '{"gold": 2000, "wood": 20, "stone": 20, "crystal": 0, "gems": 0}'::jsonb,
+  '{"gold": 2500, "wood": 25, "stone": 40, "crystal": 0, "gems": 0}'::jsonb,
   'SQL rules carry the starting resources from the sheet');
 select is((private.economy_rules() ->> 'dailyResetHour')::int, 4, 'Days reset at 4 a.m.');
 
 -- XP table and bands.
-select is(array[private.ruler_level(0), private.ruler_level(99), private.ruler_level(100), private.ruler_level(349),
-                private.ruler_level(350), private.ruler_level(48849), private.ruler_level(48850), private.ruler_level(1e9)],
+select is(array[private.ruler_level(0), private.ruler_level(99), private.ruler_level(100), private.ruler_level(299),
+                private.ruler_level(300), private.ruler_level(41424), private.ruler_level(41425), private.ruler_level(1e9)],
   array[1, 1, 2, 2, 3, 29, 30, 30], 'Ruler levels follow the XP table, capped at level 30');
 select is(array[
     private.new_ground_xp_upto(0, private.economy_rules() -> 'xp' -> 'newGround' -> 'bands'),
@@ -200,8 +200,8 @@ select is(
 -- ---------------------------------------------------------------------------
 
 select is(pg_temp.economy_as('e0000000-0000-0000-0000-000000000001', 'Europe/Warsaw') -> 'resources',
-  '{"gold": 2300, "wood": 20, "stone": 20, "crystal": 0, "gems": 0}'::jsonb,
-  'A new player starts with 2,000 gold, 20 wood, and 20 stone, plus the first Keep tax (300)');
+  '{"gold": 2800, "wood": 25, "stone": 40, "crystal": 0, "gems": 0}'::jsonb,
+  'A new player starts with 2,500 gold, 25 wood, and 40 stone, plus the first Keep tax (300)');
 
 create temp table snap (name text primary key, v jsonb);
 insert into snap values ('e01_before_walk', pg_temp.bal('e0000000-0000-0000-0000-000000000001'));
@@ -310,8 +310,8 @@ select is(pg_temp.delta('e0000000-0000-0000-0000-000000000001', (select v from s
     'gold', 100 * pg_temp.path_km('e0000000-0000-0000-0000-000000000001', 'e01-s2'),
     'wood', 5 * pg_temp.path_km('e0000000-0000-0000-0000-000000000001', 'e01-s2'),
     'stone', 0, 'crystal', 0, 'gems', 0,
-    'xp', 15 * pg_temp.path_km('e0000000-0000-0000-0000-000000000001', 'e01-s2')),
-  'A usual route through a park pays 100 gold, 5 wood, and 15 XP per km walked, at once');
+    'xp', 20 * pg_temp.path_km('e0000000-0000-0000-0000-000000000001', 'e01-s2')),
+  'A usual route through a park pays 100 gold, 5 wood, and 20 XP per km walked, at once');
 select ok(pg_temp.path_km('e0000000-0000-0000-0000-000000000001', 'e01-s2') between 0.98 and 1.0,
   'The usual route is the 994 m walked');
 
@@ -340,11 +340,11 @@ select is(
   (select jsonb_build_object('usualKm', usual_km, 'usualPaidKm', usual_paid_km, 'usualXp', usual_xp)
    from public.economy_days
    where user_id = 'e0000000-0000-0000-0000-000000000002' and game_day = (now() at time zone 'America/New_York')::date - 2),
-  jsonb_build_object('usualKm', pg_temp.path_km('e0000000-0000-0000-0000-000000000002', 'e02-b'), 'usualPaidKm', 5.000000, 'usualXp', 75.000000),
-  'Usual routes pay for at most 5 km and 75 XP a day');
+  jsonb_build_object('usualKm', pg_temp.path_km('e0000000-0000-0000-0000-000000000002', 'e02-b'), 'usualPaidKm', 5.000000, 'usualXp', 100.000000),
+  'Usual routes pay for at most 5 km and 100 XP a day');
 select is(pg_temp.delta('e0000000-0000-0000-0000-000000000002', (select v from snap where name = 'e02_before_usual')),
-  '{"gold": 500, "wood": 0, "stone": 0, "crystal": 0, "gems": 0, "xp": 75}'::jsonb,
-  'The capped day pays 500 gold and 75 XP; terrain waits');
+  '{"gold": 500, "wood": 0, "stone": 0, "crystal": 0, "gems": 0, "xp": 100}'::jsonb,
+  'The capped day pays 500 gold and 100 XP; terrain waits');
 select is((select sum(km) from public.terrain_pending where user_id = 'e0000000-0000-0000-0000-000000000002' and kind = 'usual'),
   5.000000, 'Only the paid 5 km wait for terrain');
 
@@ -363,7 +363,7 @@ select ok(pg_temp.close_as('e0000000-0000-0000-0000-000000000002', 'e02-d') is n
 select is(pg_temp.delta('e0000000-0000-0000-0000-000000000002', (select v from snap where name = 'e02_capped')),
   jsonb_build_object('gold', 100 * pg_temp.path_km('e0000000-0000-0000-0000-000000000002', 'e02-d'),
     'wood', 0, 'stone', 0, 'crystal', 0, 'gems', 0,
-    'xp', 15 * pg_temp.path_km('e0000000-0000-0000-0000-000000000002', 'e02-d')),
+    'xp', 20 * pg_temp.path_km('e0000000-0000-0000-0000-000000000002', 'e02-d')),
   'The next day pays again');
 
 -- ---------------------------------------------------------------------------
@@ -472,14 +472,14 @@ select is((select first -> 'keepTaxPaid' from e11), '{"days": 1, "gold": 300}'::
 select is(pg_temp.economy_as('e0000000-0000-0000-0000-000000000011', 'Asia/Kolkata') -> 'keepTaxPaid',
   '{"days": 0, "gold": 0}'::jsonb, 'A second call the same day pays nothing');
 select is((select first ->> 'timeZone' from e11), 'Asia/Kolkata', 'The first time zone is accepted');
-select is(pg_temp.economy_as('e0000000-0000-0000-0000-000000000011', 'Europe/Lisbon') - array['resources', 'tradeTickets', 'rulerXp', 'rulerLevel', 'gameDay', 'keepTaxPaidThrough', 'today', 'pendingTerrainKm', 'keepTaxPaid', 'ruler'],
+select is(pg_temp.economy_as('e0000000-0000-0000-0000-000000000011', 'Europe/Lisbon') - array['resources', 'tradeTickets', 'rulerXp', 'rulerLevel', 'gameDay', 'keepTaxPaidThrough', 'today', 'week', 'pendingTerrainKm', 'keepTaxPaid', 'ruler'],
   '{"timeZone": "Asia/Kolkata", "timeZoneAccepted": false}'::jsonb, 'A change within 24 hours is ignored');
 select is(pg_temp.economy_as('e0000000-0000-0000-0000-000000000011', 'Not/AZone') ->> 'timeZoneAccepted',
   'false', 'An unknown time zone is ignored');
 update public.player_economy set time_zone_set_at = now() - interval '25 hours' where user_id = 'e0000000-0000-0000-0000-000000000011';
 select is(pg_temp.economy_as('e0000000-0000-0000-0000-000000000011', 'Europe/Lisbon') ->> 'timeZone',
   'Europe/Lisbon', 'A change after 24 hours is accepted');
-select is((select first -> 'resources' from e11), '{"gold": 2300, "wood": 20, "stone": 20, "crystal": 0, "gems": 0}'::jsonb,
+select is((select first -> 'resources' from e11), '{"gold": 2800, "wood": 25, "stone": 40, "crystal": 0, "gems": 0}'::jsonb,
   'Resources are whole numbers');
 select is((select first ->> 'rulerLevel' from e11)::int, 1, 'A new player is Ruler level 1');
 

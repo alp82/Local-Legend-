@@ -261,9 +261,9 @@ export const rules: Rules = {
   "source": "Local Legend_Economy.xlsx",
   "dailyResetHour": 4,
   "startingResources": {
-    "gold": 2000,
-    "wood": 20,
-    "stone": 20,
+    "gold": 2500,
+    "wood": 25,
+    "stone": 40,
     "crystal": 0,
     "gems": 0
   },
@@ -663,7 +663,7 @@ export const rules: Rules = {
           "requiredKeepLevel": 1,
           "requiredRulerLevel": 1,
           "effects": {
-            "defense": 150
+            "defense": 500
           }
         },
         {
@@ -679,7 +679,7 @@ export const rules: Rules = {
           "requiredKeepLevel": 2,
           "requiredRulerLevel": 4,
           "effects": {
-            "defense": 230
+            "defense": 750
           }
         },
         {
@@ -695,7 +695,7 @@ export const rules: Rules = {
           "requiredKeepLevel": 3,
           "requiredRulerLevel": 7,
           "effects": {
-            "defense": 340
+            "defense": 1130
           }
         },
         {
@@ -711,7 +711,7 @@ export const rules: Rules = {
           "requiredKeepLevel": 4,
           "requiredRulerLevel": 10,
           "effects": {
-            "defense": 510
+            "defense": 1690
           }
         },
         {
@@ -727,7 +727,7 @@ export const rules: Rules = {
           "requiredKeepLevel": 5,
           "requiredRulerLevel": 13,
           "effects": {
-            "defense": 760
+            "defense": 2530
           }
         },
         {
@@ -743,7 +743,7 @@ export const rules: Rules = {
           "requiredKeepLevel": 6,
           "requiredRulerLevel": 16,
           "effects": {
-            "defense": 1140
+            "defense": 3800
           }
         },
         {
@@ -759,7 +759,7 @@ export const rules: Rules = {
           "requiredKeepLevel": 7,
           "requiredRulerLevel": 19,
           "effects": {
-            "defense": 1710
+            "defense": 5700
           }
         },
         {
@@ -775,7 +775,7 @@ export const rules: Rules = {
           "requiredKeepLevel": 8,
           "requiredRulerLevel": 22,
           "effects": {
-            "defense": 2560
+            "defense": 8540
           }
         },
         {
@@ -791,7 +791,7 @@ export const rules: Rules = {
           "requiredKeepLevel": 9,
           "requiredRulerLevel": 25,
           "effects": {
-            "defense": 3840
+            "defense": 12810
           }
         },
         {
@@ -807,7 +807,7 @@ export const rules: Rules = {
           "requiredKeepLevel": 10,
           "requiredRulerLevel": 28,
           "effects": {
-            "defense": 5770
+            "defense": 19220
           }
         }
       ]
@@ -1802,7 +1802,7 @@ export const rules: Rules = {
             "constructionXp": 75,
             "requiredKeepLevel": 1,
             "requiredRulerLevel": 3,
-            "outputPerDay": 200
+            "outputPerDay": 150
           },
           {
             "level": 2,
@@ -1816,7 +1816,7 @@ export const rules: Rules = {
             "constructionXp": 90,
             "requiredKeepLevel": 2,
             "requiredRulerLevel": 4,
-            "outputPerDay": 300
+            "outputPerDay": 225
           },
           {
             "level": 3,
@@ -1830,7 +1830,7 @@ export const rules: Rules = {
             "constructionXp": 105,
             "requiredKeepLevel": 3,
             "requiredRulerLevel": 7,
-            "outputPerDay": 400
+            "outputPerDay": 300
           },
           {
             "level": 4,
@@ -1844,7 +1844,7 @@ export const rules: Rules = {
             "constructionXp": 120,
             "requiredKeepLevel": 4,
             "requiredRulerLevel": 10,
-            "outputPerDay": 500
+            "outputPerDay": 375
           },
           {
             "level": 5,
@@ -1858,7 +1858,7 @@ export const rules: Rules = {
             "constructionXp": 135,
             "requiredKeepLevel": 5,
             "requiredRulerLevel": 13,
-            "outputPerDay": 600
+            "outputPerDay": 450
           }
         ]
       },
@@ -2116,7 +2116,7 @@ export const rules: Rules = {
         "crystal": 0,
         "gems": 0
       },
-      "power": 1,
+      "power": 6,
       "attack": 2,
       "defense": 6
     },
@@ -2133,7 +2133,7 @@ export const rules: Rules = {
         "crystal": 0,
         "gems": 0
       },
-      "power": 3,
+      "power": 10,
       "attack": 14,
       "defense": 10
     },
@@ -2150,7 +2150,7 @@ export const rules: Rules = {
         "crystal": 0,
         "gems": 0
       },
-      "power": 8,
+      "power": 20,
       "attack": 44,
       "defense": 20
     },
@@ -2167,7 +2167,7 @@ export const rules: Rules = {
         "crystal": 1,
         "gems": 0
       },
-      "power": 15,
+      "power": 70,
       "attack": 50,
       "defense": 70
     },
@@ -2184,7 +2184,7 @@ export const rules: Rules = {
         "crystal": 0,
         "gems": 2
       },
-      "power": 60,
+      "power": 220,
       "attack": 260,
       "defense": 220
     }
@@ -2335,8 +2335,8 @@ export const rules: Rules = {
   },
   "xp": {
     "usualRoutes": {
-      "perKm": 15,
-      "dailyCap": 75
+      "perKm": 20,
+      "dailyCap": 100
     },
     "newGround": {
       "bands": [
@@ -2394,143 +2394,143 @@ export const rules: Rules = {
       },
       {
         "level": 3,
-        "xp": 250,
-        "totalXp": 350
+        "xp": 200,
+        "totalXp": 300
       },
       {
         "level": 4,
-        "xp": 400,
-        "totalXp": 750
+        "xp": 300,
+        "totalXp": 600
       },
       {
         "level": 5,
-        "xp": 600,
-        "totalXp": 1350
+        "xp": 450,
+        "totalXp": 1050
       },
       {
         "level": 6,
-        "xp": 700,
-        "totalXp": 2050
+        "xp": 595,
+        "totalXp": 1645
       },
       {
         "level": 7,
-        "xp": 800,
-        "totalXp": 2850
+        "xp": 680,
+        "totalXp": 2325
       },
       {
         "level": 8,
-        "xp": 900,
-        "totalXp": 3750
+        "xp": 765,
+        "totalXp": 3090
       },
       {
         "level": 9,
-        "xp": 1000,
-        "totalXp": 4750
+        "xp": 850,
+        "totalXp": 3940
       },
       {
         "level": 10,
-        "xp": 1100,
-        "totalXp": 5850
+        "xp": 935,
+        "totalXp": 4875
       },
       {
         "level": 11,
-        "xp": 1200,
-        "totalXp": 7050
+        "xp": 1020,
+        "totalXp": 5895
       },
       {
         "level": 12,
-        "xp": 1300,
-        "totalXp": 8350
+        "xp": 1105,
+        "totalXp": 7000
       },
       {
         "level": 13,
-        "xp": 1400,
-        "totalXp": 9750
+        "xp": 1190,
+        "totalXp": 8190
       },
       {
         "level": 14,
-        "xp": 1500,
-        "totalXp": 11250
+        "xp": 1275,
+        "totalXp": 9465
       },
       {
         "level": 15,
-        "xp": 1600,
-        "totalXp": 12850
+        "xp": 1360,
+        "totalXp": 10825
       },
       {
         "level": 16,
-        "xp": 1700,
-        "totalXp": 14550
+        "xp": 1445,
+        "totalXp": 12270
       },
       {
         "level": 17,
-        "xp": 1800,
-        "totalXp": 16350
+        "xp": 1530,
+        "totalXp": 13800
       },
       {
         "level": 18,
-        "xp": 1900,
-        "totalXp": 18250
+        "xp": 1615,
+        "totalXp": 15415
       },
       {
         "level": 19,
-        "xp": 2000,
-        "totalXp": 20250
+        "xp": 1700,
+        "totalXp": 17115
       },
       {
         "level": 20,
-        "xp": 2100,
-        "totalXp": 22350
+        "xp": 1785,
+        "totalXp": 18900
       },
       {
         "level": 21,
-        "xp": 2200,
-        "totalXp": 24550
+        "xp": 1870,
+        "totalXp": 20770
       },
       {
         "level": 22,
-        "xp": 2300,
-        "totalXp": 26850
+        "xp": 1955,
+        "totalXp": 22725
       },
       {
         "level": 23,
-        "xp": 2400,
-        "totalXp": 29250
+        "xp": 2040,
+        "totalXp": 24765
       },
       {
         "level": 24,
-        "xp": 2500,
-        "totalXp": 31750
+        "xp": 2125,
+        "totalXp": 26890
       },
       {
         "level": 25,
-        "xp": 2600,
-        "totalXp": 34350
+        "xp": 2210,
+        "totalXp": 29100
       },
       {
         "level": 26,
-        "xp": 2700,
-        "totalXp": 37050
+        "xp": 2295,
+        "totalXp": 31395
       },
       {
         "level": 27,
-        "xp": 2800,
-        "totalXp": 39850
+        "xp": 2380,
+        "totalXp": 33775
       },
       {
         "level": 28,
-        "xp": 2900,
-        "totalXp": 42750
+        "xp": 2465,
+        "totalXp": 36240
       },
       {
         "level": 29,
-        "xp": 3000,
-        "totalXp": 45750
+        "xp": 2550,
+        "totalXp": 38790
       },
       {
         "level": 30,
-        "xp": 3100,
-        "totalXp": 48850
+        "xp": 2635,
+        "totalXp": 41425
       }
     ]
   },
@@ -2538,7 +2538,7 @@ export const rules: Rules = {
     "strengthPerFrontierKm": 10,
     "seasonPressure": {
       "start": 1,
-      "end": 2
+      "end": 1.5
     },
     "fadedLand": {
       "afterDays": 30,
