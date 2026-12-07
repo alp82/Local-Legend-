@@ -1,6 +1,7 @@
 // Mines on the map: which game mine a map site is, and what its card says. The rules
-// (lib/rules.generated.ts) hold the costs and daily output; the server can't build mines yet,
-// so the card says the mine gives nothing now, what it would give once built, and how to get there.
+// (lib/rules.generated.ts) hold the costs and daily output. A captured mine produces its level 1
+// output every day (the server pays it with the Keep tax); upgrading it for more comes later, so
+// the card says what it makes now, what level 2 would make and cost, and how to get there.
 
 import { type MineId, type ResourceId, type Resources, rules } from './rules.generated';
 
@@ -16,17 +17,18 @@ export function mineForSite(subtype: string): MineId | null {
 }
 
 export const MINE_BLURBS: Record<MineId, string> = {
-  sawmill: 'Saws wood from the trees around it. Visit it once a week to keep it running.',
-  quarry: 'Cuts stone from the busy blocks around it. Visit it once a week to keep it running.',
-  goldMine: 'Digs gold from a busy street. Visit it once a week to keep it running.',
+  sawmill: 'Saws wood from the trees around it.',
+  quarry: 'Cuts stone from the busy blocks around it.',
+  goldMine: 'Digs gold from a busy street.',
 };
 
 /**
  * Capturing a mine (its land becoming the player's) pays once: this many days of its level 1
- * output, and this much XP. The server's own values are private.mine_capture_settings() in
- * supabase/migrations/*_mine_capture.sql; keep the two the same.
+ * output, and this much XP; after that it produces every day. The server's own values are
+ * private.mine_capture_settings() (latest in supabase/migrations/*_mines_produce.sql); keep the
+ * two the same.
  */
-export const MINE_CAPTURE_DAYS = 5;
+export const MINE_CAPTURE_DAYS = 2;
 export const MINE_CAPTURE_XP = 30;
 
 /** What capturing this mine pays: its resource and XP. */
@@ -38,11 +40,13 @@ export function captureReward(id: MineId): { resource: ResourceId; amount: numbe
 export type MineCardInfo = {
   name: string;
   produces: ResourceId;
+  /** What it makes a day now (level 1), once it's the player's. */
   outputPerDay: number;
-  cost: Resources;
-  xp: number;
+  /** Level 2's cost and XP, for a mine of the player's; none for one under the Mist. */
+  cost?: Resources;
+  xp?: number;
   levelLine: string;
-  /** "Once built: +3 stone a day · now: nothing", so it's clear the mine gives nothing yet. */
+  /** "+3 stone a day · Lv. 2: +5", or "Once yours: +3 stone a day". */
   yieldsLine: string;
   /** The button: why it can't be pressed. */
   actionLabel: string;
@@ -58,6 +62,7 @@ export type MineCardInfo = {
 export function mineCard(id: MineId, owned: boolean, rulerLevel: number): MineCardInfo {
   const mine = rules.mines.types[id];
   const first = mine.levels[0];
+  const second = mine.levels[1];
   const unlock = rules.mines.unlockRulerLevel;
   const capture = captureReward(id);
   const paid = `+${capture.amount} ${capture.resource}, +${capture.xp} XP`;
@@ -67,24 +72,26 @@ export function mineCard(id: MineId, owned: boolean, rulerLevel: number): MineCa
   if (!owned) {
     levelLine = 'Under the Mist';
     actionLabel = 'Walk there first';
-    hint = 'Walk around it to make its land yours.';
+    hint = `Walk around it to make its land yours. Then it makes ${first.outputPerDay} ${mine.produces} every day.`;
   } else if (rulerLevel < unlock) {
-    levelLine = `Yours · locked until Ruler Lv. ${unlock}`;
-    actionLabel = `Build at Ruler Lv. ${unlock}`;
-    hint = `Its daily output starts once it's built, and mines can be built from Ruler level ${unlock}. You're level ${rulerLevel}.`;
+    levelLine = `Yours · Lv. 1 · Lv. 2 at Ruler Lv. ${unlock}`;
+    actionLabel = `Upgrade at Ruler Lv. ${unlock}`;
+    hint = `It pays into your treasury every day, from the day after you captured it. Upgrading mines unlocks at Ruler level ${unlock}; you're level ${rulerLevel}.`;
   } else {
-    levelLine = 'Yours · not built yet';
-    actionLabel = 'Build · coming soon';
-    hint = "Its daily output starts once it's built. Building mines comes in a later update.";
+    levelLine = 'Yours · Lv. 1';
+    actionLabel = 'Upgrade · coming soon';
+    hint = 'It pays into your treasury every day, from the day after you captured it. Upgrading mines comes in a later update.';
   }
   return {
     name: mine.name,
     produces: mine.produces,
     outputPerDay: first.outputPerDay,
-    cost: first.cost,
-    xp: first.constructionXp,
+    cost: owned && second ? second.cost : undefined,
+    xp: owned && second ? second.constructionXp : undefined,
     levelLine,
-    yieldsLine: `Once built: +${first.outputPerDay} ${mine.produces} a day · now: nothing`,
+    yieldsLine: owned
+      ? `+${first.outputPerDay} ${mine.produces} a day${second ? ` · Lv. 2: +${second.outputPerDay}` : ''}`
+      : `Once yours: +${first.outputPerDay} ${mine.produces} a day`,
     actionLabel,
     captureLine: owned ? `Captured: ${paid}, paid once` : `Capture it: ${paid}, once`,
     hint,

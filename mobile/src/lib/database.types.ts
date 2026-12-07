@@ -422,6 +422,7 @@ export type Database = {
           gems: number;
           gold: number;
           keep_tax_paid_through: string | null;
+          mines_paid_through: string | null;
           ruler_xp: number;
           stone: number;
           time_zone: string;
@@ -438,6 +439,7 @@ export type Database = {
           gems: number;
           gold: number;
           keep_tax_paid_through?: string | null;
+          mines_paid_through?: string | null;
           ruler_xp?: number;
           stone: number;
           time_zone?: string;
@@ -453,6 +455,7 @@ export type Database = {
           gems?: number;
           gold?: number;
           keep_tax_paid_through?: string | null;
+          mines_paid_through?: string | null;
           ruler_xp?: number;
           stone?: number;
           time_zone?: string;
