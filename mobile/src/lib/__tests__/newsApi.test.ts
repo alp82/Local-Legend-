@@ -22,4 +22,28 @@ describe('pickNews', () => {
     expect(pickNews(NEWS, ['chest:7', 'chest:3']).show.map((i) => i.id)).toEqual(['mine:quarry:1:a']);
     expect(pickNews(NEWS, ['chest:7', 'chest:3']).seen).toEqual(['chest:7', 'mine:mine:quarry:1:a']);
   });
+
+  const SCOUT = {
+    id: 12,
+    direction: 'W' as const,
+    rangeM: 1000,
+    departedAt: '2026-12-09T11:50:00Z',
+    returnAt: '2026-12-09T12:20:00Z',
+    back: true,
+    result: { lost: false, camps: [], mines: [], found: { gold: 80, crystal: 0 } },
+    at: '2026-12-09T12:20:00Z',
+  };
+  const WITH_SCOUT: News = { ...NEWS, scouts: [SCOUT] };
+
+  it('announces a scout back with their report', () => {
+    expect(pickNews(WITH_SCOUT, ['chest:7', 'mine:mine:quarry:1:a']).show.map((i) => `${i.kind}:${i.id}`)).toEqual(['scout:12']);
+  });
+
+  it('with kinds, announces and marks only those, keeping the others for their screen', () => {
+    const { show, seen } = pickNews(WITH_SCOUT, ['chest:7'], ['scout']);
+    expect(show.map((i) => i.kind)).toEqual(['scout']);
+    expect(seen).toEqual(['chest:7', 'scout:12']);
+    // The map, later, still announces the mine.
+    expect(pickNews(WITH_SCOUT, seen).show.map((i) => i.kind)).toEqual(['mine']);
+  });
 });

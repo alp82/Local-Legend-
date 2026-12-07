@@ -11,12 +11,19 @@ import type { Resources } from '@/lib/rules.generated';
 
 import { CACHE_ART, LOOT } from './cache-card';
 import { MINE_ART } from './mine-card';
+import { ScoutReportPopup } from './scouts';
 import { UI } from './theme';
 
 const CREAM = '#F6E7C1';
 const fmt = new Intl.NumberFormat('en-US');
 
 export function NewsCard({ item, rulerLevel, onClose }: { item: NewsItem; rulerLevel: number; onClose: () => void }) {
+  if (item.kind === 'scout') return <ScoutReportPopup mission={item} onClose={onClose} />;
+  return <FindCard item={item} rulerLevel={rulerLevel} onClose={onClose} />;
+}
+
+/** A mine captured or a chest opened. */
+function FindCard({ item, rulerLevel, onClose }: { item: Exclude<NewsItem, { kind: 'scout' }>; rulerLevel: number; onClose: () => void }) {
   const mine = item.kind === 'mine' ? mineForSite(item.subtype) : null;
   const info = mine ? mineCard(mine, true, rulerLevel) : null;
   const art = item.kind === 'chest' ? CACHE_ART.chest : mine ? MINE_ART[mine] : null;
