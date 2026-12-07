@@ -40,6 +40,8 @@ export type Scouts = {
   costGold: number;
   rangeM: number;
   tripMinutes: number;
+  /** Directions a scout went this week, with when each opens again (ISO). One scout per direction a week. */
+  scouted?: Partial<Record<Direction, string>>;
   /** The ones away, soonest back first. */
   missions: ScoutMission[];
   /** The last 5 back, latest first. */
@@ -50,6 +52,7 @@ export type ScoutResult = { scouts: Scouts; economy: Economy } & (
   | { ok: true; duplicate: boolean; mission: ScoutMission }
   | { ok: false; reason: 'needs_watchtower' | 'no_home' }
   | { ok: false; reason: 'no_scouts'; nextBackAt: string }
+  | { ok: false; reason: 'scouted'; until: string }
   | { ok: false; reason: 'not_enough'; missing: Partial<Resources> }
 );
 

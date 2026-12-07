@@ -14,10 +14,11 @@ import { type CombatRow, CombatBuildingScreen, type CombatStat, SCREEN_ICONS } f
 import { GameHud, RESOURCES } from '@/components/game-hud';
 import { BUILDING_ART, KingdomScene } from '@/components/kingdom-scene';
 import { UI } from '@/components/theme';
-import { DIRECTION_NAMES, reportLine, ScoutReportView, ScoutSend } from '@/components/scouts';
+import { DIRECTION_NAMES, reportLine, ScoutReportPopup, ScoutReportView, ScoutSend } from '@/components/scouts';
 import { PLAIN_GLYPH } from '@/components/unit-card';
 import { UNIT_THUMBS, UnitScreen } from '@/components/unit-screen';
 import { useKingdom } from '@/hooks/use-kingdom';
+import { useNews } from '@/hooks/use-news';
 import { timeOf } from '@/lib/format';
 import { artTier, formatResources, nextLevel, type Blocker, weeklyRecruits } from '@/lib/kingdom';
 import {
@@ -281,6 +282,8 @@ function KingdomBuildingCard({
   onRecruit,
   onScout,
   onMist,
+  scoutBack,
+  onScoutBackSeen,
 }: {
   building: BuildingId;
   state: KingdomState;
@@ -291,6 +294,9 @@ function KingdomBuildingCard({
   onRecruit: (unit: RecruitableUnit, count: number) => Promise<string | null>;
   onScout: (direction: Direction) => Promise<string | null>;
   onMist: () => void;
+  /** A scout just back, to show on the Watchtower's screen. */
+  scoutBack?: ScoutMission | null;
+  onScoutBackSeen?: () => void;
 }) {
   const [unit, setUnit] = useState<UnitId | null>(null);
   const [scoutOpen, setScoutOpen] = useState(false);
@@ -386,6 +392,8 @@ function KingdomBuildingCard({
             />
           ) : report ? (
             <ScoutReportView mission={report} onClose={() => setReport(null)} />
+          ) : scoutBack && onScoutBackSeen ? (
+            <ScoutReportView mission={scoutBack} onClose={onScoutBackSeen} />
           ) : null
         }
       />
@@ -455,8 +463,18 @@ function Sheet({ visible, onClose, children }: { visible: boolean; onClose: () =
   );
 }
 
+/** The Kingdom tab announces only scouts coming back; the map announces the rest. */
+const SCOUT_NEWS = ['scout'] as const;
+
 export default function KingdomScreen() {
   const { state, error, busy, run, reload } = useKingdom();
+  const news = useNews(true, SCOUT_NEWS);
+  const scoutBack = news.item?.kind === 'scout' ? news.item : null;
+  /** Done with a scout's report: next one, and the kingdom again (the scout is home, the find paid). */
+  function scoutSeen() {
+    news.dismiss();
+    reload();
+  }
   const [notice, setNotice] = useState<string | null>(null);
   const [open, setOpen] = useState<BuildingId | 'mist' | null>(null);
   const [topHeight, setTopHeight] = useState(0);
@@ -503,6 +521,7 @@ export default function KingdomScreen() {
       reload();
       if (r.ok) return null;
       if (r.reason === 'no_scouts') return 'Every scout is out.';
+      if (r.reason === 'scouted') return `A scout went that way this week. It opens again ${new Date(r.until).toLocaleDateString('en-US', { weekday: 'long' })}.`;
       if (r.reason === 'not_enough') return `Missing ${formatResources(r.missing)}.`;
       if (r.reason === 'no_home') return 'Claim some land on foot first.';
       return 'Build a Watchtower first.';
@@ -579,8 +598,12 @@ export default function KingdomScreen() {
           onRecruit={recruit}
           onScout={scout}
           onMist={() => setOpen('mist')}
+          scoutBack={open === 'watchtower' ? scoutBack : null}
+          onScoutBackSeen={scoutSeen}
         />
       )}
+      {/* A scout back while no building is open; on the Watchtower's screen it shows there instead. */}
+      {scoutBack && open === null && <ScoutReportPopup mission={scoutBack} onClose={scoutSeen} />}
     </View>
   );
 }

@@ -16,17 +16,22 @@ it returns.
 
 ## Scouts
 
-| Watchtower level | Scouts | Range |
-| ---------------- | ------ | ----- |
-| 1 | 1 | 1.5 km |
-| 2 | 1 | 1.75 km |
-| 3, 4 | 2 | 2 km, 2.25 km |
-| 5 to 7 | 3 | 2.5 to 3 km |
+| Watchtower level | Scouts |
+| ---------------- | ------ |
+| 1, 2 | 1 |
+| 3, 4 | 2 |
+| 5 to 7 | 3 |
 
+- **Range:** every scout goes 1 km, whatever the Watchtower's level. Higher
+  levels bring more scouts and bigger finds.
 - **Hiring:** 150 gold a mission, paid when the scout leaves.
-- **The trip:** out to the range and back at 6 km/h: 30 minutes at level 1.
+- **The trip:** 1 km out and back at 6 km/h: 20 minutes.
 - **One direction per scout:** N, NE, E, SE, S, SW, W or NW. A scout covers
-  the 45° wedge centered on it, from home out to their range.
+  the 45° wedge centered on it, from home out to 1 km.
+- **Each direction once a week:** after a scout is sent one way, that
+  direction can't be scouted again for 7 days from when they left; nothing
+  new turns up that way sooner. A scout lost in the Mist saw nothing, so
+  their direction opens again once they're lost.
 
 ## The report
 
@@ -64,18 +69,24 @@ The server doesn't refuse a raid on a hidden camp; the app just can't see one.
 The Watchtower's screen has a **Scouts** section:
 
 - **Send a scout:** scouts home, the cost, the range and the trip time. It
-  opens a compass with 8 directions.
+  opens a compass with 8 directions; the ones scouted this week are grey,
+  with the day each opens again.
 - **Scouts out:** each with its direction and when it's back.
 - **The last 5 reports:** one line on what each found, or "Lost in the Mist".
-  A report opens with the camps found (now on the map), the mines seen, and
-  the find.
+  A report opens under the scout's painting (`mobile/assets/scouts/scout-report.webp`)
+  with the camps found (now on the map), the mines seen, and the find.
+- **When a scout comes back,** their report pops up once, on the map or the
+  Kingdom tab (on the Watchtower's screen if it's open). The app asks the
+  server again a moment after the next scout is due (`nextScoutBackAt`
+  from `get_news`), and whenever the screen or the app comes back.
 
 ## API
 
 | Function | What it does |
 | -------- | ------------ |
-| `send_scout(p_direction, p_request_id)` | Hires a scout and sends them, once per request id. Failures: `needs_watchtower`, `no_home`, `no_scouts` (with `nextBackAt`), `not_enough` (with `missing`). Returns the scouts and the economy too. |
-| `get_kingdom()` | Now also brings scouts back and returns `scouts`: `{total, out, costGold, rangeM, tripMinutes, missions, reports}`. |
+| `send_scout(p_direction, p_request_id)` | Hires a scout and sends them, once per request id. Failures: `needs_watchtower`, `no_home`, `scouted` (that direction this week, with `until`), `no_scouts` (with `nextBackAt`), `not_enough` (with `missing`). Returns the scouts and the economy too. |
+| `get_kingdom()` | Now also brings scouts back and returns `scouts`: `{total, out, costGold, rangeM, tripMinutes, scouted, missions, reports}`; `scouted` is `{direction: when it opens again}`. |
+| `get_news()` | Brings scouts back first, then lists the scouts back in the last 7 days (`scouts`, each with its report) and `nextScoutBackAt`. |
 | `get_army()` | Brings scouts back first, so the camps they found show. |
 
 ## Values the sheet doesn't give
