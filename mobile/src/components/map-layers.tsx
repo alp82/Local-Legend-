@@ -643,6 +643,25 @@ export const ReclaimLayer = memo(function ReclaimLayer({ data }: { data: string 
   );
 });
 
+/** Beacons (fire orange), Wards (blue) and Scry patches (violet): circles from lib/powers.ts zonesJson. */
+export const PowersLayer = memo(function PowersLayer({ data }: { data: string }) {
+  const color = ['match', ['get', 'kind'], 'beacon', '#F08A24', 'ward', '#4FA3E8', '#A77BE8'] as const;
+  return (
+    <GeoJSONSource id="powers" data={data}>
+      <Layer
+        type="fill"
+        id="powers-fill"
+        paint={{ 'fill-color': color as unknown as string, 'fill-opacity': ['case', ['get', 'faded'], 0.06, 0.16] as unknown as number }}
+      />
+      <Layer
+        type="line"
+        id="powers-edge"
+        paint={{ 'line-color': color as unknown as string, 'line-width': 2, 'line-dasharray': [2, 1.5], 'line-opacity': 0.9 }}
+      />
+    </GeoJSONSource>
+  );
+});
+
 export const TrackLayer = memo(function TrackLayer({ data }: { data: string }) {
   return (
     <GeoJSONSource id="track" data={data}>

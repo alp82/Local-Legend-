@@ -81,8 +81,9 @@ The gold, ticket, XP, loss shares, and 5% cap come from the sheet. The
 partly-held threshold (half the strength) and Pikemen losing half as many come
 from the design document.
 
-Trade tickets are a new balance in `player_economy.trade_tickets`, recorded in
-the ledger's `tickets` column. Nothing spends them yet.
+Trade tickets are a balance in `player_economy.trade_tickets`, recorded in
+the ledger's `tickets` column. Trades at the Trading Post spend them
+([Trading](kingdom.md#trading)).
 
 ## Home, roads, and frontier
 
@@ -99,10 +100,13 @@ three of them; dormant land doesn't exist yet, because nothing imports walks.
   the week the surge closes. Route tiles are what detour offers already
   record per game day (`public.route_tiles`). The one-tile ring covers the
   whole 60 m strip a walk claims, not only the tiles the path crosses.
+- **Protected**: land within a Ward in force when the surge was due, or
+  within a beacon the player walked near that week ([Spells](kingdom.md#spells),
+  [Beacons](kingdom.md#beacons)).
 - **Frontier**: everything else the player owned when the surge was due.
 
-Home and roads are never lost. Only frontier counts toward strength, and only
-frontier can be taken.
+Home, roads and protected land are never lost. Only frontier counts toward
+strength, and only frontier can be taken.
 
 A frontier cell is **visited** on the game day it was first claimed and on any
 game day the player walked a route tile within one tile of it. It **fades**
@@ -289,9 +293,9 @@ Other choices made on this page, not values:
 
 ## Not done yet
 
-- Surge themes ("the Mist rises from the river"), Watchtower warnings, Ward,
-  and beacons. (The Grail Wonder keeps the frontier: with it, `surge_numbers`
-  loses no cells.)
+- Surge themes ("the Mist rises from the river") and Watchtower warnings.
+  (The Grail Wonder keeps the frontier: with it, `surge_numbers` loses no
+  cells. Wards and beacons protect land: see above.)
 - Blight: roads and mines at half production for a week after a breakthrough.
 - The travel shield, and Rest pausing fading.
 - The Founder's Signet relic for holding the first surge.

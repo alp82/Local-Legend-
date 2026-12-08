@@ -1,7 +1,7 @@
 import { Camera, type CameraRef, Map, NativeUserLocation } from '@maplibre/maplibre-react-native';
 import { Link } from 'expo-router';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -13,6 +13,7 @@ import {
   mineIcon,
   type MistLevel,
   ParchmentLayer,
+  PowersLayer,
   ReclaimLayer,
   RevealLayer,
   SitesLayer,
@@ -40,6 +41,11 @@ import { useLegendMap } from '@/hooks/use-legend-map';
 import { useLegendMapPanBounds } from '@/hooks/use-legend-map-reach';
 import { useFollowCamera } from '@/hooks/use-follow-camera';
 import { useNews } from '@/hooks/use-news';
+import { usePowers } from '@/hooks/use-powers';
+import { MAP_POWER_TEXT, type MapPower, mapPowers, refusalText, zonesJson } from '@/lib/powers';
+import { castSpell, placeBeacon } from '@/lib/powersApi';
+import { formatResources } from '@/lib/kingdom';
+import { rules } from '@/lib/rules.generated';
 import { useSites } from '@/hooks/use-sites';
 import { useZoomFloor } from '@/hooks/use-zoom-floor';
 import { getKv, onQueueEvent, setKv } from '@/lib/db';
@@ -192,7 +198,11 @@ export default function MapScreen() {
   const revealJson = useMemo(() => JSON.stringify(reveal), [reveal]);
   const trackJson = useMemo(() => JSON.stringify(track), [track]);
 
-  const sitesState = useSites(view, String(territory?.totalCells ?? 'none'), !debug.fakeTerritory);
+  // Beacons, Wards and Scry patches; a new Scry patch reloads the sites it reveals.
+  const powersState = usePowers(!debug.fakeTerritory);
+  const powers = powersState.powers;
+  const zonesData = useMemo(() => zonesJson(powers), [powers]);
+  const sitesState = useSites(view, `${territory?.totalCells ?? 'none'}:${powers?.scries.length ?? 0}`, !debug.fakeTerritory);
   const sites = fakeOn ? fake.sites : sitesState.sites;
   // The real home; the fake realm (debug) has none.
   const home = useHome((territory?.totalCells ?? 0) > 0);
@@ -224,6 +234,10 @@ export default function MapScreen() {
   const [reclaimSpot, setReclaimSpot] = useState<ReclaimPreview | null>(null);
   const [reclaimChoosing, setReclaimChoosing] = useState(false);
   const reclaimData = useMemo(() => cellsJson(reclaimSpot?.cells ?? []), [reclaimSpot]);
+  // ✦ Magic: Scry, Ward or a beacon, aimed with the next tap.
+  const magicChoices = fakeOn ? [] : mapPowers(powers);
+  const [magicMenu, setMagicMenu] = useState(false);
+  const [magic, setMagic] = useState<MapPower | null>(null);
 
   const gridOn = debug.alignmentGrid && !!view && view.zoom >= GRID_MIN_ZOOM;
   const gridBounds = gridOn ? view.bounds.map((v) => v.toFixed(6)).join(',') : null;
@@ -262,6 +276,54 @@ export default function MapScreen() {
     const timer = setTimeout(onNeedFake, 50);
     return () => clearTimeout(timer);
   }, [needFake]);
+
+  /** Casts Scry or Ward, or raises a beacon, at a tapped point, after a confirm. */
+  function aimMagic(power: MapPower, lat: number, lng: number) {
+    const what =
+      power === 'beacon'
+        ? { title: 'Raise a beacon here?', body: 'Land around it is safe from the surge in every week you walk near it.', go: 'Raise it' }
+        : {
+            title: `Cast ${rules.spells[power].name} here?`,
+            body: `${rules.spells[power].effect}. Costs ${formatResources(rules.spells[power].cost)}.`,
+            go: 'Cast',
+          };
+    const failed = (e: unknown) => Alert.alert('Something went wrong', message(e));
+    Alert.alert(what.title, what.body, [
+      { text: 'Not now', style: 'cancel' },
+      {
+        text: what.go,
+        onPress: () => {
+          if (power === 'beacon') {
+            placeBeacon(lat, lng).then((r) => {
+              powersState.set(r.powers);
+              if (!r.ok) Alert.alert('Not here', refusalText(r));
+            }, failed);
+          } else {
+            castSpell(power, { lat, lng }).then((r) => {
+              powersState.set(r.powers);
+              economy.set(r.economy);
+              if (!r.ok) Alert.alert('Not now', refusalText(r));
+            }, failed);
+          }
+        },
+      },
+    ]);
+  }
+
+  /** Lure: pulls the open detour closer, then reloads the detours to show where it moved. */
+  function lureOffer(id: number) {
+    castSpell('lure', { offer: id }).then(
+      (r) => {
+        powersState.set(r.powers);
+        economy.set(r.economy);
+        if (r.ok) {
+          detoursState.reload();
+          Alert.alert('Lured', `It's now ${Math.round(r.offRouteM ?? 0)} m from your route: +${r.addedMin} min.`);
+        } else Alert.alert('Not now', refusalText(r));
+      },
+      (e) => Alert.alert('Something went wrong', message(e)),
+    );
+  }
 
   function onOfferPress(feature: GeoJSON.Feature) {
     setSelected(null);
@@ -433,7 +495,11 @@ export default function MapScreen() {
           setSelected(null);
           setSelectedOffer(null);
           setSelectedCamp(null);
-          if (reclaimMode && 'lngLat' in e.nativeEvent) {
+          if (magic && 'lngLat' in e.nativeEvent) {
+            const [lng, lat] = e.nativeEvent.lngLat;
+            setMagic(null);
+            aimMagic(magic, lat, lng);
+          } else if (reclaimMode && 'lngLat' in e.nativeEvent) {
             const [lng, lat] = e.nativeEvent.lngLat;
             setReclaimMode(false);
             previewReclaim(lat, lng).then(setReclaimSpot, (err) => setError(message(err)));
@@ -454,6 +520,7 @@ export default function MapScreen() {
         {home && !fakeOn && <HomeLayer lng={home.lng} lat={home.lat} />}
         <SitesLayer data={sitesData} onPress={onSitePress} />
         <DetoursLayer data={detoursData} onPress={onOfferPress} />
+        <PowersLayer data={zonesData} />
         <ReclaimLayer data={reclaimData} />
         <CampsLayer data={campsData} army={marchData} onPress={onCampPress} />
         <TrackLayer data={trackJson} />
@@ -492,6 +559,18 @@ export default function MapScreen() {
               <Text style={styles.roundButtonText}>{reclaimMode ? 'Cancel' : '⚑ Reclaim'}</Text>
             </Pressable>
           )}
+          {magicChoices.length > 0 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityHint="Scry, Ward, or raise a beacon at a spot you tap"
+              onPress={() => {
+                if (magic) setMagic(null);
+                else setMagicMenu((m) => !m);
+              }}
+              style={[styles.roundButton, (magic || magicMenu) && styles.roundButtonOn]}>
+              <Text style={styles.roundButtonText}>{magic ? 'Cancel' : '✦ Magic'}</Text>
+            </Pressable>
+          )}
           <Link href="/debug" asChild>
             <Pressable accessibilityRole="button" style={styles.roundButton}>
               <Text style={styles.roundButtonText}>Debug</Text>
@@ -527,6 +606,26 @@ export default function MapScreen() {
               <Text style={styles.statusText}>
                 {`Detours today: ${offers.filter((o) => o.collectedAt).length} of ${offers.length} collected`}
               </Text>
+            </View>
+          )}
+          {magicMenu &&
+            !magic &&
+            magicChoices.map((p) => (
+              <Pressable
+                key={p}
+                accessibilityRole="button"
+                onPress={() => {
+                  setMagicMenu(false);
+                  setReclaimMode(false);
+                  setMagic(p);
+                }}
+                style={[styles.loadingPill, styles.roundButtonOn]}>
+                <Text style={styles.statusText}>{MAP_POWER_TEXT[p].label}</Text>
+              </Pressable>
+            ))}
+          {magic && (
+            <View style={styles.loadingPill}>
+              <Text style={styles.statusText}>{MAP_POWER_TEXT[magic].aim}</Text>
             </View>
           )}
           {reclaimMode && (
@@ -620,6 +719,11 @@ export default function MapScreen() {
               offer={offer}
               place={cachePlace(offer, detoursState.detours?.source ?? null)}
               onClose={() => setSelectedOffer(null)}
+              lure={
+                powers && powers.mageGuildLevel >= rules.spells.lure.mageGuildLevel && !powers.lureCastToday && offer.offRouteM > 30
+                  ? { label: `🧲 Lure it closer · ${formatResources(rules.spells.lure.cost)}`, onPress: () => lureOffer(offer.id) }
+                  : null
+              }
             />
           )}
 

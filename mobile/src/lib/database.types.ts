@@ -929,7 +929,12 @@ export type Database = {
         Args: { p_lat?: number; p_lng?: number; p_time_zone?: string };
         Returns: Json;
       };
+      cast_spell: {
+        Args: { p_lat?: number; p_lng?: number; p_offer?: number; p_request_id: string; p_spell: string };
+        Returns: Json;
+      };
       get_economy: { Args: { p_time_zone?: string }; Returns: Json };
+      get_powers: { Args: Record<PropertyKey, never>; Returns: Json };
       get_legend_map_config: { Args: Record<PropertyKey, never>; Returns: Json };
       get_army: { Args: Record<PropertyKey, never>; Returns: Json };
       get_news: { Args: Record<PropertyKey, never>; Returns: Json };
@@ -962,7 +967,9 @@ export type Database = {
           z: number;
         }[];
       };
+      place_beacon: { Args: { p_lat: number; p_lng: number; p_request_id: string }; Returns: Json };
       record_app_open: { Args: { p_open_id: string; p_time_zone?: string }; Returns: Json };
+      remove_beacon: { Args: { p_id: number }; Returns: Json };
       recruit_units: {
         Args: { p_count: number; p_request_id: string; p_unit: string };
         Returns: Json;
@@ -974,6 +981,7 @@ export type Database = {
       send_scout: { Args: { p_direction: string; p_request_id: string }; Returns: Json };
       set_rest: { Args: { p_on: boolean }; Returns: Json };
       set_ruler: { Args: { p_hero: string; p_name: string }; Returns: Json };
+      trade: { Args: { p_kind: string; p_request_id: string }; Returns: Json };
       submit_location_batch: {
         Args: { p_batch_id: string; p_points: Json; p_session_id: string };
         Returns: Json;
