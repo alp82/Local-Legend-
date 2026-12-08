@@ -64,5 +64,5 @@ export function useEconomy() {
     };
   }, [navigation]);
 
-  return { economy, error, reload: load };
+  return { economy, error, reload: load, set: setEconomy };
 }

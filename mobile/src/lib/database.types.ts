@@ -489,6 +489,28 @@ export type Database = {
         };
         Relationships: [];
       };
+      player_mines: {
+        Row: {
+          level: number;
+          site_id: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          level: number;
+          site_id: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          level?: number;
+          site_id?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       player_homes: {
         Row: {
           cell: number;
@@ -913,6 +935,7 @@ export type Database = {
       get_news: { Args: Record<PropertyKey, never>; Returns: Json };
       get_ruler: { Args: Record<PropertyKey, never>; Returns: Json };
       get_kingdom: { Args: { p_time_zone?: string }; Returns: Json };
+      get_mine: { Args: { p_site: string }; Returns: Json };
       get_sites: {
         Args: { east: number; north: number; south: number; west: number };
         Returns: {
@@ -955,6 +978,7 @@ export type Database = {
         Args: { p_batch_id: string; p_points: Json; p_session_id: string };
         Returns: Json;
       };
+      upgrade_mine: { Args: { p_level: number; p_request_id: string; p_site: string }; Returns: Json };
     };
     Enums: {
       [_ in never]: never;

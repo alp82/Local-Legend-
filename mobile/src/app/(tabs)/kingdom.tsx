@@ -148,6 +148,18 @@ const COMBAT: Partial<Record<BuildingId, ImageSourcePropType>> = {
   tavern: require('@/assets/ui/icon-coins.png'),
   tradingPost: require('@/assets/ui/icon-coins.png'),
   cartographersGuild: require('@/assets/ui/icon-compass.png'),
+  orderOfTheDawn: SCREEN_ICONS.shield,
+  dawnGate: SCREEN_ICONS.swords,
+  grailWonder: require('@/assets/ui/icon-coins.png'),
+};
+
+/** What a building will do that the game doesn't run yet. Everything else it does works now. */
+const COMING_NEXT: Partial<Record<BuildingId, string>> = {
+  stable: 'Coming next: bike rides that claim more land. It trains Knights now.',
+  mageGuild: 'Coming next: spells. It trains Battlemages now.',
+  tradingPost: 'Coming next: trading. Its rates and free tickets will apply from the day it opens.',
+  cartographersGuild: 'Coming next: the wider walking strip. Its new-ground gold pays now.',
+  orderOfTheDawn: 'Coming next: beacons at places you visit every week.',
 };
 
 const WALLS_GATE = require('@/assets/kingdom/walls-gate.png');
@@ -200,6 +212,21 @@ function combatStats(building: BuildingId, level: number, nextLvl: number | null
     return [
       { label: 'Walking strip', now: level > 0 ? `${fx(level).walkingStripM} m` : '—', next: preview ? `${fx(preview).walkingStripM} m` : null },
       { label: 'New-ground gold', now: level > 0 ? pct(fx(level).newGroundGoldBonus) : '—', next: preview ? pct(fx(preview).newGroundGoldBonus) : null },
+    ];
+  }
+  if (building === 'orderOfTheDawn') {
+    const fx = (l: number) => rules.buildings.orderOfTheDawn.levels[l - 1].effects;
+    return [
+      { label: 'Beacons', now: level > 0 ? String(fx(level).beacons) : '—', next: preview ? String(fx(preview).beacons) : null },
+      { label: 'Beacon radius', now: level > 0 ? `${fx(level).beaconRadiusM} m` : '—', next: preview ? `${fx(preview).beaconRadiusM} m` : null },
+    ];
+  }
+  if (building === 'grailWonder') {
+    const built = level > 0;
+    return [
+      { label: 'Gold a day', now: built ? '+3,000' : '—', next: preview ? '+3,000' : null },
+      { label: 'Walking harvest', now: built ? '+25%' : '—', next: preview ? '+25%' : null },
+      { label: 'Frontier lost to surges', now: built ? 'Never' : '—', next: preview ? 'Never' : null },
     ];
   }
   if (building === 'watchtower') {
@@ -263,11 +290,7 @@ function unitRows(building: BuildingId, kingdom: KingdomState['kingdom'], onOpen
         { icon: SCREEN_ICONS.shield, text: `Defense ${rules.units[id].defense}` },
       ],
       note: `${garrisonOf(id, kingdom)} owned · ${
-        status.kind === 'ready'
-          ? `${available} ready to recruit`
-          : status.kind === 'locked'
-            ? `${status.building} level ${status.level} needed`
-            : `level ${status.level} · coming soon`
+        status.kind === 'ready' ? `${available} ready to recruit` : `${status.building} level ${status.level} needed`
       }`,
       ready: status.kind === 'ready',
       onPress: () => onOpen(id),
@@ -334,18 +357,18 @@ function KingdomBuildingCard({
   const art = place?.painted ? undefined : BUILDING_ART[building]?.[artTier(Math.max(1, next?.level ?? level), def.maxLevel)];
 
   let levelLine: string;
-  if (spot.kind === 'locked') levelLine = spot.reason === 'ruler_level' ? `Locked · Ruler Lv. ${spot.required}` : 'Coming in an update';
+  if (spot.kind === 'locked') levelLine = `Locked · Ruler Lv. ${spot.required}`;
   else if (!next) levelLine = `Lv. ${level} · Max`;
   else if (level === 0) levelLine = 'Build · Lv. 1';
   else levelLine = `Lv. ${level} → Lv. ${next.level}`;
 
   let hint: string | null = null;
   if (spot.kind === 'locked') {
-    hint = spot.reason === 'ruler_level'
-      ? `Unlocks at Ruler level ${spot.required}. You're level ${state.rulerLevel}: walk, take detours and build to level up.`
-      : 'This building comes in a later update.';
+    hint = `Unlocks at Ruler level ${spot.required}. You're level ${state.rulerLevel}: walk, take detours and build to level up.`;
   } else if (next?.blocker) hint = blockerText(next.blocker);
   else if (!next) hint = 'At its top level.';
+  const later = COMING_NEXT[building];
+  if (later) hint = hint ? `${hint}\n${later}` : later;
 
   const cost = spot.kind === 'locked' ? undefined : next?.cost;
   const xp = spot.kind === 'locked' ? undefined : next?.constructionXp;
@@ -358,7 +381,7 @@ function KingdomBuildingCard({
   if (combatIcon) {
     let levelFrom: string;
     let levelTo: string;
-    if (spot.kind === 'locked') [levelFrom, levelTo] = spot.reason === 'ruler_level' ? ['Locked', `Ruler ${spot.required}`] : ['Lv 0', 'Update'];
+    if (spot.kind === 'locked') [levelFrom, levelTo] = ['Locked', `Ruler ${spot.required}`];
     else if (!next) [levelFrom, levelTo] = [`Lv ${level}`, 'MAX'];
     else if (level === 0) [levelFrom, levelTo] = ['Empty', 'Lv 1'];
     else [levelFrom, levelTo] = [`Lv ${level}`, `Lv ${next.level}`];

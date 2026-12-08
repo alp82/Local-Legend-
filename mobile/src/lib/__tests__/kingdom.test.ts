@@ -14,10 +14,13 @@ import {
 import type { Kingdom } from '../kingdomApi';
 import { rules, type Resources } from '../rules.generated';
 
+/** The buildings past the first seven, all empty. */
+const LATE = { stable: 0, mageGuild: 0, tradingPost: 0, cartographersGuild: 0, orderOfTheDawn: 0, dawnGate: 0, grailWonder: 0 };
+
 function kingdom(overrides: Partial<Kingdom> = {}): Kingdom {
   return {
     gameDay: '2026-11-16',
-    buildings: { keep: 1, treasury: 0, walls: 0, barracks: 0, archeryRange: 0, watchtower: 0, tavern: 0 },
+    buildings: { keep: 1, treasury: 0, walls: 0, barracks: 0, archeryRange: 0, watchtower: 0, tavern: 0, ...LATE },
     buildsToday: 0,
     buildsPerDay: 1,
     nextBuildAt: null,
@@ -44,7 +47,7 @@ describe('nextLevel', () => {
   });
 
   it('applies the Ruler level, then the Keep level, then the daily limit, then the cost', () => {
-    const k = kingdom({ buildings: { keep: 1, treasury: 1, walls: 0, barracks: 0, archeryRange: 0, watchtower: 0, tavern: 0 } });
+    const k = kingdom({ buildings: { keep: 1, treasury: 1, walls: 0, barracks: 0, archeryRange: 0, watchtower: 0, tavern: 0, ...LATE } });
     expect(nextLevel('keep', k, rich, 1)?.blocker).toEqual({ reason: 'ruler_level', required: 4 });
     expect(nextLevel('treasury', k, rich, 4)?.blocker).toEqual({ reason: 'keep_level', required: 2 });
     const used = kingdom({ buildsToday: 1, nextBuildAt: '2026-11-17T03:00:00Z' });
@@ -64,7 +67,7 @@ describe('nextLevel', () => {
   });
 
   it('returns null at the top level', () => {
-    const k = kingdom({ buildings: { keep: 10, treasury: 0, walls: 0, barracks: 7, archeryRange: 0, watchtower: 0, tavern: 0 } });
+    const k = kingdom({ buildings: { keep: 10, treasury: 0, walls: 0, barracks: 7, archeryRange: 0, watchtower: 0, tavern: 0, ...LATE } });
     expect(nextLevel('barracks', k, rich, 30)).toBeNull();
     expect(nextLevel('keep', k, rich, 30)).toBeNull();
   });
@@ -77,7 +80,7 @@ describe('Pikemen', () => {
 
   it('limits recruiting by the recruits available and the gold', () => {
     const k = kingdom({
-      buildings: { keep: 1, treasury: 0, walls: 0, barracks: 1, archeryRange: 0, watchtower: 0, tavern: 0 },
+      buildings: { keep: 1, treasury: 0, walls: 0, barracks: 1, archeryRange: 0, watchtower: 0, tavern: 0, ...LATE },
       recruits: { pikeman: { lastWeek: 4, thisWeek: 14, available: 18 } },
     });
     expect(affordablePikemen(k, rich)).toBe(18);
@@ -122,6 +125,14 @@ describe('weeklyRecruits', () => {
     expect(weeklyRecruits('archer', 0)).toBe(0);
     expect(weeklyRecruits('archer', 1)).toBe(unit.recruitsPerWeek);
     expect(weeklyRecruits('archer', 3)).toBe(Math.round(unit.recruitsPerWeek * (1 + 2 * rules.recruitment.barracksBonusPerLevel)));
+  });
+
+  it('counts Angels from the Dawn Gate: 1, 2 or 3 a week by its level', () => {
+    expect([0, 1, 2, 3].map((l) => weeklyRecruits('angel', l))).toEqual([0, 1, 2, 3]);
+  });
+
+  it('counts Knights from a level 3 Stable', () => {
+    expect([2, 3, 5].map((l) => weeklyRecruits('knight', l))).toEqual([0, 5, 8]);
   });
 });
 

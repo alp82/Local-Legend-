@@ -155,15 +155,30 @@ classifies it and stores it in `public.terrain_areas`:
 
 ### What a mine makes
 
-A mine on the player's land produces its level 1 output every game day, from the day after it was
-captured: a Sawmill 3 wood, a Quarry 3 stone, a Gold Mine 150 gold (200 before the balance pass). It's paid with the Keep tax
+A mine on the player's land produces its level's output every game day, from the day after it was
+captured: at level 1 a Sawmill 3 wood, a Quarry 3 stone, a Gold Mine 150 gold (200 before the balance pass). It's paid with the Keep tax
 (`private.settle_keep_tax` calls `private.settle_mine_output`, which runs whenever the app loads
 the kingdom), as one ledger entry a day (reason `mine_output`, the game day as `ref`), into the
 treasury against its caps. Missed days pile up for at most `keep_tax_max_days`, like the tax. A
 mine whose land a surge takes stops paying until it's taken back.
 `player_economy.mines_paid_through` is the last day paid; the first time, the mines pay for that
-day. Upgrading a mine (more output, at the level 2 cost the card shows) comes later. The SQL is
-`supabase/migrations/*_mines_produce.sql`, the tests `supabase/tests/mine_output_test.sql`.
+day. The SQL is `supabase/migrations/*_mines_produce.sql` and `*_all_buildings.sql`, the tests
+`supabase/tests/mine_output_test.sql` and `all_buildings_test.sql`.
+
+### Upgrading a mine
+
+A captured mine is level 1. The mine's card on the map upgrades it one level at a time, up to
+level 5, from the sheet's **Mines** table: each level's cost, Keep level, Ruler level, construction
+XP, and output (a Gold Mine 150, 225, 300, 375, 450 gold a day; a Quarry or Sawmill 3, 5, 7, 9,
+11). Mines upgrade from Ruler level 3 (`mines.unlockRulerLevel`), and level 2 needs Ruler level 4
+and Keep level 2. An upgrade is a construction: it uses one of the day's constructions, like a
+building, and the Builder's discount on wood and stone applies.
+
+`public.get_mine(site)` returns the mine's level for the player, the Keep level, and whether a
+construction is left today; `public.upgrade_mine(site, level, request_id)` upgrades it
+(`private.upgrade_mine`). Levels are in `player_mines` (no row is level 1), per player and site.
+A mine whose land a surge takes keeps its level for when it's taken back. Before an upgrade, the
+mines are paid for the days so far, so earlier days pay at the old level.
 
 ### Capturing a mine
 

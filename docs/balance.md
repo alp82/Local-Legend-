@@ -55,11 +55,20 @@ The pass targets this curve:
 | Detour rewards | The same for every length: 600 gold, 8 wood, 8 stone (or 3 crystal, or 1 gem), 75 XP | Short × 0.5, long × 1, expedition × 2.5; gems 1, 1, 2; XP 50, 100, 150 | A 40-minute expedition paid the same as a 3-minute detour. `private.detour_band_rewards()` |
 | Daily lairs | Raiders 45 Defense, 400 gold, 40 XP; warband 150, 900, 90; stronghold 400, 2,000, 200. Grew +40% Defense and +25% loot a Keep level, XP and crystal included | Raiders 25, 80 gold, 15 XP; warband 120, 200, 35; stronghold 350, 500, 80. Grow ×1.35 Defense and ×1.2 gold, wood, and stone a Keep level, compounding; crystal, gems, and XP stay | Lairs paid 54 to 65% of all gold and filled every Treasury |
 | Founding week | Any lair could be a trap or a war host | The raiders' lair is never a trap or a war host in the first 7 days | A new player's first fights shouldn't wipe out their army. `private.founding_settings()` |
-| Unit power in surges | Pikeman 1, Archer 3, Knight 8, Battle Mage 15, Angel 60 | Equal to Defense: 6, 10, 20, 70, 220 | Pikemen (60 gold) were worse than Archers (150 gold) at every job. Now Pikemen are the cheap defenders and Archers the safe raiders |
+| Unit power in surges | Pikeman 1, Archer 3, Knight 8, Battle Mage 15, Angel 60 | Equal to Defense: 6, 3, 40, 12, 260 (first 6, 10, 20, 70, 220; Defense was reworked right after, see below) | Pikemen (60 gold) were worse than Archers (150 gold) at every job. Now Pikemen are the cheap defenders and Archers the safe raiders |
 | Walls defense | 150 at level 1, ×1.5 a level | 500 at level 1, ×1.5 a level (19,220 at level 10) | Walls matter next to the Keep draw |
 | Keep draw on the surge | 0 (the user's earlier decision) | 400 at Keep level 1, ×1.55 a level (20,660 at level 10) | Without it, no simulated routine or detour-taking player ever lost a surge. It grows slightly faster than Walls, so upgrading the Keep raises the stakes |
 | Season pressure | 1.0 to 2.0 over 9 weeks | 1.0 to 1.5 | With the Keep draw and 2.0, a detour-taker held only 12 of 26 surges; with 1.5, 23 |
 | Gold Mine | 200 gold a day (+100 a level); capturing it paid 400 | 150 a day (+75 a level); capturing it pays 300 | With lair gold cut, mines became explorers' biggest source after the tax; this keeps them under a fifth of gold |
+
+Right after the pass, unit Defense was reworked so armor makes sense: melee
+units defend, ranged and magic units barely do. Archers went from 10 to 3,
+Battlemages from 70 to 12, Knights from 20 to 40, and Angels from 220 to 260;
+Pikemen stay at 6. Defense counts only against the Mist (fights at lairs use
+Attack), so Pikemen-first armies defend as before. In the 26-week model with
+every building and unit, the routine walker still holds 26 surges and the
+detour-taker 25; the explorer holds 5 instead of 9, partly holding the rest,
+until the Grail Wonder keeps their frontier.
 
 The Keep draw reverses the earlier decision to have none (see
 [The weekly Mist surge](mist.md#the-decision)). That decision was made when
@@ -132,7 +141,6 @@ If play shows a part is off, these are the single values to change:
 
 Parts of the design that would add to the long climb, not in this pass:
 
-- Mine upgrades (the level 2 cost on the card), so mines grow with the realm.
 - Taking a Gold Mine by force, with the army, instead of only by walking.
 - Hero gifts that grow at Ruler levels 10, 20, and 30.
 - Place cards and boss XP, which come with those features.

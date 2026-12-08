@@ -22,8 +22,9 @@ export type Spot = {
  * Nine fenced plots for nine buildings, plus the painted Keep and gate. Earlier unlocks sit
  * closer to the path from the gate; the mockup's placements are kept where it had them
  * (Treasury top left, Mage Guild's dome top right, Stable on the right). The Archery Range has
- * the far top-right plot; the Order of the Dawn, Dawn Gate and Grail (Ruler 20+) get theirs
- * when the scene grows.
+ * the far top-right plot. The three late buildings (Ruler 20+) have no fenced plot or art yet:
+ * the Order of the Dawn stands at the inner gatehouse, the Dawn Gate by the great tree under the
+ * Keep, and the Grail Wonder on the compass square in the middle of town.
  */
 export const SPOTS: Spot[] = [
   { building: 'keep', x: 560, y: 300, painted: true },
@@ -37,6 +38,9 @@ export const SPOTS: Spot[] = [
   { building: 'tradingPost', x: 805, y: 712 },
   { building: 'cartographersGuild', x: 835, y: 1048 },
   { building: 'archeryRange', x: 835, y: 478 },
+  { building: 'orderOfTheDawn', x: 355, y: 585 },
+  { building: 'dawnGate', x: 395, y: 300 },
+  { building: 'grailWonder', x: 458, y: 738 },
 ];
 
 export type SpotState =
@@ -45,9 +49,7 @@ export type SpotState =
   /** A standing building. `upgradeReady`: its next level can be built right now. */
   | { kind: 'built'; level: number; maxLevel: number; upgradeReady: boolean }
   /** Not yet: the Ruler's level is too low. */
-  | { kind: 'locked'; reason: 'ruler_level'; required: number }
-  /** Unlocked by level, but the game can't build it yet (a later update). */
-  | { kind: 'locked'; reason: 'coming_soon'; required: number };
+  | { kind: 'locked'; reason: 'ruler_level'; required: number };
 
 export function isPlot(building: BuildingId): building is PlotId {
   return (PLOTS as readonly string[]).includes(building);
@@ -56,7 +58,6 @@ export function isPlot(building: BuildingId): building is PlotId {
 export function spotState(building: BuildingId, kingdom: Kingdom, balances: Resources, rulerLevel: number, hero?: HeroId | null): SpotState {
   const def = rules.buildings[building];
   if (rulerLevel < def.unlockRulerLevel) return { kind: 'locked', reason: 'ruler_level', required: def.unlockRulerLevel };
-  if (!isPlot(building)) return { kind: 'locked', reason: 'coming_soon', required: def.unlockRulerLevel };
   const level = kingdom.buildings[building];
   const next = nextLevel(building, kingdom, balances, rulerLevel, hero);
   const ready = next !== null && next.blocker === null;
@@ -76,8 +77,8 @@ export const BUILDING_BLURBS: Record<BuildingId, string> = {
   stable: 'Trains Knights, and makes bike rides claim more land and count for more.',
   mageGuild: 'Trains Battlemages, and teaches spells that bend the Mist and your detours.',
   tradingPost: 'Trade one resource for another with the game.',
-  cartographersGuild: 'Widens the strip of land you claim as you walk.',
+  cartographersGuild: 'Pays more gold for new ground, and will widen the strip of land you claim as you walk.',
   orderOfTheDawn: 'Raises beacons at places you visit every week, keeping the Mist away from them.',
   dawnGate: 'Where Angels descend to guard the realm. The Mist grows weaker while one is home.',
-  grailWonder: 'The legendary wonder at the end of the road.',
+  grailWonder: 'The legendary wonder at the end of the road: 3,000 gold a day, a richer harvest, and a frontier the Mist can never take.',
 };

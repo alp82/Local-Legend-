@@ -4,10 +4,13 @@ import type { Kingdom } from '../kingdomApi';
 import { SCENE, SPOTS, spotState } from '../kingdomScene';
 import { type BuildingId, rules, type Resources } from '../rules.generated';
 
+/** The buildings past the first seven, all empty. */
+const LATE = { stable: 0, mageGuild: 0, tradingPost: 0, cartographersGuild: 0, orderOfTheDawn: 0, dawnGate: 0, grailWonder: 0 };
+
 function kingdom(overrides: Partial<Kingdom> = {}): Kingdom {
   return {
     gameDay: '2026-11-16',
-    buildings: { keep: 1, treasury: 0, walls: 0, barracks: 0, archeryRange: 0, watchtower: 0, tavern: 0 },
+    buildings: { keep: 1, treasury: 0, walls: 0, barracks: 0, archeryRange: 0, watchtower: 0, tavern: 0, ...LATE },
     buildsToday: 0,
     buildsPerDay: 1,
     nextBuildAt: null,
@@ -23,12 +26,12 @@ const rich: Resources = { gold: 1e6, wood: 1e4, stone: 1e4, crystal: 1e3, gems: 
 const broke: Resources = { gold: 0, wood: 0, stone: 0, crystal: 0, gems: 0 };
 
 describe('SPOTS', () => {
-  it('places every building but the three latest once, inside the scene', () => {
+  it('places every building once, inside the scene', () => {
     const ids = SPOTS.map((s) => s.building);
     expect(new Set(ids).size).toBe(ids.length);
     const placed = new Set<BuildingId>(ids);
     const missing = (Object.keys(rules.buildings) as BuildingId[]).filter((b) => !placed.has(b));
-    expect(missing.sort()).toEqual(['dawnGate', 'grailWonder', 'orderOfTheDawn']);
+    expect(missing).toEqual([]);
     for (const s of SPOTS) {
       expect(s.x).toBeGreaterThan(0);
       expect(s.x).toBeLessThan(SCENE.width);
@@ -46,7 +49,7 @@ describe('spotState', () => {
   });
 
   it('shows a standing building with its level and whether it can be upgraded now', () => {
-    const k = kingdom({ buildings: { keep: 2, treasury: 1, walls: 0, barracks: 0, archeryRange: 0, watchtower: 0, tavern: 0 } });
+    const k = kingdom({ buildings: { keep: 2, treasury: 1, walls: 0, barracks: 0, archeryRange: 0, watchtower: 0, tavern: 0, ...LATE } });
     expect(spotState('treasury', k, rich, 5)).toEqual({
       kind: 'built',
       level: 1,
@@ -58,7 +61,7 @@ describe('spotState', () => {
 
   it('can never upgrade a building at its top level', () => {
     const max = rules.buildings.walls.maxLevel;
-    const k = kingdom({ buildings: { keep: 10, treasury: 0, walls: max, barracks: 0, archeryRange: 0, watchtower: 0, tavern: 0 } });
+    const k = kingdom({ buildings: { keep: 10, treasury: 0, walls: max, barracks: 0, archeryRange: 0, watchtower: 0, tavern: 0, ...LATE } });
     expect(spotState('walls', k, rich, 30)).toMatchObject({ kind: 'built', level: max, upgradeReady: false });
   });
 
@@ -67,9 +70,13 @@ describe('spotState', () => {
     expect(spotState('watchtower', kingdom(), rich, required - 1)).toEqual({ kind: 'locked', reason: 'ruler_level', required });
   });
 
-  it('keeps a building the game cannot build yet locked as coming soon, even once unlocked', () => {
-    const required = rules.buildings.stable.unlockRulerLevel;
-    expect(spotState('stable', kingdom(), rich, 30)).toEqual({ kind: 'locked', reason: 'coming_soon', required });
+  it('lets every building be built once the Ruler reaches its level', () => {
+    for (const b of Object.keys(rules.buildings) as BuildingId[]) {
+      if (b === 'keep') continue;
+      const required = rules.buildings[b].unlockRulerLevel;
+      expect(spotState(b, kingdom(), rich, required - 1)).toMatchObject({ kind: 'locked' });
+      expect(spotState(b, kingdom({ buildings: { ...kingdom().buildings, keep: 10 } }), rich, 30)).toEqual({ kind: 'build', ready: true });
+    }
   });
 
   it('lets the Watchtower and the Tavern be built from their Ruler level', () => {
