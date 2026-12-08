@@ -11,18 +11,33 @@ import { randomUUID } from 'expo-crypto';
 import type { Economy } from './economyApi';
 import { deviceTimeZone } from './economyApi';
 import { ensureSession } from './playerState';
-import type { Resources, UnitId } from './rules.generated';
+import type { BuildingId, Resources, UnitId } from './rules.generated';
 import type { Army } from './armyApi';
 import type { Scouts } from './scoutsApi';
 import type { Rest, Surge } from './surge';
 import { supabase, supabaseConfigError } from './supabase';
 
-/** The buildings on the kingdom screen, in screen order. */
-export const PLOTS = ['keep', 'treasury', 'walls', 'barracks', 'archeryRange', 'watchtower', 'tavern'] as const;
+/** The buildings on the kingdom screen, in screen order: every building in the rules. */
+export const PLOTS = [
+  'keep',
+  'treasury',
+  'walls',
+  'barracks',
+  'archeryRange',
+  'watchtower',
+  'tavern',
+  'stable',
+  'mageGuild',
+  'tradingPost',
+  'cartographersGuild',
+  'orderOfTheDawn',
+  'dawnGate',
+  'grailWonder',
+] as const satisfies readonly BuildingId[];
 export type PlotId = (typeof PLOTS)[number];
 
-/** Units the server can recruit (private.kingdom_settings). */
-export const RECRUITABLE_UNITS = ['pikeman', 'archer'] as const satisfies readonly UnitId[];
+/** Units the server can recruit (private.kingdom_settings): every unit in the rules. */
+export const RECRUITABLE_UNITS = ['pikeman', 'archer', 'knight', 'battlemage', 'angel'] as const satisfies readonly UnitId[];
 export type RecruitableUnit = (typeof RECRUITABLE_UNITS)[number];
 
 export type RecruitPool = {

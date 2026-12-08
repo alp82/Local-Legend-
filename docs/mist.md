@@ -61,7 +61,7 @@ The surge holds when defense is at least the strength.
 | Strength per frontier km | Sheet (`Mist_Per_km`). The design document says 20; the user chose the sheet's value | 10 |
 | Faded frontier | Sheet (`Faded_Mult`, `Faded_Days`) | Counts twice after 30 days without a visit |
 | Walls defense | Sheet (**Building Effects**) | 500 at level 1, about ×1.5 a level |
-| Garrison power | Sheet (**Units**: `power`, equal to each unit's Defense) | 6 per Pikeman, 10 per Archer |
+| Garrison power | Sheet (**Units**: `power`, equal to each unit's Defense) | 6 per Pikeman, 3 per Archer, 40 per Knight, 12 per Battlemage, 260 per Angel |
 | Watchtower bonus | Sheet (**Building Effects**) | 0 for now: the Watchtower can't be built yet |
 
 Frontier km are counted like new ground in walking pay: each cell's ground
@@ -290,7 +290,8 @@ Other choices made on this page, not values:
 ## Not done yet
 
 - Surge themes ("the Mist rises from the river"), Watchtower warnings, Ward,
-  beacons, Battlemages, angels, and the Grail.
+  and beacons. (The Grail Wonder keeps the frontier: with it, `surge_numbers`
+  loses no cells.)
 - Blight: roads and mines at half production for a week after a breakthrough.
 - The travel shield, and Rest pausing fading.
 - The Founder's Signet relic for holding the first surge.

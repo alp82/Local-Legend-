@@ -1,6 +1,6 @@
 // What each unit's card says. Numbers come from the rules (lib/rules.generated.ts); the type,
 // the passive and the joke come from the design document (section 11). The server recruits the
-// units in RECRUITABLE_UNITS (lib/kingdomApi.ts); the others show as coming soon.
+// units in RECRUITABLE_UNITS (lib/kingdomApi.ts): all of them.
 
 import { formatResources } from './kingdom';
 import { type Kingdom, RECRUITABLE_UNITS, type RecruitableUnit, type RecruitResult } from './kingdomApi';
@@ -71,14 +71,11 @@ export type UnitStatus =
   /** Recruitable now (its building is high enough). */
   | { kind: 'ready' }
   /** Its building isn't built, or not high enough yet. */
-  | { kind: 'locked'; building: string; level: number }
-  /** In the rules, but the game can't recruit it yet. */
-  | { kind: 'coming_soon'; building: string; level: number };
+  | { kind: 'locked'; building: string; level: number };
 
 export function unitStatus(unit: UnitId, kingdom: Kingdom): UnitStatus {
   const u = rules.units[unit];
   const building = rules.buildings[u.building].name;
-  if (!isRecruitable(unit)) return { kind: 'coming_soon', building, level: u.buildingLevel };
   const have = (kingdom.buildings as Record<string, number>)[u.building] ?? 0;
   return have >= u.buildingLevel ? { kind: 'ready' } : { kind: 'locked', building, level: u.buildingLevel };
 }

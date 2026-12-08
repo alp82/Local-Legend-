@@ -4,10 +4,13 @@ import type { Kingdom } from '../kingdomApi';
 import { rules, type UnitId } from '../rules.generated';
 import { garrisonOf, recruitOutcome, UNIT_INFO, unitStatus } from '../units';
 
+/** The buildings past the first seven, all empty. */
+const LATE = { stable: 0, mageGuild: 0, tradingPost: 0, cartographersGuild: 0, orderOfTheDawn: 0, dawnGate: 0, grailWonder: 0 };
+
 function kingdom(overrides: Partial<Kingdom> = {}): Kingdom {
   return {
     gameDay: '2026-11-16',
-    buildings: { keep: 1, treasury: 0, walls: 0, barracks: 0, archeryRange: 0, watchtower: 0, tavern: 0 },
+    buildings: { keep: 1, treasury: 0, walls: 0, barracks: 0, archeryRange: 0, watchtower: 0, tavern: 0, ...LATE },
     buildsToday: 0,
     buildsPerDay: 1,
     nextBuildAt: null,
@@ -29,13 +32,13 @@ describe('unitStatus', () => {
   it('locks Pikemen until the Barracks reaches their level, then makes them ready', () => {
     const lvl = rules.units.pikeman.buildingLevel;
     expect(unitStatus('pikeman', kingdom())).toEqual({ kind: 'locked', building: 'Barracks', level: lvl });
-    expect(unitStatus('pikeman', kingdom({ buildings: { keep: 1, treasury: 0, walls: 0, barracks: lvl, archeryRange: 0, watchtower: 0, tavern: 0 } }))).toEqual({ kind: 'ready' });
+    expect(unitStatus('pikeman', kingdom({ buildings: { keep: 1, treasury: 0, walls: 0, barracks: lvl, archeryRange: 0, watchtower: 0, tavern: 0, ...LATE } }))).toEqual({ kind: 'ready' });
   });
 
   it('trains Archers at the Archery Range from its first level', () => {
     expect(rules.units.archer.building).toBe('archeryRange');
     expect(unitStatus('archer', kingdom())).toEqual({ kind: 'locked', building: 'Archery Range', level: 1 });
-    expect(unitStatus('archer', kingdom({ buildings: { keep: 1, treasury: 0, walls: 0, barracks: 0, archeryRange: 1, watchtower: 0, tavern: 0 } }))).toEqual({
+    expect(unitStatus('archer', kingdom({ buildings: { keep: 1, treasury: 0, walls: 0, barracks: 0, archeryRange: 1, watchtower: 0, tavern: 0, ...LATE } }))).toEqual({
       kind: 'ready',
     });
   });
@@ -50,11 +53,21 @@ describe('unitStatus', () => {
     expect(rules.buildings.tradingPost.unlockRulerLevel).toBe(5);
   });
 
-  it('shows units the server cannot recruit yet as coming soon, with where they will train', () => {
+  it('lets every unit be recruited, once its building is high enough', () => {
     for (const id of ['knight', 'battlemage', 'angel'] as UnitId[]) {
       const u = rules.units[id];
-      expect(unitStatus(id, kingdom())).toEqual({ kind: 'coming_soon', building: rules.buildings[u.building].name, level: u.buildingLevel });
+      expect(unitStatus(id, kingdom())).toEqual({ kind: 'locked', building: rules.buildings[u.building].name, level: u.buildingLevel });
+      const built = { ...kingdom().buildings, [u.building]: u.buildingLevel };
+      expect(unitStatus(id, kingdom({ buildings: built }))).toEqual({ kind: 'ready' });
     }
+  });
+
+  it('gives melee units more Defense than ranged and magic ones', () => {
+    const d = (id: UnitId) => rules.units[id].defense;
+    expect(d('pikeman')).toBeGreaterThan(d('archer'));
+    expect(d('knight')).toBeGreaterThan(d('battlemage'));
+    expect(d('knight')).toBeGreaterThan(d('archer'));
+    for (const id of Object.keys(rules.units) as UnitId[]) expect(rules.units[id].power).toBe(d(id));
   });
 });
 

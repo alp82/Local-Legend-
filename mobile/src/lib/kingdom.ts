@@ -96,11 +96,14 @@ export function affordableUnits(unit: RecruitableUnit, kingdom: Kingdom, balance
 
 /**
  * Units that join each week with their building at `buildingLevel`, as the server counts them
- * (private.weekly_recruits): the base, plus a share per level above the unlock level.
+ * (private.weekly_recruits): the base, plus a share per level above the unlock level. A building
+ * whose level sets the count itself (the Dawn Gate's angelsPerWeek) uses that.
  */
 export function weeklyRecruits(unit: UnitId, buildingLevel: number): number {
   const u = rules.units[unit];
   if (buildingLevel < u.buildingLevel) return 0;
+  const effects: Record<string, number> = rules.buildings[u.building].levels[buildingLevel - 1]?.effects ?? {};
+  if (typeof effects.angelsPerWeek === 'number') return effects.angelsPerWeek;
   return Math.round(u.recruitsPerWeek * (1 + rules.recruitment.barracksBonusPerLevel * (buildingLevel - u.buildingLevel)));
 }
 

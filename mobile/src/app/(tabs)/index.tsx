@@ -164,7 +164,7 @@ function getFakeWorld(center: { lat: number; lng: number }) {
 const NEXT_MIST: Record<MistLevel, MistLevel> = { high: 'full', full: 'off', off: 'high' };
 const MIST_LABEL: Record<MistLevel, string> = { full: 'Mist: Full', high: 'Mist: High', off: 'Mist: Off' };
 
-type SelectedSite = { name: string | null; type: string; kind: string; subtype: string; owned: boolean };
+type SelectedSite = { id: string; name: string | null; type: string; kind: string; subtype: string; owned: boolean };
 
 export default function MapScreen() {
   const prevClaimed = useRef<TerritoryGeoJSON | null>(null);
@@ -285,6 +285,7 @@ export default function MapScreen() {
     const p = feature.properties ?? {};
     setSelectedOffer(null);
     setSelected({
+      id: String(p.id ?? ''),
       name: typeof p.name === 'string' ? p.name : null,
       type: String(p.type ?? ''),
       kind: String(p.kind ?? ''),
@@ -583,11 +584,15 @@ export default function MapScreen() {
 
           {selected && selectedMine && (
             <MineCard
+              key={selected.id}
               mine={selectedMine}
+              siteId={selected.id}
               siteName={selected.name}
               owned={selected.owned}
               rulerLevel={economy.economy?.rulerLevel ?? 1}
+              hero={economy.economy?.ruler?.hero}
               balances={economy.economy?.resources}
+              onEconomy={economy.set}
               onClose={() => setSelected(null)}
             />
           )}

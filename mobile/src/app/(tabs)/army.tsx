@@ -23,7 +23,6 @@ const UNITS = (Object.keys(rules.units) as UnitId[]).sort((a, b) => rules.units[
 function footerFor(unit: UnitId, kingdom: KingdomState['kingdom']): CardFooter {
   const status = unitStatus(unit, kingdom);
   if (status.kind === 'locked') return { text: `🔒 Needs ${status.building}${status.level > 1 ? ` Lv ${status.level}` : ''}`, tone: 'locked' };
-  if (status.kind === 'coming_soon') return { text: `🔒 ${status.building} Lv ${status.level} · soon`, tone: 'locked' };
   const available = isRecruitable(unit) ? (kingdom.recruits[unit]?.available ?? 0) : 0;
   return available > 0 ? { text: `${available} ready to recruit`, tone: 'ready' } : { text: 'None ready this week', tone: 'locked' };
 }

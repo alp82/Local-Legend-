@@ -228,8 +228,8 @@ select is((private.send_army(pg_temp.u(1), (pg_temp.camp(pg_temp.u(1), 1)).id, '
   'true', 'A retried request returns the same march');
 select is(pg_temp.outcome(private.send_army(pg_temp.u(1), (pg_temp.camp(pg_temp.u(1), 2)).id, '{"archer": 5}', pg_temp.r(6), pg_temp.t(2))),
   'army_away', 'One march at a time');
-select is((private.surge_numbers(pg_temp.u(1), '2026-12-07') ->> 'garrisonPower')::numeric, 100::numeric,
-  'Units on the march don''t defend against a surge: only the 10 Archers count');
+select is((private.surge_numbers(pg_temp.u(1), '2026-12-07') ->> 'garrisonPower')::numeric, 30::numeric,
+  'Units on the march don''t defend against a surge: only the 10 Archers count (3 each)');
 
 -- ---------------------------------------------------------------------------
 -- The fight and coming home (e01)

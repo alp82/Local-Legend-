@@ -161,7 +161,6 @@ export function UnitScreen({
 
   let why: string | null = null;
   if (status.kind === 'locked') why = `Build the ${status.building} (level ${status.level}) to recruit them.`;
-  else if (status.kind === 'coming_soon') why = `Trained at the ${status.building} from level ${status.level}. Coming in a later update.`;
   else if (pool && pool.available < 1) why = `No recruits left this week. More arrive ${timeOf(k.nextRecruitsAt)}.`;
   else if (canRecruit < 1) {
     const missing = shortfall(state.resources, unitCost(unit, 1));

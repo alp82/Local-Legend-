@@ -21,13 +21,13 @@ code and the design document stay consistent.
 | Castle 1–3 | **Keep**, looks for levels 1–4, 5–7 and 8–10. The scene paints the Keep on its hill, so this art shows in the Keep's sheet | `kingdom/keep-*` | Keep's sheet |
 | Barracks 1–3 | **Barracks** (Pikemen) | `kingdom/barracks-*` | Kingdom scene |
 | Treasury 1–3 | **Treasury** (storage caps, Ruler 1) | `kingdom/treasury-*` | Kingdom scene |
-| Mage guilde 1–3 | **Mage Guild** (spells, Ruler 5) | `kingdom/mage-guild-*` | Its card; on its plot once it can be built |
-| Trading 1–3 | **Trading Post** (trades, Ruler 5) | `kingdom/trading-post-*` | Its card; on its plot once it can be built |
-| Cartographer guild 1–3 | **Cartographers' Guild** (wider walking strip, Ruler 15) | `kingdom/cartographers-guild-*` | Its card; on its plot once it can be built |
+| Mage guilde 1–3 | **Mage Guild** (spells, Ruler 5) | `kingdom/mage-guild-*` | Kingdom scene |
+| Trading 1–3 | **Trading Post** (trades, Ruler 5) | `kingdom/trading-post-*` | Kingdom scene |
+| Cartographer guild 1–3 | **Cartographers' Guild** (wider walking strip, Ruler 15) | `kingdom/cartographers-guild-*` | Kingdom scene |
 | Archery 1–3 | **Archery Range** (Archers, Ruler 3) | `kingdom/archery-range-*` | Kingdom scene |
-| Stables 1–3 | **Stable** (bike strip, Ruler 5) | `kingdom/stable-*` | Once it can be built |
-| Fantasy Tavern 1–3 | **Tavern** (richer offers, Ruler 3) | `kingdom/tavern-*` | Once it can be built |
-| Watchtower 1–3 | **Watchtower** (offers a day, surge warning, Ruler 3) | `kingdom/watchtower-*` | Once it can be built |
+| Stables 1–3 | **Stable** (bike strip, Ruler 5) | `kingdom/stable-*` | Kingdom scene |
+| Fantasy Tavern 1–3 | **Tavern** (richer offers, Ruler 3) | `kingdom/tavern-*` | Kingdom scene |
+| Watchtower 1–3 | **Watchtower** (offers a day, surge warning, Ruler 3) | `kingdom/watchtower-*` | Kingdom scene |
 | Gold Mine Upgrade Progression 1–3 | **Gold Mine**, conquered on the map | `map/gold-mine-*` | Not yet |
 | Stone mine 1–3 | **Quarry** (stone), claimed by walking | `map/quarry-*` | Not yet |
 | Sawmill 1–3 | **Sawmill** (wood), claimed by walking | `map/sawmill-*` | Not yet |
@@ -138,9 +138,12 @@ draws it.
 | The round plot by the gate | Watchtower | 3 |
 | Right, by the wall | Stable | 5 |
 | Top right | Mage Guild | 5 |
-| Right of the stairs | Trading Post | 10 |
+| Right of the stairs | Trading Post | 5 |
 | Lower right | Cartographers' Guild | 15 |
 | Far top right | Archery Range | 3 |
+| The inner gatehouse (no plot or art yet) | Order of the Dawn | 20 |
+| By the great tree under the Keep (no plot or art yet) | Dawn Gate | 25 |
+| The compass square in the middle of town (no plot or art yet) | Grail Wonder | 30 |
 
 What a spot shows:
 
@@ -148,9 +151,8 @@ What a spot shows:
   be built right now; otherwise it's still and dimmed.
 - **The building and its level** once built, with a pulsing gold ▲ when the next level can be
   built right now.
-- **A grey lock** with "Lv N" until the Ruler reaches that level, or "Update" when the level is
-  reached but the game can't build that building yet (the Stable, Mage Guild, Trading Post and
-  later ones need their effects on the server first).
+- **A grey lock** with "Lv N" until the Ruler reaches that level. Every building can be built
+  once it's reached.
 
 ### Building and unit screens (the standard design)
 

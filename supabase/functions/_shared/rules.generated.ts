@@ -2133,9 +2133,9 @@ export const rules: Rules = {
         "crystal": 0,
         "gems": 0
       },
-      "power": 10,
+      "power": 3,
       "attack": 14,
-      "defense": 10
+      "defense": 3
     },
     "knight": {
       "id": "knight",
@@ -2150,9 +2150,9 @@ export const rules: Rules = {
         "crystal": 0,
         "gems": 0
       },
-      "power": 20,
+      "power": 40,
       "attack": 44,
-      "defense": 20
+      "defense": 40
     },
     "battlemage": {
       "id": "battlemage",
@@ -2167,9 +2167,9 @@ export const rules: Rules = {
         "crystal": 1,
         "gems": 0
       },
-      "power": 70,
+      "power": 12,
       "attack": 50,
-      "defense": 70
+      "defense": 12
     },
     "angel": {
       "id": "angel",
@@ -2184,9 +2184,9 @@ export const rules: Rules = {
         "crystal": 0,
         "gems": 2
       },
-      "power": 220,
+      "power": 260,
       "attack": 260,
-      "defense": 220
+      "defense": 260
     }
   },
   "recruitment": {

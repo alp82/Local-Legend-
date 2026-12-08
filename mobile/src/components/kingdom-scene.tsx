@@ -135,9 +135,7 @@ function label(spot: Spot, state: SpotState) {
     case 'built':
       return `${name}, level ${state.level} of ${state.maxLevel}.${state.upgradeReady ? ' Upgrade ready.' : ''}`;
     case 'locked':
-      return state.reason === 'ruler_level'
-        ? `${name}: locked until Ruler level ${state.required}.`
-        : `${name}: coming in a later update.`;
+      return `${name}: locked until Ruler level ${state.required}.`;
   }
 }
 
@@ -238,7 +236,7 @@ function SpotView({
       {state.kind === 'built' && <LevelBadge level={state.level} upgradeReady={state.upgradeReady} pulse={pulse} animate={animate} />}
       {state.kind === 'locked' && (
         <View style={styles.lockTag} pointerEvents="none">
-          <Text style={styles.lockTagText}>{state.reason === 'ruler_level' ? `Lv ${state.required}` : 'Update'}</Text>
+          <Text style={styles.lockTagText}>{`Lv ${state.required}`}</Text>
         </View>
       )}
     </Pressable>
