@@ -5,7 +5,7 @@
 // bar give the day's construction and the Mist's forecast, which opens the weekly Mist surge.
 
 import { type ReactNode, useEffect, useState } from 'react';
-import { ActivityIndicator, type ImageSourcePropType, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Alert, type ImageSourcePropType, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BuildingCard } from '@/components/building-card';
@@ -19,6 +19,8 @@ import { PLAIN_GLYPH } from '@/components/unit-card';
 import { UNIT_THUMBS, UnitScreen } from '@/components/unit-screen';
 import { useKingdom } from '@/hooks/use-kingdom';
 import { useNews } from '@/hooks/use-news';
+import { usePowers } from '@/hooks/use-powers';
+import { offerTitle, rewardText } from '@/lib/detours';
 import { timeOf } from '@/lib/format';
 import { artTier, constructionsReady, formatResources, nextLevel, type Blocker, weeklyRecruits } from '@/lib/kingdom';
 import {
@@ -30,7 +32,9 @@ import {
   type RecruitableUnit,
 } from '@/lib/kingdomApi';
 import { BUILDING_BLURBS, isPlot, SCENE, SPOTS, spotState, type SpotState } from '@/lib/kingdomScene';
-import { type BuildingId, rules, type UnitId } from '@/lib/rules.generated';
+import { refusalText, SPELL_ORDER, SPELL_WHERE, spellRow, TRADES, tradeRow } from '@/lib/powers';
+import { castSpell, type Powers, removeBeacon, trade, type TradeKind } from '@/lib/powersApi';
+import { type BuildingId, type Resources, rules, type SpellId, type UnitId } from '@/lib/rules.generated';
 import { garrisonOf, isRecruitable, recruitOutcome, unitPlural, unitStatus } from '@/lib/units';
 import { type Direction, type ScoutMission, type Scouts, sendScout } from '@/lib/scoutsApi';
 import { isThisWeeksResult, surgeSummary, type Surge } from '@/lib/surge';
@@ -155,12 +159,79 @@ const COMBAT: Partial<Record<BuildingId, ImageSourcePropType>> = {
 
 /** What a building will do that the game doesn't run yet. Everything else it does works now. */
 const COMING_NEXT: Partial<Record<BuildingId, string>> = {
-  stable: 'Coming next: bike rides that claim more land. It trains Knights now.',
-  mageGuild: 'Coming next: spells. It trains Battlemages now.',
-  tradingPost: 'Coming next: trading. Its rates and free tickets will apply from the day it opens.',
-  cartographersGuild: 'Coming next: the wider walking strip. Its new-ground gold pays now.',
-  orderOfTheDawn: 'Coming next: beacons at places you visit every week.',
+  stable: 'Coming later: bike rides that claim more land. It trains Knights now.',
 };
+
+const COINS = require('@/assets/ui/icon-coins.png');
+
+/** What the rows of the Trading Post, the Mage Guild and the Order of the Dawn do when tapped. */
+type PowerActions = { trade: (kind: TradeKind) => void; spell: (spell: SpellId) => void; beacon: (id: number | null) => void };
+
+/** The Trading Post's trades, the Mage Guild's spells, or the Order of the Dawn's beacons. */
+function powerRows(building: BuildingId, level: number, powers: Powers | null, balances: Resources, act: PowerActions): CombatRow[] {
+  if (!powers || level < 1) return [];
+  if (building === 'tradingPost') {
+    return TRADES.map(({ kind }) => {
+      const row = tradeRow(kind, powers, balances);
+      return {
+        key: kind,
+        title: row.title,
+        glyph: row.glyph,
+        pills: [
+          { icon: COINS, text: `Give ${row.give}` },
+          { icon: COINS, text: `Get ${row.get}` },
+        ],
+        note: row.note,
+        ready: row.ready,
+        onPress: () => act.trade(kind),
+      };
+    });
+  }
+  if (building === 'mageGuild') {
+    return SPELL_ORDER.map((spell) => {
+      const row = spellRow(spell, powers, balances);
+      return {
+        key: `spell-${spell}`,
+        title: row.title,
+        glyph: row.glyph,
+        pills: [{ icon: COINS, text: row.cost }],
+        note: row.note,
+        ready: row.ready,
+        onPress: () => act.spell(spell),
+      };
+    });
+  }
+  if (building === 'orderOfTheDawn') {
+    const placed: CombatRow[] = powers.beacons.map((b, i) => ({
+      key: `beacon-${b.id}`,
+      title: `Beacon ${i + 1}`,
+      glyph: '🔥',
+      pills: [{ icon: SCREEN_ICONS.shield, text: `${powers.beaconRadiusM} m around it` }],
+      note: b.visitedThisWeek
+        ? 'Visited this week: its land is safe from this surge'
+        : `Walk within ${powers.beaconRadiusM} m of it this week to keep its land safe`,
+      ready: b.visitedThisWeek,
+      onPress: () => act.beacon(b.id),
+    }));
+    const empty: CombatRow[] = Array.from({ length: Math.max(0, powers.beaconSlots - powers.beacons.length) }, (_, i) => ({
+      key: `slot-${i}`,
+      title: 'Raise a beacon',
+      glyph: '🕯️',
+      pills: [],
+      note: 'On the map: ✦ Magic, then tap a place you walked near this week',
+      onPress: () => act.beacon(null),
+    }));
+    return [...placed, ...empty];
+  }
+  return [];
+}
+
+/** Far Sight's list: tomorrow's detours, in words. */
+function tomorrowText(powers: Powers | null): string {
+  const offers = powers?.tomorrowOffers ?? [];
+  if (offers.length === 0) return 'No detours for tomorrow yet: walk your usual routes and they’ll appear around them.';
+  return offers.map((o) => `• ${offerTitle(o)}${o.name ? ` at ${o.name}` : ''}: ${rewardText(o)}, +${o.addedMin} min`).join('\n');
+}
 
 const WALLS_GATE = require('@/assets/kingdom/walls-gate.png');
 
@@ -332,6 +403,7 @@ function KingdomBuildingCard({
   onMist,
   scoutBack,
   onScoutBackSeen,
+  powerRowsFor,
 }: {
   building: BuildingId;
   state: KingdomState;
@@ -345,6 +417,8 @@ function KingdomBuildingCard({
   /** A scout just back, to show on the Watchtower's screen. */
   scoutBack?: ScoutMission | null;
   onScoutBackSeen?: () => void;
+  /** The trades, spells or beacons under Upgrade, at the building's level. */
+  powerRowsFor?: (level: number) => CombatRow[];
 }) {
   const [unit, setUnit] = useState<UnitId | null>(null);
   const [scoutOpen, setScoutOpen] = useState(false);
@@ -406,7 +480,19 @@ function KingdomBuildingCard({
           ]
         : building === 'watchtower' && state.scouts && level > 0
           ? scoutRows(state.scouts, () => setScoutOpen(true), setReport)
-          : unitRows(building, state.kingdom, setUnit);
+          : [...unitRows(building, state.kingdom, setUnit), ...(powerRowsFor?.(level) ?? [])];
+    const rowsTitle =
+      building === 'tradingPost' && level > 0
+        ? 'TRADES'
+        : building === 'orderOfTheDawn' && level > 0
+          ? 'BEACONS'
+          : building === 'mageGuild' && level > 0
+            ? 'TRAINED HERE AND SPELLS'
+            : unitsTrainedAt(building).length > 0
+              ? 'TRAINED HERE'
+              : building === 'watchtower' && level > 0
+                ? 'SCOUTS'
+                : undefined;
     return (
       <CombatBuildingScreen
         onClose={onClose}
@@ -421,7 +507,7 @@ function KingdomBuildingCard({
         xp={xp}
         action={action}
         hint={hint}
-        rowsTitle={unitsTrainedAt(building).length > 0 ? 'TRAINED HERE' : building === 'watchtower' && level > 0 ? 'SCOUTS' : undefined}
+        rowsTitle={rowsTitle}
         rows={rows}
         overlay={
           unit ? (
@@ -517,6 +603,7 @@ const SCOUT_NEWS = ['scout'] as const;
 export default function KingdomScreen() {
   const { state, error, busy, run, reload } = useKingdom();
   const news = useNews(true, SCOUT_NEWS);
+  const powersState = usePowers();
   const scoutBack = news.item?.kind === 'scout' ? news.item : null;
   /** Done with a scout's report: next one, and the kingdom again (the scout is home, the find paid). */
   function scoutSeen() {
@@ -577,6 +664,81 @@ export default function KingdomScreen() {
       return e instanceof Error ? e.message : 'The scout couldn’t leave.';
     }
   }
+
+  /** After a trade or a spell: the new powers, and the kingdom (resources) again. */
+  function afterPower(r: { ok: boolean; reason?: string; powers: Powers } & Record<string, unknown>, done: string) {
+    powersState.set(r.powers);
+    reload();
+    Alert.alert(r.ok ? done : 'Not now', r.ok ? undefined : refusalText(r as { ok: false; reason: string }));
+  }
+
+  function failed(e: unknown) {
+    Alert.alert('Something went wrong', e instanceof Error ? e.message : String(e));
+  }
+
+  const powerActions: PowerActions = {
+    trade(kind) {
+      const p = powersState.powers;
+      if (!p || !state) return;
+      const row = tradeRow(kind, p, state.resources);
+      Alert.alert(row.title, `Give ${row.give}, get ${row.get}. Uses one of your ${p.tradeTickets} trade tickets.`, [
+        { text: 'Not now', style: 'cancel' },
+        {
+          text: 'Trade',
+          onPress: () =>
+            trade(kind).then((r) => afterPower(r, r.ok && r.capped ? 'Traded. Your Treasury was full, so some was lost.' : 'Traded'), failed),
+        },
+      ]);
+    },
+    spell(spell) {
+      const p = powersState.powers;
+      const def = rules.spells[spell];
+      if (!p || p.mageGuildLevel < def.mageGuildLevel) {
+        Alert.alert(def.name, `${def.effect}. Needs Mage Guild level ${def.mageGuildLevel}.`);
+        return;
+      }
+      if (spell === 'farSight' && p.farSightCastToday) {
+        Alert.alert('Tomorrow’s detours', tomorrowText(p));
+        return;
+      }
+      if (SPELL_WHERE[spell] === 'map') {
+        Alert.alert(def.name, `${def.effect}. Cast it on the map: tap ✦ Magic, then the spot.`);
+        return;
+      }
+      if (SPELL_WHERE[spell] === 'detour') {
+        Alert.alert(def.name, `${def.effect}. Open a detour on the map and tap Lure.`);
+        return;
+      }
+      Alert.alert(def.name, `${def.effect}. Costs ${formatResources(def.cost)}.`, [
+        { text: 'Not now', style: 'cancel' },
+        {
+          text: 'Cast',
+          onPress: () =>
+            castSpell(spell).then((r) => {
+              if (r.ok && spell === 'farSight') {
+                powersState.set(r.powers);
+                reload();
+                Alert.alert('Tomorrow’s detours', tomorrowText(r.powers));
+              } else afterPower(r, spell === 'rally' ? 'Rally cast: your next army marches 25% stronger' : `${def.name} cast`);
+            }, failed),
+        },
+      ]);
+    },
+    beacon(id) {
+      if (id === null) {
+        Alert.alert('Raise a beacon', 'On the map, tap ✦ Magic, then a place you walked near this week. Land around it is safe from the surge in every week you walk near it.');
+        return;
+      }
+      Alert.alert('Take this beacon down?', 'Then you can raise it somewhere else.', [
+        { text: 'Keep it', style: 'cancel' },
+        {
+          text: 'Take it down',
+          style: 'destructive',
+          onPress: () => removeBeacon(id).then((r) => powersState.set(r.powers), failed),
+        },
+      ]);
+    },
+  };
 
   if (!state) {
     return (
@@ -648,6 +810,7 @@ export default function KingdomScreen() {
           onMist={() => setOpen('mist')}
           scoutBack={open === 'watchtower' ? scoutBack : null}
           onScoutBackSeen={scoutSeen}
+          powerRowsFor={(level) => powerRows(open, level, powersState.powers, state.resources, powerActions)}
         />
       )}
       {/* A scout back while no building is open; on the Watchtower's screen it shows there instead. */}

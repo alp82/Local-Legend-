@@ -26,9 +26,11 @@ equals the sum of its ledger rows. The ledger records the reason (`start`,
 `scout`, `mine`, `mine_output`, or `goal`) and the batch, session, day, area,
 request, offer, surge week, site, or weekly goal that caused it.
 
-Holding the weekly Mist surge also pays a trade ticket. Tickets are a separate
-balance, `player_economy.trade_tickets`, recorded in the ledger's `tickets`
-column. Nothing spends them yet. See [The weekly Mist surge](mist.md).
+Holding the weekly Mist surge also pays a trade ticket, and the Trading Post
+pays free ones every week. Tickets are a separate balance,
+`player_economy.trade_tickets`, recorded in the ledger's `tickets` column.
+Each trade at the Trading Post uses one. See [The weekly Mist surge](mist.md)
+and [Trading](kingdom.md#trading).
 
 Once a player has a Treasury, gold, wood, and stone pay only up to its storage
 caps. See [The kingdom](kingdom.md#treasury-caps).

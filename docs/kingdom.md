@@ -26,18 +26,72 @@ What each building does:
 | Building | Works now | Coming next |
 | -------- | --------- | ----------- |
 | Stable | Trains Knights from level 3 | Bike rides that claim more land (`bikeStripM`, `bikeKmFactor`) |
-| Mage Guild | Trains Battlemages at level 5 | Spells |
-| Trading Post | Can be built and levelled | Trading, with its better rates and free tickets |
-| Cartographers' Guild | New ground pays `newGroundGoldBonus` more gold (10% at level 1, up to 50%) | The wider walking strip (`walkingStripM`) |
-| Order of the Dawn | Can be built and levelled | Beacons at places visited every week |
+| Mage Guild | Trains Battlemages at level 5, and casts one more [spell](#spells) per level | |
+| Trading Post | [Trades](#trading) with the game, and gives 2 to 4 free trade tickets a week | |
+| Cartographers' Guild | New ground pays `newGroundGoldBonus` more gold (10% at level 1, up to 50%), and the walking strip widens to `walkingStripM` (35 m to 55 m each side) | |
+| Order of the Dawn | Raises 1 to 3 [beacons](#beacons) | |
 | Dawn Gate | 1, 2 or 3 Angels a week by its level (`angelsPerWeek`) | |
 | Grail Wonder | 3,000 gold a day with the Keep tax, 25% more of everything walking harvests, and no surge can take frontier land | |
 
 The Grail Wonder's numbers are only in the sheet's description, so they're in
 `private.grail_settings()`. Its harvest bonus applies to what a walk pays when
 it's uploaded; terrain resources paid later, once an area's terrain is known,
-don't get it. The kingdom screen says "Coming next" on the buildings with a
-part still to come.
+don't get it. The kingdom screen says "Coming later" on the Stable: bike rides
+need the phone's motion sensors to tell a bike from a car in traffic, which
+needs a new app build.
+
+The wider walking strip applies to everything that reads it: claiming, walking
+pay and the surge (`private.hero_bonus(user, 'strip_m')` adds the Guild's
+meters, `private.cartographer_strip_m`). A wider strip makes each cell a
+shorter walk, so the same distance pays the same; the walk claims more land.
+
+## Trading
+
+The Trading Post trades with the game. Every trade uses one trade ticket.
+Tickets come from holding the weekly surge (1) and from the Trading Post: its
+`freeTicketsPerWeek` (2 at levels 1 and 2, 3 at levels 3 and 4, 4 at level 5)
+are paid once a game week, with the Keep tax (`private.settle_trade_tickets`,
+a ledger row with reason `tickets` and the week as `ref`).
+
+The rates are the sheet's **Trading** table at the Trading Post's level:
+
+| Trade | Gives | Gets |
+| ----- | ----- | ---- |
+| Buy crystal | `buy3CrystalGold` gold | 3 crystal |
+| Buy a gem | `buy1GemGold` gold | 1 gem |
+| Wood for stone, stone for wood | `swapGive` (20) | `swapGet` (16 to 19) |
+| Sell wood or stone | 20 | `sell20MaterialGold` gold |
+| Sell crystal, sell a gem | 1 | `sell1CrystalGold`, `sell1GemGold` gold |
+
+A game week buys at most `weeklyCrystalLimit` (6) crystal and
+`weeklyGemLimit` (2) gems. Gold, wood and stone bought still stop at the
+Treasury's caps. `public.trade(kind, request_id)` records each trade in
+`public.trades`; a repeated request id returns the first answer.
+
+## Spells
+
+The Mage Guild casts the sheet's **Spells**, one more per level. Each costs
+what the sheet says, in crystal and gems.
+
+| Spell | Guild level | What it does |
+| ----- | ----------- | ------------ |
+| Lure | 1 | Once a day: pulls one of today's detours up to 300 m closer to the route, along the line from where the route passes. It stays at least 30 m off. Cast from the detour's card on the map. |
+| Scry | 2 | Shows the sites within 500 m of a point, with their names, for 7 days, without claiming the land. Cast on the map. |
+| Ward | 3 | Keeps land within 1 km of a point safe from the surge for 7 days: it doesn't count and can't be lost. The vacation tool. Cast on the map. |
+| Rally | 4 | The next army sent (to a camp or to reclaim land) marches with the sheet's `rallyBonus` (25%) more Attack. One waits at a time. |
+| Far Sight | 5 | Once a day: makes tomorrow's detours tonight and shows them. They open tomorrow. |
+
+The radii and days the sheet gives only in words are in
+`private.spell_settings()`. `public.cast_spell` records each cast in
+`public.spell_casts`.
+
+## Beacons
+
+The Order of the Dawn raises `beacons` (1 to 3) with a `beaconRadiusM`
+(400 m to 800 m). A beacon goes where the player walked in the last 7 game
+days: a route tile within its radius. In any week the player walks within its
+radius again, land within its radius is safe from that week's surge, like a
+Ward. A beacon can be taken down and raised elsewhere.
 
 ## Building
 

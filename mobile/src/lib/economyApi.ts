@@ -29,7 +29,7 @@ export type Economy = {
   ruler?: Ruler | null;
   /** Whole units. */
   resources: Resources;
-  /** Trade tickets, from holding the weekly Mist surge. Nothing spends them yet. */
+  /** Trade tickets, from holding the weekly Mist surge and the Trading Post's free ones. Each trade uses one. */
   tradeTickets: number;
   rulerXp: number;
   rulerLevel: number;

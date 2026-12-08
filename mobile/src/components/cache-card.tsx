@@ -38,7 +38,18 @@ const GLOW_RINGS: [number, number][] = [
 const CREAM = '#F6E7C1';
 const fmt = new Intl.NumberFormat('en-US');
 
-export function CacheCard({ offer, place, onClose }: { offer: DetourOffer; place: string; onClose: () => void }) {
+export function CacheCard({
+  offer,
+  place,
+  onClose,
+  lure,
+}: {
+  offer: DetourOffer;
+  place: string;
+  onClose: () => void;
+  /** The Mage Guild's Lure: pull this cache closer to the route. */
+  lure?: { label: string; onPress: () => void } | null;
+}) {
   const collected = offer.collectedAt !== null;
   const color = REWARD_COLORS[offer.rewardKind];
   const items = RESOURCE_IDS.filter((id) => (offer.reward[id] ?? 0) > 0);
@@ -118,6 +129,15 @@ export function CacheCard({ offer, place, onClose }: { offer: DetourOffer; place
               {collected ? '✓ Collected: it’s in your treasury' : `Walk within 30 m to open it, before ${until}`}
             </Text>
           </View>
+          {lure && !collected && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityHint="Casts Lure: pulls this cache up to 300 m closer to your route"
+              onPress={lure.onPress}
+              style={({ pressed }) => [styles.status, styles.lure, pressed && styles.pressed]}>
+              <Text style={styles.statusText}>{lure.label}</Text>
+            </Pressable>
+          )}
         </View>
       </View>
     </Modal>
@@ -211,6 +231,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(232,178,58,0.45)',
   },
+  lure: { marginTop: 8, backgroundColor: 'rgba(167,123,232,0.18)', borderColor: 'rgba(167,123,232,0.7)' },
   statusDone: { backgroundColor: 'rgba(140,224,138,0.12)', borderColor: 'rgba(140,224,138,0.5)' },
   statusText: { color: UI.text, fontSize: 14, fontWeight: '700', textAlign: 'center' },
   statusTextDone: { color: '#8CE08A' },

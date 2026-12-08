@@ -144,7 +144,9 @@ select
      (select jsonb_agg(jsonb_build_object('cell', pg_temp.cell(500, i * 15), 't', '2026-12-09 12:00 UTC')) from generate_series(0, 19) i),
      '[]'::jsonb) ->> 'gold')::numeric as bonus;
 select ok((select plain > 0 from walk_pay), 'New ground pays gold');
-select is((select round(bonus / plain, 4) from walk_pay), 1.375::numeric,
+-- The Guild's wider strip (35 m, not 30) makes each cell a shorter walk:
+-- the same 20 cells are 30/35 of the distance. A walk claims more of them.
+select ok((select abs(bonus / plain - 1.375 * 30 / 35) < 0.002 from walk_pay),
   'The Cartographers'' Guild adds 10% to new ground''s gold, and the Grail 25% to all of it');
 
 -- ---------------------------------------------------------------------------
