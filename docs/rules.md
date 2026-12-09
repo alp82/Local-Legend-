@@ -1,7 +1,7 @@
 # Game rules as data
 
 The game's numbers (buildings, costs, effects, income, XP, units, spells,
-trading, and the Mist) come from `Local Legend_Economy.xlsx`. A script turns
+trading, the Mist, and [Deeds](deeds.md)) come from `Local Legend_Economy.xlsx`. A script turns
 the workbook into one TypeScript file, so rebalancing needs no code changes.
 
 ## Where the rules live
@@ -77,6 +77,9 @@ expects, and lists every problem with its cell. Common causes:
   is already in a table, add it to `INPUTS_IN_TABLES` instead.
 - **A new building, mine, unit, or spell.** Add its name and id to the id
   tables at the top of the script, and the id to the matching type.
+- **A new deed, deed category, or measure.** Add its name and id to
+  `DEED_IDS`, `DEED_CATEGORIES`, or `DEED_MEASURES`; the types follow. A new
+  measure also needs the server to compute it ([Deeds](deeds.md#where-deeds-live)).
 - **The reset note changed.** The script reads the daily reset hour from the
   note next to `Build_Per_Day` on **Inputs**, which must say something like
   "resets 4 a.m.". Keep that wording, or give the hour its own named input
@@ -96,6 +99,7 @@ expects, and lists every problem with its cell. Common causes:
 | **Units** | `units` (the recruitment calculator is ignored) |
 | **Spells** | `spells` |
 | **Trading** | `trading.levels` |
+| **Deeds**, one row per tier, and its named cell `Deed_Day_km` | `deeds.list` and `deeds.walkingDayKm` |
 | **XP** level table | `xp.rulerLevels` |
 | **Inputs** named cells | Walking pay and caps, detour rewards, XP sources, the Mist, seasons, and starting resources |
 | **Inputs** F7, the note next to `Build_Per_Day` | `dailyResetHour`: the hour daily limits reset, from "resets 4 a.m." |

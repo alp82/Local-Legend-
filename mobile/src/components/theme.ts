@@ -53,6 +53,9 @@ export const UI = {
   ember: '#D9573B',
   /** Spells and magic. */
   magic: '#A77BE8',
+  /** Deed medals: bronze and silver (a gold medal is `gold`). */
+  bronze: '#C9824E',
+  silver: '#C9D1DC',
 } as const;
 
 /** Titles use the platform's serif; everything else the system font. */

@@ -76,6 +76,28 @@ export type Database = {
         };
         Relationships: [];
       };
+      deed_claims: {
+        Row: {
+          claimed_at: string;
+          deed: string;
+          tier: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          claimed_at?: string;
+          deed: string;
+          tier: string;
+          user_id: string;
+        };
+        Update: {
+          claimed_at?: string;
+          deed?: string;
+          tier?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       detour_days: {
         Row: {
           game_day: string;
@@ -880,6 +902,7 @@ export type Database = {
         Args: { p_building: string; p_level: number; p_request_id: string };
         Returns: Json;
       };
+      claim_deed: { Args: { p_deed: string; p_tier: string }; Returns: Json };
       claim_detour_areas: {
         Args: { p_lat?: number; p_lng?: number; p_max?: number; p_user: string };
         Returns: {
@@ -933,6 +956,7 @@ export type Database = {
         Args: { p_lat?: number; p_lng?: number; p_offer?: number; p_request_id: string; p_spell: string };
         Returns: Json;
       };
+      get_deeds: { Args: Record<PropertyKey, never>; Returns: Json };
       get_economy: { Args: { p_time_zone?: string }; Returns: Json };
       get_powers: { Args: Record<PropertyKey, never>; Returns: Json };
       get_legend_map_config: { Args: Record<PropertyKey, never>; Returns: Json };

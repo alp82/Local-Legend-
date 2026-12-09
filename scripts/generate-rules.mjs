@@ -338,6 +338,48 @@ const TRADING_COLUMNS = {
   'Weekly limit: gems from the game': 'weeklyGemLimit',
 };
 
+/** Deeds: the sheet's names for deeds, categories, what they count, and tiers. */
+const DEED_IDS = {
+  'The Long Road': 'longRoad',
+  Trailblazer: 'trailblazer',
+  Steadfast: 'steadfast',
+  'Chest Hunter': 'chestHunter',
+  'Treasure Seeker': 'treasureSeeker',
+  'Lair Breaker': 'lairBreaker',
+  Stormbreaker: 'stormbreaker',
+  'Master Builder': 'masterBuilder',
+  'Lord of the Keep': 'keepLord',
+  Warlord: 'warlord',
+  Prospector: 'prospector',
+  Mistwarden: 'mistwarden',
+};
+const DEED_CATEGORIES = {
+  Walking: 'walking',
+  Streaks: 'streaks',
+  Detours: 'detours',
+  Lairs: 'lairs',
+  Kingdom: 'kingdom',
+  Army: 'army',
+  Mines: 'mines',
+  Surges: 'surges',
+};
+/** What a deed counts: each is a measure the server computes (private.deed_measures). */
+const DEED_MEASURES = {
+  'km walked': 'kmWalked',
+  'km of new ground': 'newGroundKm',
+  'days walked in a row': 'daysInARow',
+  'chests opened': 'chestsOpened',
+  'crystal and gem chests': 'rareChests',
+  'lairs cleared': 'lairsCleared',
+  'strongholds cleared': 'strongholdsCleared',
+  'building levels': 'buildingLevels',
+  'Keep level': 'keepLevel',
+  'units recruited': 'unitsRecruited',
+  'mines captured': 'minesCaptured',
+  'surges held': 'surgesHeld',
+};
+const DEED_TIERS = { Bronze: 'bronze', Silver: 'silver', Gold: 'gold' };
+
 function idFor(map, name, what, row, header) {
   const id = map[name];
   if (!id) fail(`${where(row, header)}: unknown ${what} "${name}". Add it to the id table in scripts/generate-rules.mjs.`);
@@ -544,6 +586,50 @@ function buildRules(wb, sourceName) {
     fail(`Trading: ${tradingLevels.length} levels, but the Trading Post's max level is ${buildings.tradingPost.maxLevel}.`);
   }
 
+  // Deeds: one row per tier, bronze to gold, the deed's text on its first row.
+  const deedRows = table(wb, 'Deeds', 'Deed', [
+    'Deed', 'Category', 'Counts', 'Tier', 'Target', 'XP', 'Gold', 'Wood', 'Stone', 'Crystal', 'Gems', 'What it asks',
+  ]);
+  const deedList = [];
+  const tierOrder = Object.values(DEED_TIERS);
+  for (const r of deedRows) {
+    const id = idFor(DEED_IDS, r.Deed, 'deed', r, 'Deed');
+    const tier = idFor(DEED_TIERS, r.Tier, 'tier', r, 'Tier');
+    if (!id || !tier) continue;
+    let deed = deedList.at(-1);
+    if (deed?.id !== id) {
+      if (deedList.some((d) => d.id === id)) fail(`${where(r, 'Deed')}: "${r.Deed}" appears twice; keep each deed's tiers together.`);
+      deed = {
+        id,
+        name: r.Deed,
+        category: idFor(DEED_CATEGORIES, r.Category, 'deed category', r, 'Category'),
+        counts: idFor(DEED_MEASURES, r.Counts, 'deed measure', r, 'Counts'),
+        description: str(r, 'What it asks'),
+        tiers: [],
+      };
+      deedList.push(deed);
+    } else {
+      if (DEED_CATEGORIES[r.Category] !== deed.category) fail(`${where(r, 'Category')}: every tier of ${deed.name} needs the same category.`);
+      if (DEED_MEASURES[r.Counts] !== deed.counts) fail(`${where(r, 'Counts')}: every tier of ${deed.name} needs to count the same thing.`);
+      if (r['What it asks'] !== undefined) fail(`${where(r, 'What it asks')}: write ${deed.name}'s text on its first row only.`);
+    }
+    if (tier !== tierOrder[deed.tiers.length]) fail(`${where(r, 'Tier')}: expected ${deed.name}'s ${tierOrder[deed.tiers.length] ?? 'last'} tier, found ${r.Tier}.`);
+    const t = {
+      tier,
+      target: num(r, 'Target', { min: 0.1 }),
+      xp: num(r, 'XP', { int: true }),
+      reward: cost(r, ['Gold', 'Wood', 'Stone', 'Crystal', 'Gems']),
+    };
+    const prev = deed.tiers.at(-1);
+    if (prev && t.target <= prev.target) fail(`${where(r, 'Target')}: ${deed.name}'s ${r.Tier} target should be above ${prev.target}.`);
+    if (t.xp === 0 && Object.values(t.reward).every((v) => v === 0)) fail(`${where(r, 'XP')}: ${deed.name}'s ${r.Tier} tier pays nothing.`);
+    deed.tiers.push(t);
+  }
+  for (const d of deedList) {
+    if (d.tiers.length !== tierOrder.length) fail(`Deeds: ${d.name} has ${d.tiers.length} tiers; every deed has ${tierOrder.join(', ')}.`);
+  }
+  for (const [name, id] of Object.entries(DEED_IDS)) if (!deedList.some((d) => d.id === id)) fail(`Deeds: "${name}" is missing.`);
+
   // Ruler levels.
   const xpRows = table(wb, 'XP', 'Ruler level', ['Ruler level', 'XP for this level', 'Total XP']);
   const rulerLevels = xpRows.map((r, i) => {
@@ -693,6 +779,10 @@ function buildRules(wb, sourceName) {
       siegeUnitLoss: input('Casualty_Siege', share),
       rallyBonus: input('Rally_Bonus'),
     },
+    deeds: {
+      walkingDayKm: input('Deed_Day_km', { min: 0.1 }),
+      list: deedList,
+    },
   };
 
   for (const n of [...INPUTS_IN_TABLES, ...INPUTS_MODEL_ONLY]) {
@@ -752,6 +842,13 @@ export type SpellId = 'lure' | 'scry' | 'ward' | 'rally' | 'farSight';
 /** Terrain under a walked km. Each terrain pays one resource on top of gold. */
 export type Terrain = 'builtUp' | 'park' | 'waterside' | 'hills';
 export type CardRarity = 'common' | 'uncommon' | 'rare' | 'epic';
+export type DeedId =
+${Object.values(DEED_IDS).map((id) => `  | '${id}'`).join('\n')};
+export type DeedCategory = ${Object.values(DEED_CATEGORIES).map((id) => `'${id}'`).join(' | ')};
+/** What a deed counts. The server computes each from what the game records (docs/deeds.md). */
+export type DeedMeasure =
+${Object.values(DEED_MEASURES).map((id) => `  | '${id}'`).join('\n')};
+export type DeedTierId = ${Object.values(DEED_TIERS).map((id) => `'${id}'`).join(' | ')};
 
 /** What a building gives at one level. Shares are fractions: 0.05 means 5%. */
 export interface BuildingEffects {
@@ -859,6 +956,27 @@ export interface WalkPay {
   goldPerKm: number;
   /** Extra resources per km of each terrain. */
   perKmByTerrain: Record<Terrain, Partial<Resources>>;
+}
+
+export interface DeedTier {
+  tier: DeedTierId;
+  /** Reached when the deed's measure is at least this. */
+  target: number;
+  /** Paid once, when the player claims the tier. */
+  xp: number;
+  reward: Resources;
+}
+
+/** A long goal in three tiers, bronze to gold; each tier is claimed once. */
+export interface Deed {
+  id: DeedId;
+  name: string;
+  category: DeedCategory;
+  counts: DeedMeasure;
+  /** What it asks, for the player. */
+  description: string;
+  /** Bronze, silver, gold: rising targets. */
+  tiers: DeedTier[];
 }
 
 export interface RulerLevel {
@@ -976,6 +1094,12 @@ export interface Rules {
     /** Share of the units sent that each siege loses. */
     siegeUnitLoss: number;
     rallyBonus: number;
+  };
+  deeds: {
+    /** A game day counts toward a walking streak (\`daysInARow\`) with at least this many km walked. */
+    walkingDayKm: number;
+    /** In the order the app shows them. */
+    list: Deed[];
   };
 }
 `;

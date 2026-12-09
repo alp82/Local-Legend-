@@ -40,6 +40,7 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="ruler" options={{ animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="deeds" />
         <Stack.Screen name="debug" options={{ headerShown: true, title: 'Debug' }} />
       </Stack>
     </ThemeProvider>

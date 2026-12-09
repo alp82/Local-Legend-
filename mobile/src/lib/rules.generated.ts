@@ -30,6 +30,35 @@ export type SpellId = 'lure' | 'scry' | 'ward' | 'rally' | 'farSight';
 /** Terrain under a walked km. Each terrain pays one resource on top of gold. */
 export type Terrain = 'builtUp' | 'park' | 'waterside' | 'hills';
 export type CardRarity = 'common' | 'uncommon' | 'rare' | 'epic';
+export type DeedId =
+  | 'longRoad'
+  | 'trailblazer'
+  | 'steadfast'
+  | 'chestHunter'
+  | 'treasureSeeker'
+  | 'lairBreaker'
+  | 'stormbreaker'
+  | 'masterBuilder'
+  | 'keepLord'
+  | 'warlord'
+  | 'prospector'
+  | 'mistwarden';
+export type DeedCategory = 'walking' | 'streaks' | 'detours' | 'lairs' | 'kingdom' | 'army' | 'mines' | 'surges';
+/** What a deed counts. The server computes each from what the game records (docs/deeds.md). */
+export type DeedMeasure =
+  | 'kmWalked'
+  | 'newGroundKm'
+  | 'daysInARow'
+  | 'chestsOpened'
+  | 'rareChests'
+  | 'lairsCleared'
+  | 'strongholdsCleared'
+  | 'buildingLevels'
+  | 'keepLevel'
+  | 'unitsRecruited'
+  | 'minesCaptured'
+  | 'surgesHeld';
+export type DeedTierId = 'bronze' | 'silver' | 'gold';
 
 /** What a building gives at one level. Shares are fractions: 0.05 means 5%. */
 export interface BuildingEffects {
@@ -137,6 +166,27 @@ export interface WalkPay {
   goldPerKm: number;
   /** Extra resources per km of each terrain. */
   perKmByTerrain: Record<Terrain, Partial<Resources>>;
+}
+
+export interface DeedTier {
+  tier: DeedTierId;
+  /** Reached when the deed's measure is at least this. */
+  target: number;
+  /** Paid once, when the player claims the tier. */
+  xp: number;
+  reward: Resources;
+}
+
+/** A long goal in three tiers, bronze to gold; each tier is claimed once. */
+export interface Deed {
+  id: DeedId;
+  name: string;
+  category: DeedCategory;
+  counts: DeedMeasure;
+  /** What it asks, for the player. */
+  description: string;
+  /** Bronze, silver, gold: rising targets. */
+  tiers: DeedTier[];
 }
 
 export interface RulerLevel {
@@ -254,6 +304,12 @@ export interface Rules {
     /** Share of the units sent that each siege loses. */
     siegeUnitLoss: number;
     rallyBonus: number;
+  };
+  deeds: {
+    /** A game day counts toward a walking streak (`daysInARow`) with at least this many km walked. */
+    walkingDayKm: number;
+    /** In the order the app shows them. */
+    list: Deed[];
   };
 }
 
@@ -2569,5 +2625,550 @@ export const rules: Rules = {
     },
     "siegeUnitLoss": 0.15,
     "rallyBonus": 0.25
+  },
+  "deeds": {
+    "walkingDayKm": 1,
+    "list": [
+      {
+        "id": "longRoad",
+        "name": "The Long Road",
+        "category": "walking",
+        "counts": "kmWalked",
+        "description": "Walk anywhere: every km counts, on your land or off it.",
+        "tiers": [
+          {
+            "tier": "bronze",
+            "target": 25,
+            "xp": 50,
+            "reward": {
+              "gold": 300,
+              "wood": 0,
+              "stone": 0,
+              "crystal": 0,
+              "gems": 0
+            }
+          },
+          {
+            "tier": "silver",
+            "target": 150,
+            "xp": 150,
+            "reward": {
+              "gold": 0,
+              "wood": 0,
+              "stone": 0,
+              "crystal": 3,
+              "gems": 0
+            }
+          },
+          {
+            "tier": "gold",
+            "target": 600,
+            "xp": 400,
+            "reward": {
+              "gold": 0,
+              "wood": 0,
+              "stone": 0,
+              "crystal": 0,
+              "gems": 2
+            }
+          }
+        ]
+      },
+      {
+        "id": "trailblazer",
+        "name": "Trailblazer",
+        "category": "walking",
+        "counts": "newGroundKm",
+        "description": "Walk land that isn't yours yet.",
+        "tiers": [
+          {
+            "tier": "bronze",
+            "target": 5,
+            "xp": 50,
+            "reward": {
+              "gold": 300,
+              "wood": 0,
+              "stone": 0,
+              "crystal": 0,
+              "gems": 0
+            }
+          },
+          {
+            "tier": "silver",
+            "target": 40,
+            "xp": 150,
+            "reward": {
+              "gold": 0,
+              "wood": 0,
+              "stone": 0,
+              "crystal": 3,
+              "gems": 0
+            }
+          },
+          {
+            "tier": "gold",
+            "target": 200,
+            "xp": 400,
+            "reward": {
+              "gold": 0,
+              "wood": 0,
+              "stone": 0,
+              "crystal": 0,
+              "gems": 2
+            }
+          }
+        ]
+      },
+      {
+        "id": "steadfast",
+        "name": "Steadfast",
+        "category": "streaks",
+        "counts": "daysInARow",
+        "description": "Walk every day. Your longest run of walking days counts.",
+        "tiers": [
+          {
+            "tier": "bronze",
+            "target": 3,
+            "xp": 50,
+            "reward": {
+              "gold": 200,
+              "wood": 0,
+              "stone": 0,
+              "crystal": 0,
+              "gems": 0
+            }
+          },
+          {
+            "tier": "silver",
+            "target": 7,
+            "xp": 150,
+            "reward": {
+              "gold": 0,
+              "wood": 0,
+              "stone": 0,
+              "crystal": 3,
+              "gems": 0
+            }
+          },
+          {
+            "tier": "gold",
+            "target": 30,
+            "xp": 400,
+            "reward": {
+              "gold": 0,
+              "wood": 0,
+              "stone": 0,
+              "crystal": 0,
+              "gems": 2
+            }
+          }
+        ]
+      },
+      {
+        "id": "chestHunter",
+        "name": "Chest Hunter",
+        "category": "detours",
+        "counts": "chestsOpened",
+        "description": "Take detours and open their chests.",
+        "tiers": [
+          {
+            "tier": "bronze",
+            "target": 5,
+            "xp": 50,
+            "reward": {
+              "gold": 300,
+              "wood": 0,
+              "stone": 0,
+              "crystal": 0,
+              "gems": 0
+            }
+          },
+          {
+            "tier": "silver",
+            "target": 30,
+            "xp": 150,
+            "reward": {
+              "gold": 0,
+              "wood": 20,
+              "stone": 20,
+              "crystal": 0,
+              "gems": 0
+            }
+          },
+          {
+            "tier": "gold",
+            "target": 120,
+            "xp": 400,
+            "reward": {
+              "gold": 0,
+              "wood": 0,
+              "stone": 0,
+              "crystal": 0,
+              "gems": 2
+            }
+          }
+        ]
+      },
+      {
+        "id": "treasureSeeker",
+        "name": "Treasure Seeker",
+        "category": "detours",
+        "counts": "rareChests",
+        "description": "Open chests that hold crystal or gems.",
+        "tiers": [
+          {
+            "tier": "bronze",
+            "target": 2,
+            "xp": 50,
+            "reward": {
+              "gold": 0,
+              "wood": 0,
+              "stone": 0,
+              "crystal": 2,
+              "gems": 0
+            }
+          },
+          {
+            "tier": "silver",
+            "target": 10,
+            "xp": 150,
+            "reward": {
+              "gold": 0,
+              "wood": 0,
+              "stone": 0,
+              "crystal": 5,
+              "gems": 0
+            }
+          },
+          {
+            "tier": "gold",
+            "target": 40,
+            "xp": 400,
+            "reward": {
+              "gold": 0,
+              "wood": 0,
+              "stone": 0,
+              "crystal": 0,
+              "gems": 2
+            }
+          }
+        ]
+      },
+      {
+        "id": "lairBreaker",
+        "name": "Lair Breaker",
+        "category": "lairs",
+        "counts": "lairsCleared",
+        "description": "Send your army to clear the lairs in the Mist.",
+        "tiers": [
+          {
+            "tier": "bronze",
+            "target": 5,
+            "xp": 50,
+            "reward": {
+              "gold": 300,
+              "wood": 0,
+              "stone": 0,
+              "crystal": 0,
+              "gems": 0
+            }
+          },
+          {
+            "tier": "silver",
+            "target": 30,
+            "xp": 150,
+            "reward": {
+              "gold": 0,
+              "wood": 0,
+              "stone": 0,
+              "crystal": 3,
+              "gems": 0
+            }
+          },
+          {
+            "tier": "gold",
+            "target": 120,
+            "xp": 400,
+            "reward": {
+              "gold": 0,
+              "wood": 0,
+              "stone": 0,
+              "crystal": 0,
+              "gems": 2
+            }
+          }
+        ]
+      },
+      {
+        "id": "stormbreaker",
+        "name": "Stormbreaker",
+        "category": "lairs",
+        "counts": "strongholdsCleared",
+        "description": "Clear Mist strongholds, the toughest lairs.",
+        "tiers": [
+          {
+            "tier": "bronze",
+            "target": 1,
+            "xp": 75,
+            "reward": {
+              "gold": 400,
+              "wood": 0,
+              "stone": 0,
+              "crystal": 0,
+              "gems": 0
+            }
+          },
+          {
+            "tier": "silver",
+            "target": 10,
+            "xp": 200,
+            "reward": {
+              "gold": 0,
+              "wood": 0,
+              "stone": 0,
+              "crystal": 5,
+              "gems": 0
+            }
+          },
+          {
+            "tier": "gold",
+            "target": 40,
+            "xp": 500,
+            "reward": {
+              "gold": 0,
+              "wood": 0,
+              "stone": 0,
+              "crystal": 0,
+              "gems": 3
+            }
+          }
+        ]
+      },
+      {
+        "id": "masterBuilder",
+        "name": "Master Builder",
+        "category": "kingdom",
+        "counts": "buildingLevels",
+        "description": "Build and upgrade: every level of every building counts.",
+        "tiers": [
+          {
+            "tier": "bronze",
+            "target": 5,
+            "xp": 50,
+            "reward": {
+              "gold": 0,
+              "wood": 25,
+              "stone": 25,
+              "crystal": 0,
+              "gems": 0
+            }
+          },
+          {
+            "tier": "silver",
+            "target": 20,
+            "xp": 150,
+            "reward": {
+              "gold": 0,
+              "wood": 60,
+              "stone": 60,
+              "crystal": 0,
+              "gems": 0
+            }
+          },
+          {
+            "tier": "gold",
+            "target": 60,
+            "xp": 400,
+            "reward": {
+              "gold": 0,
+              "wood": 0,
+              "stone": 0,
+              "crystal": 0,
+              "gems": 2
+            }
+          }
+        ]
+      },
+      {
+        "id": "keepLord",
+        "name": "Lord of the Keep",
+        "category": "kingdom",
+        "counts": "keepLevel",
+        "description": "Raise your Keep.",
+        "tiers": [
+          {
+            "tier": "bronze",
+            "target": 3,
+            "xp": 75,
+            "reward": {
+              "gold": 400,
+              "wood": 0,
+              "stone": 0,
+              "crystal": 0,
+              "gems": 0
+            }
+          },
+          {
+            "tier": "silver",
+            "target": 6,
+            "xp": 200,
+            "reward": {
+              "gold": 0,
+              "wood": 0,
+              "stone": 0,
+              "crystal": 5,
+              "gems": 0
+            }
+          },
+          {
+            "tier": "gold",
+            "target": 10,
+            "xp": 500,
+            "reward": {
+              "gold": 0,
+              "wood": 0,
+              "stone": 0,
+              "crystal": 0,
+              "gems": 3
+            }
+          }
+        ]
+      },
+      {
+        "id": "warlord",
+        "name": "Warlord",
+        "category": "army",
+        "counts": "unitsRecruited",
+        "description": "Recruit units. Every recruit counts, even those lost in battle.",
+        "tiers": [
+          {
+            "tier": "bronze",
+            "target": 20,
+            "xp": 50,
+            "reward": {
+              "gold": 300,
+              "wood": 0,
+              "stone": 0,
+              "crystal": 0,
+              "gems": 0
+            }
+          },
+          {
+            "tier": "silver",
+            "target": 100,
+            "xp": 150,
+            "reward": {
+              "gold": 0,
+              "wood": 0,
+              "stone": 0,
+              "crystal": 3,
+              "gems": 0
+            }
+          },
+          {
+            "tier": "gold",
+            "target": 400,
+            "xp": 400,
+            "reward": {
+              "gold": 0,
+              "wood": 0,
+              "stone": 0,
+              "crystal": 0,
+              "gems": 2
+            }
+          }
+        ]
+      },
+      {
+        "id": "prospector",
+        "name": "Prospector",
+        "category": "mines",
+        "counts": "minesCaptured",
+        "description": "Bring mines onto your land.",
+        "tiers": [
+          {
+            "tier": "bronze",
+            "target": 1,
+            "xp": 50,
+            "reward": {
+              "gold": 0,
+              "wood": 25,
+              "stone": 25,
+              "crystal": 0,
+              "gems": 0
+            }
+          },
+          {
+            "tier": "silver",
+            "target": 5,
+            "xp": 150,
+            "reward": {
+              "gold": 0,
+              "wood": 0,
+              "stone": 0,
+              "crystal": 3,
+              "gems": 0
+            }
+          },
+          {
+            "tier": "gold",
+            "target": 15,
+            "xp": 400,
+            "reward": {
+              "gold": 0,
+              "wood": 0,
+              "stone": 0,
+              "crystal": 0,
+              "gems": 2
+            }
+          }
+        ]
+      },
+      {
+        "id": "mistwarden",
+        "name": "Mistwarden",
+        "category": "surges",
+        "counts": "surgesHeld",
+        "description": "Hold back the Mist's Sunday surge.",
+        "tiers": [
+          {
+            "tier": "bronze",
+            "target": 1,
+            "xp": 75,
+            "reward": {
+              "gold": 400,
+              "wood": 0,
+              "stone": 0,
+              "crystal": 0,
+              "gems": 0
+            }
+          },
+          {
+            "tier": "silver",
+            "target": 8,
+            "xp": 200,
+            "reward": {
+              "gold": 0,
+              "wood": 0,
+              "stone": 0,
+              "crystal": 5,
+              "gems": 0
+            }
+          },
+          {
+            "tier": "gold",
+            "target": 26,
+            "xp": 500,
+            "reward": {
+              "gold": 0,
+              "wood": 0,
+              "stone": 0,
+              "crystal": 0,
+              "gems": 3
+            }
+          }
+        ]
+      }
+    ]
   }
 };

@@ -3,6 +3,7 @@
 // - the hero on the left over their landscape, and beside them the level shield in its laurels,
 //   "<name> the <title>", Ruler and Keep levels, and XP to the next level;
 // - the hero's gift (rename any time, change the hero once a season);
+// - the way to the Deeds (app/deeds.tsx), with how many tiers wait to be claimed;
 // - this week's walk against the next weekly goal, and the journey so far (km walked, land
 //   discovered, chests found);
 // - this Sunday's surge: the Mist's strength against your defense, how much is missing, and a way
@@ -10,8 +11,8 @@
 // - the kingdom (Keep, buildings, garrison, territory) over the castle view;
 // - the treasury: each resource against its storage, and what arrives each day without walking;
 // - the next three Ruler levels' unlocks.
-// Everything comes from the server's kingdom state, get_ruler_stats and the rules; nothing here
-// is spent.
+// Everything comes from the server's kingdom state, get_ruler_stats, get_deeds and the rules;
+// nothing here is spent.
 
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -29,14 +30,17 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { DeedMedal } from '@/components/deed-medal';
 import { RESOURCES } from '@/components/game-hud';
 import { HERO_ART } from '@/components/hero-art';
 import { HeroPicker } from '@/components/hero-picker';
 import { BUILDING_ART } from '@/components/kingdom-scene';
 import { FONT, RADIUS, UI } from '@/components/theme';
 import { UNIT_THUMBS } from '@/components/unit-screen';
+import { useDeeds } from '@/hooks/use-deeds';
 import { useKingdom } from '@/hooks/use-kingdom';
 import { useRuler } from '@/hooks/use-ruler';
+import { deedCounts, type DeedView, deedViews } from '@/lib/deeds';
 import { HEROES, type HeroId, rulerTitle } from '@/lib/heroes';
 import { PLOTS } from '@/lib/kingdomApi';
 import { nextUnlocks, type UnlockArt } from '@/lib/ruler';
@@ -245,6 +249,8 @@ export default function RulerScreen() {
           </View>
         )}
 
+        <DeedsLink />
+
         {/* This week's walk, and the journey so far. */}
         <View style={[styles.card, styles.split]}>
           <View style={styles.half}>
@@ -435,6 +441,42 @@ function Title({ text, icon, overArt, lock }: { text: string; icon?: ImageSource
   );
 }
 
+const MEDAL_RANK = { bronze: 1, silver: 2, gold: 3 } as const;
+
+/**
+ * The way to the Deeds screen: a medal (a deed ready to claim, else the best medal won), how many
+ * tiers wait to be claimed, and how many are earned.
+ */
+function DeedsLink() {
+  const { deeds } = useDeeds();
+  const views = deeds ? deedViews(deeds) : [];
+  const counts = deeds ? deedCounts(deeds) : null;
+  const rank = (v: DeedView) => (v.medal ? MEDAL_RANK[v.medal] : 0);
+  const featured = views.find((v) => v.claimable) ?? views.reduce<DeedView | null>((best, v) => (!best || rank(v) > rank(best) ? v : best), null);
+  const ready = counts?.ready ?? 0;
+  const line = !counts
+    ? 'Long goals in bronze, silver and gold'
+    : ready > 0
+      ? `${ready} ready to claim · ${counts.claimed} of ${counts.total} earned`
+      : `${counts.claimed} of ${counts.total} earned`;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Deeds: ${line}`}
+      onPress={() => router.push('/deeds')}
+      style={({ pressed }) => [styles.card, ready > 0 && styles.deedsReady, pressed && styles.pressed]}>
+      <View style={styles.deedsRow}>
+        <DeedMedal deed={featured?.deed.id ?? 'longRoad'} medal={featured?.medal ?? null} size={40} />
+        <View style={styles.deedsText}>
+          <Title text="Deeds" />
+          <Text style={[styles.body, ready > 0 && styles.deedsReadyText]}>{line}</Text>
+        </View>
+        <Text style={styles.deedsChevron}>›</Text>
+      </View>
+    </Pressable>
+  );
+}
+
 /** A gold bar on a dark track. */
 function Bar({ share, thin, style, label }: { share: number; thin?: boolean; style?: object; label?: string }) {
   const pct = Math.round(Math.max(0, Math.min(1, share)) * 100);
@@ -616,6 +658,12 @@ const styles = StyleSheet.create({
   actionDivider: { width: 1, height: 18, backgroundColor: UI.line },
   actionText: { color: CREAM, fontSize: 13, fontWeight: '700' },
   actionOff: { opacity: 0.45 },
+
+  deedsReady: { borderColor: UI.goldLine },
+  deedsRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  deedsText: { flex: 1, gap: 4 },
+  deedsReadyText: { color: UI.goldText },
+  deedsChevron: { color: UI.gold, fontSize: 24, fontWeight: '700', lineHeight: 26 },
 
   split: { gap: 8 },
   half: { gap: 6 },
