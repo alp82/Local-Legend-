@@ -13,8 +13,8 @@ import { LOOT } from './cache-card';
 import { CAMP_ART } from './camp-card';
 import { UI } from './theme';
 
-const CREAM = '#F6E7C1';
-const GREEN = '#8CE08A';
+const CREAM = UI.cream;
+const GREEN = UI.good;
 const fmt = new Intl.NumberFormat('en-US');
 
 export function MarchReport({ march, camp, onClose }: { march: March; camp: Camp | null; onClose: () => void }) {
@@ -53,7 +53,7 @@ export function MarchReport({ march, camp, onClose }: { march: March; camp: Camp
           {r.led && <Text style={styles.led}>You led the charge: +25% Attack</Text>}
 
           <Text style={styles.line}>{`Sent: ${unitsText(march.units)}`}</Text>
-          <Text style={[styles.line, unitCount(r.lost) > 0 && { color: '#FF8A75' }]}>
+          <Text style={[styles.line, unitCount(r.lost) > 0 && { color: UI.bad }]}>
             {unitCount(r.lost) > 0 ? `Fallen: ${unitsText(r.lost)}` : 'No one fell'}
           </Text>
           <Text style={styles.line}>
@@ -89,25 +89,25 @@ export function MarchReport({ march, camp, onClose }: { march: March; camp: Camp
 
 const styles = StyleSheet.create({
   root: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(6,8,18,0.62)' },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: UI.scrim },
   card: {
     width: '100%',
     maxWidth: 380,
     borderRadius: 22,
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: UI.goldLine,
-    backgroundColor: '#141A33',
+    backgroundColor: UI.ink,
     overflow: 'hidden',
     paddingBottom: 18,
   },
   banner: { alignItems: 'center', paddingTop: 10, paddingBottom: 12 },
   art: { width: 90, height: 90 },
   flag: { color: UI.gold, fontSize: 44, lineHeight: 52 },
-  title: { color: CREAM, fontSize: 30, fontWeight: '900', letterSpacing: 1 },
+  title: { color: CREAM, fontSize: 30, fontWeight: '800', letterSpacing: 1 },
   subtitle: { color: UI.text, fontSize: 14, fontWeight: '700', marginTop: 2, paddingHorizontal: 16, textAlign: 'center' },
   scenario: { color: CREAM, fontSize: 12, fontWeight: '600', marginTop: 4, paddingHorizontal: 18, textAlign: 'center', opacity: 0.85 },
   versus: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 12, marginTop: 14 },
-  value: { color: CREAM, fontSize: 22, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  value: { color: CREAM, fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'] },
   vs: { color: UI.muted, fontSize: 13, fontWeight: '700' },
   led: { color: UI.gold, fontSize: 13, fontWeight: '800', textAlign: 'center', marginTop: 4 },
   line: { color: UI.text, fontSize: 14, fontWeight: '600', textAlign: 'center', marginTop: 8, paddingHorizontal: 16 },
@@ -119,23 +119,23 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(201,161,74,0.7)',
-    backgroundColor: '#0F1530',
+    borderColor: UI.line,
+    backgroundColor: UI.well,
   },
   lootIcon: { width: 40, height: 40 },
   star: { color: UI.gold, fontSize: 30, lineHeight: 40 },
-  amount: { color: CREAM, fontSize: 14, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  amount: { color: CREAM, fontSize: 14, fontWeight: '800', fontVariant: ['tabular-nums'] },
   button: {
     marginTop: 16,
     marginHorizontal: 16,
     minHeight: 50,
     borderRadius: 14,
-    borderWidth: 2,
-    borderColor: '#E8C46A',
-    backgroundColor: '#2563C9',
+    borderWidth: 1.5,
+    borderColor: UI.goldLine,
+    backgroundColor: UI.action,
     alignItems: 'center',
     justifyContent: 'center',
   },
   pressed: { opacity: 0.8 },
-  buttonText: { color: UI.text, fontSize: 17, fontWeight: '900' },
+  buttonText: { color: UI.text, fontSize: 17, fontWeight: '800' },
 });

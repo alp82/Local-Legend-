@@ -10,7 +10,7 @@
 // The one place units are recruited: their building's screen and the Army tab open it.
 
 import { useState } from 'react';
-import { Image, type ImageSourcePropType, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, type ImageSourcePropType, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { timeOf } from '@/lib/format';
@@ -19,7 +19,7 @@ import type { KingdomState, RecruitableUnit } from '@/lib/kingdomApi';
 import { rules, type UnitId } from '@/lib/rules.generated';
 import { garrisonOf, isRecruitable, UNIT_INFO, unitPlural, unitStatus } from '@/lib/units';
 
-import { UI } from './theme';
+import { FONT, UI } from './theme';
 import { PLAIN_GLYPH } from './unit-card';
 
 const TEMPLATE = {
@@ -45,10 +45,10 @@ const GAP_MAX = 24;
 /** The painted scenery above the frame, which may sit under the Back bar. */
 const SCENERY_H = 160;
 /** The template's navy, behind everything. */
-const NAVY = '#01162F';
+const NAVY = UI.night;
 const INK = '#3D2B1F';
-const CREAM = '#F6E7C1';
-const SERIF = Platform.select({ ios: 'Georgia', android: 'serif', default: 'Georgia, serif' });
+const CREAM = UI.cream;
+const SERIF = FONT.title;
 const TIER = 'I';
 
 /** Unit art cut from UI Assets/Unit - *.png by scripts/cut-ui-assets.mjs (portrait, thumb, card). */
@@ -340,44 +340,44 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   rowIcon: { position: 'absolute' },
   pressed: { opacity: 0.7 },
-  soon: { color: '#9EA3B8', fontWeight: '700', marginTop: 6 },
+  soon: { color: UI.muted, fontWeight: '700', marginTop: 6 },
   name: {
     color: CREAM,
-    fontWeight: '900',
+    fontWeight: '800',
     letterSpacing: 0.5,
     textShadowColor: 'rgba(0,0,0,0.6)',
     textShadowRadius: 3,
     textShadowOffset: { width: 0, height: 1 },
   },
   tier: {
-    color: '#E8C46A',
+    color: UI.goldText,
     fontFamily: SERIF,
     fontWeight: '700',
     textShadowColor: 'rgba(0,0,0,0.7)',
     textShadowRadius: 3,
     textShadowOffset: { width: 0, height: 1 },
   },
-  ribbon: { color: INK, fontWeight: '900', letterSpacing: 2 },
-  statLabel: { color: '#E8C46A', fontWeight: '800', letterSpacing: 1 },
-  statValue: { color: CREAM, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  ribbon: { color: INK, fontWeight: '800', letterSpacing: 2 },
+  statLabel: { color: UI.goldText, fontWeight: '800', letterSpacing: 1 },
+  statValue: { color: CREAM, fontWeight: '800', fontVariant: ['tabular-nums'] },
   statNote: { color: UI.muted, fontWeight: '600' },
   passive: { color: INK, textAlign: 'center' },
-  bold: { fontWeight: '900' },
+  bold: { fontWeight: '800' },
   joke: { color: '#6B4E32', fontStyle: 'italic', textAlign: 'center' },
-  rowText: { color: '#D6D9E4', fontWeight: '600', flexShrink: 1 },
-  count: { color: CREAM, fontWeight: '900', fontVariant: ['tabular-nums'] },
-  step: { color: '#F0D58A', fontWeight: '900' },
-  cover: { backgroundColor: '#061D3A', paddingHorizontal: 16 },
+  rowText: { color: UI.text, fontWeight: '600', flexShrink: 1 },
+  count: { color: CREAM, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  step: { color: UI.cream, fontWeight: '800' },
+  cover: { backgroundColor: UI.night, paddingHorizontal: 16 },
   buttonRow: { flexDirection: 'row' },
-  buttonOff: { backgroundColor: 'rgba(30,34,52,0.72)' },
+  buttonOff: { backgroundColor: UI.panel },
   buttonText: {
     color: UI.text,
-    fontWeight: '900',
+    fontWeight: '800',
     textShadowColor: 'rgba(0,0,0,0.5)',
     textShadowRadius: 2,
     textShadowOffset: { width: 0, height: 1 },
   },
-  buttonTextOff: { color: '#9EA3B8', textShadowRadius: 0 },
+  buttonTextOff: { color: UI.muted, textShadowRadius: 0 },
   message: { color: UI.text, textAlign: 'center', fontWeight: '600' },
   back: {
     position: 'absolute',
@@ -385,9 +385,9 @@ const styles = StyleSheet.create({
     minHeight: 40,
     paddingHorizontal: 14,
     borderRadius: 20,
-    backgroundColor: 'rgba(20,26,51,0.82)',
+    backgroundColor: UI.panel,
     borderWidth: 1,
-    borderColor: 'rgba(255,226,154,0.55)',
+    borderColor: UI.line,
     justifyContent: 'center',
   },
   backText: { color: UI.text, fontSize: 15, fontWeight: '700' },

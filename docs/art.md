@@ -45,10 +45,26 @@ picks the look from the level.
 
 ## Decisions
 
-### Four tabs: Map, Kingdom, Army, Chronicle
+### One look
+
+Every screen and card takes its colors from the painted building screen
+(`UI Assets/Template - building screen.png`): deep blue-navy panels, thin gold frames, cream
+titles in the serif, and one blue button with a gold rim for the thing to do. The colors live in
+`mobile/src/components/theme.ts`, and the shared pieces (card, button, pill, section label,
+title) in `mobile/src/components/ui.tsx`. A new screen uses those instead of its own colors.
+
+- **Light, not heavy.** Frames are a hairline (1 to 1.5 dp), not 2 dp; text is bold, not black;
+  the navy is a step lighter than near-black, so the paintings stay the brightest thing on
+  screen.
+- **Color means something.** Blue is the button to press. Gold is rewards, levels and section
+  labels. Green is ready, or the next level. Red is missing, or danger. Violet is magic.
+- **No one-off dress.** The Ruler screen's sections are all the same card; only the kingdom
+  card keeps its painting behind it.
+
+### Three tabs: Map, Kingdom, Army
 
 The mockup has five tabs: Map, Army, Kingdom, Battle, Store. The app uses the design document's
-four instead, styled like the mockup.
+tabs instead, styled like the mockup. The selected tab is gold with a short gold bar under it.
 
 - **No Battle tab.** Units never fight on screen: sieges and conquests are worked out by the
   server, and the results arrive later as a report. What a Battle tab would hold (march orders,
@@ -57,11 +73,12 @@ four instead, styled like the mockup.
   from the Kingdom and Chronicle headers, so the game never looks like it's selling while you
   walk. It also protects the promise that walking, not paying, builds your kingdom. There's no
   store yet, so nothing is lost.
-- **Chronicle is in.** Monday's surge report, the week's recruits and the season's story land
-  there, and that's what brings players back each week. Its icon is the mockup's letters
-  button.
+- **The Chronicle comes later.** Monday's surge report, the week's recruits and the season's
+  story will land there, and that's what brings players back each week. Its icon is the
+  mockup's letters button (`assets/ui/tab-chronicle.png`). It joins the bar when its screen
+  exists; a greyed-out "Soon" tab only took space.
 - **Order.** Map comes first, because it's the home screen. Kingdom is next, as the evening's
-  main stop. Army and Chronicle show as "Soon" until their screens exist.
+  main stop.
 
 ### No crystal or gem mines
 
@@ -161,8 +178,8 @@ Two painted templates set the standard look. `UI Assets/Example - building scree
 (`mobile/scripts/cut-ui-assets.mjs`).
 
 **Building screen** (`Template - building screen.png`, `mobile/src/components/combat-building-screen.tsx`),
-used for the buildings that fight the Mist or train units that do: the Barracks, the Archery
-Range, the Stable, the Mage Guild, the Walls and the Watchtower. From the top:
+used for every building, from the Keep to the Grail Wonder, so every plot opens the same way.
+From the top:
 
 - the building on the plaza (the Walls: their gate, cut from the kingdom painting);
 - its name on the plate, and `Lv 2 → Lv 3` (or `MAX`, `Empty → Lv 1`, `Locked · Ruler 7`);
@@ -187,8 +204,6 @@ strips of the plain bands between them, so the frame always reaches the bottom. 
 top corners are drawn over the portrait (`unit-frame-tl/tr`), so the picture never shows past
 them.
 
-The Treasury keeps its terrace screen (`UI Assets/Building screen - terrace.png`,
-`mobile/src/components/building-screen.tsx`); the other buildings keep their popup card.
 
 ### Unit art
 
@@ -254,14 +269,13 @@ or that it's collected.
 Tapping the portrait in the top bar opens the Ruler screen (`mobile/src/app/ruler.tsx`), as the
 design document's top bar describes. At the top, the hero standing on the castle terrace, the
 level shield, "<name> the <title>", XP to the next level and the hero's gift. Then what matters
-today, then what's built, then what's coming, each block in its own dress so they read apart:
+today, then what's built, then what's coming, each block on the same navy card:
 
-- **Today's walk** on a map maker's parchment, with a compass by its name.
-- **This Sunday's surge** in the Mist: the map's Mist textures over deep violet, the Mist's
-  strength against your walls, and whether they hold.
+- **Today's walk**, with a compass by its name.
+- **This Sunday's surge**: the Mist's strength against your walls, and whether they hold.
 - **Your kingdom** over the castle view, the Keep on its hill above the Keep level, buildings,
   garrison and territory.
-- **The treasury** by a heap of gold, in a warm glow, against its caps.
+- **The treasury** by a heap of gold, against its caps.
 - **Next unlocks**, last and plain: the next three Ruler levels that unlock something (buildings,
   units, mines, the Keep's levels; `mobile/src/lib/ruler.ts`).
 
@@ -274,9 +288,11 @@ glance over the Mist and the parchment (`components/map-layers.tsx`):
   quickly, about once a second. Collected chests don't glow.
 - **A lair** smolders red under a red danger ring and pulses slowly, about every 2 seconds.
   Defeated lairs don't.
-- **A mine on the player's land** sits on a calm ring in its resource's color: green for a
-  Sawmill, pale stone for a Quarry, gold for a Gold Mine. It grows with the map like the mine.
-  Mines under the Mist have none.
+- **A mine on the player's land** sits on a ring in its resource's color that glows gently
+  brighter and dimmer: green for a Sawmill, pale stone for a Quarry, gold for a Gold Mine. It
+  grows with the map like the mine.
+- **A place still under the Mist** (its faint silhouette) breathes a soft gold light, brighter
+  and dimmer about every 1.6 seconds, inviting a walk there to reveal it.
 
 The pulses are paint transitions the map runs natively; JS only flips the target.
 
@@ -290,14 +306,13 @@ already puts it (`private.home_cell`): the stored home, or until there is one, t
 ground the player claimed. That's where their first walk started, which for most players is
 their front door.
 
-### Building and mine cards
+### Mine cards
 
-Tapping a building in the kingdom, or a mine on the map, opens its card
-(`mobile/src/components/building-card.tsx`), styled after the reference card:
+Tapping a mine on the map opens its card (`mobile/src/components/building-card.tsx`), styled
+after the reference card (buildings in the kingdom open the building screen instead):
 
-- **The painting:** the kingdom painting zoomed in on the building's own spot, softly blurred,
-  with the building's art in front. The Keep and Walls are part of the painting, so their
-  cards show it sharp. Mines use the meadow in the painting's lower right.
+- **The painting:** the meadow in the kingdom painting's lower right, softly blurred, with the
+  mine's art in front.
 - **A name plate** with the level step: `Lv. 2 → Lv. 3`, `Build · Lv. 1`,
   `Locked · Ruler Lv. 5`, `Under the Mist`.
 - **What it does**, and for mines what they produce a day.

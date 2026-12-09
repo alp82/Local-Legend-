@@ -58,7 +58,8 @@ export function isPlot(building: BuildingId): building is PlotId {
 export function spotState(building: BuildingId, kingdom: Kingdom, balances: Resources, rulerLevel: number, hero?: HeroId | null): SpotState {
   const def = rules.buildings[building];
   if (rulerLevel < def.unlockRulerLevel) return { kind: 'locked', reason: 'ruler_level', required: def.unlockRulerLevel };
-  const level = kingdom.buildings[building];
+  // A building the server hasn't sent yet (one added in a newer release) is an empty plot.
+  const level = kingdom.buildings[building] ?? 0;
   const next = nextLevel(building, kingdom, balances, rulerLevel, hero);
   const ready = next !== null && next.blocker === null;
   if (level === 0) return { kind: 'build', ready };

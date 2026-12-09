@@ -30,7 +30,7 @@ const WILDS = { x: 820, y: 1600 };
 const FADE_STEPS = [0.06, 0.12, 0.2, 0.3, 0.42, 0.56, 0.7];
 /** How much of the painting (in its pixels) the art panel shows across. */
 const BACKDROP_SPAN = 360;
-const GOLD_LIGHT = '#FFE29A';
+const GOLD_LIGHT = UI.cream;
 
 export type CardAction = { label: string; onPress: () => void; disabled: boolean };
 
@@ -216,12 +216,12 @@ const PLUS = 64;
 
 const styles = StyleSheet.create({
   root: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(6,8,18,0.6)' },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: UI.scrim },
   card: {
     borderRadius: 20,
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: UI.goldLine,
-    backgroundColor: '#141A33',
+    backgroundColor: UI.ink,
     padding: 2,
     shadowColor: '#000',
     shadowOpacity: 0.5,
@@ -229,10 +229,10 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 10 },
     elevation: 16,
   },
-  innerFrame: { borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,226,154,0.28)', overflow: 'hidden', flexShrink: 1 },
+  innerFrame: { borderRadius: 16, borderWidth: 1, borderColor: UI.lineSoft, overflow: 'hidden', flexShrink: 1 },
   clip: { overflow: 'hidden' },
-  shade: { ...StyleSheet.absoluteFill, backgroundColor: '#0B1026' },
-  fadeStep: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: '#141A33' },
+  shade: { ...StyleSheet.absoluteFill, backgroundColor: UI.well },
+  fadeStep: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: UI.ink },
   art: { position: 'absolute', bottom: 6, alignSelf: 'center' },
   close: {
     position: 'absolute',
@@ -241,9 +241,9 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: 'rgba(20,26,51,0.8)',
+    backgroundColor: UI.panel,
     borderWidth: 1,
-    borderColor: 'rgba(255,226,154,0.5)',
+    borderColor: UI.line,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -271,7 +271,7 @@ const styles = StyleSheet.create({
   },
   level: { color: UI.gold, fontSize: 16, fontWeight: '800', marginTop: 2 },
   body: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, gap: 12 },
-  description: { color: '#D6D9E4', fontSize: 15, lineHeight: 21, textAlign: 'center' },
+  description: { color: UI.text, fontSize: 15, lineHeight: 21, textAlign: 'center' },
   costBox: {
     flexDirection: 'row',
     justifyContent: 'space-evenly',
@@ -281,14 +281,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: 'rgba(201,161,74,0.35)',
+    borderColor: UI.lineSoft,
     backgroundColor: 'rgba(0,0,0,0.28)',
   },
   costCol: { alignItems: 'center', minWidth: 64, gap: 4 },
   costIcon: { width: 40, height: 40 },
   glyph: { color: UI.gold, fontSize: 30, lineHeight: 40, height: 40 },
   costText: { color: UI.text, fontSize: 15, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  short: { color: '#FF8A75' },
+  short: { color: UI.bad },
   yields: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -305,16 +305,16 @@ const styles = StyleSheet.create({
   button: {
     minHeight: 56,
     borderRadius: 14,
-    borderWidth: 2,
-    borderColor: '#E8C46A',
-    backgroundColor: '#2563C9',
+    borderWidth: 1.5,
+    borderColor: UI.goldLine,
+    backgroundColor: UI.action,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
   buttonShine: { position: 'absolute', top: 0, left: 0, right: 0, height: '48%', backgroundColor: 'rgba(255,255,255,0.14)' },
-  buttonPressed: { backgroundColor: '#1D4FA3' },
-  buttonOff: { backgroundColor: '#2F3550', borderColor: '#5B5F78' },
+  buttonPressed: { backgroundColor: UI.actionPressed },
+  buttonOff: { backgroundColor: UI.raised, borderColor: UI.faint },
   buttonText: {
     color: UI.text,
     fontSize: 20,
@@ -323,7 +323,7 @@ const styles = StyleSheet.create({
     textShadowRadius: 2,
     textShadowOffset: { width: 0, height: 1 },
   },
-  buttonTextOff: { color: '#9EA3B8', textShadowRadius: 0 },
+  buttonTextOff: { color: UI.muted, textShadowRadius: 0 },
   hint: { color: UI.muted, fontSize: 13, textAlign: 'center' },
   emblemWrap: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   emblem: {
@@ -338,18 +338,18 @@ const styles = StyleSheet.create({
   emblemInner: { transform: [{ rotate: '-45deg' }], alignItems: 'center', justifyContent: 'center', width: PLUS, height: PLUS },
   emblemPlus: { backgroundColor: 'rgba(92,62,20,0.9)', borderColor: GOLD_LIGHT },
   emblemLock: { backgroundColor: 'rgba(52,54,66,0.92)', borderColor: '#B9B4A6' },
-  plusH: { position: 'absolute', width: 30, height: 8, borderRadius: 3, backgroundColor: '#FFF6DC' },
-  plusV: { position: 'absolute', width: 8, height: 30, borderRadius: 3, backgroundColor: '#FFF6DC' },
+  plusH: { position: 'absolute', width: 30, height: 8, borderRadius: 3, backgroundColor: UI.cream },
+  plusV: { position: 'absolute', width: 8, height: 30, borderRadius: 3, backgroundColor: UI.cream },
   shackle: {
     width: 20,
     height: 15,
     borderWidth: 4,
     borderBottomWidth: 0,
-    borderColor: '#EDE6D3',
+    borderColor: UI.cream,
     borderTopLeftRadius: 10,
     borderTopRightRadius: 10,
     marginBottom: -1,
   },
-  lockBody: { width: 28, height: 20, borderRadius: 4, backgroundColor: '#EDE6D3', alignItems: 'center', justifyContent: 'center' },
+  lockBody: { width: 28, height: 20, borderRadius: 4, backgroundColor: UI.cream, alignItems: 'center', justifyContent: 'center' },
   keyhole: { width: 5, height: 8, borderRadius: 2.5, backgroundColor: '#3A3B45' },
 });

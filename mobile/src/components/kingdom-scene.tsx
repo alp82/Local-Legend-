@@ -272,7 +272,7 @@ export function KingdomScene({
   );
 }
 
-const GOLD_LIGHT = '#FFE29A';
+const GOLD_LIGHT = UI.cream;
 
 const styles = StyleSheet.create({
   scene: { position: 'absolute', left: 0, top: 0 },
@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
     width: HIT - 14,
     height: HIT - 14,
     borderRadius: (HIT - 14) / 2,
-    backgroundColor: 'rgba(255,226,154,0.45)',
+    backgroundColor: UI.line,
   },
   diamond: {
     width: MARKER,
@@ -306,30 +306,30 @@ const styles = StyleSheet.create({
   unrotate: { transform: [{ rotate: '-45deg' }], alignItems: 'center', justifyContent: 'center', width: MARKER, height: MARKER },
   plusDiamond: { backgroundColor: 'rgba(92,62,20,0.88)', borderColor: GOLD_LIGHT },
   calm: { opacity: 0.75 },
-  plusH: { position: 'absolute', width: 18, height: 5, borderRadius: 2, backgroundColor: '#FFF6DC' },
-  plusV: { position: 'absolute', width: 5, height: 18, borderRadius: 2, backgroundColor: '#FFF6DC' },
+  plusH: { position: 'absolute', width: 18, height: 5, borderRadius: 2, backgroundColor: UI.cream },
+  plusV: { position: 'absolute', width: 5, height: 18, borderRadius: 2, backgroundColor: UI.cream },
   stem: { position: 'absolute', bottom: -6, width: 2, height: 10, borderRadius: 1, backgroundColor: GOLD_LIGHT },
   locked: { opacity: 0.85 },
-  lockDiamond: { backgroundColor: 'rgba(52,54,66,0.9)', borderColor: '#B9B4A6' },
+  lockDiamond: { backgroundColor: UI.panel, borderColor: UI.line },
   shackle: {
     width: 12,
     height: 9,
     borderWidth: 2.5,
     borderBottomWidth: 0,
-    borderColor: '#EDE6D3',
+    borderColor: UI.cream,
     borderTopLeftRadius: 6,
     borderTopRightRadius: 6,
     marginBottom: -1,
   },
-  lockBody: { width: 17, height: 12, borderRadius: 2.5, backgroundColor: '#EDE6D3', alignItems: 'center', justifyContent: 'center' },
-  keyhole: { width: 3, height: 5, borderRadius: 1.5, backgroundColor: '#3A3B45' },
+  lockBody: { width: 17, height: 12, borderRadius: 2.5, backgroundColor: UI.cream, alignItems: 'center', justifyContent: 'center' },
+  keyhole: { width: 3, height: 5, borderRadius: 1.5, backgroundColor: UI.ink },
   lockTag: {
     position: 'absolute',
     bottom: -10,
     paddingHorizontal: 6,
     paddingVertical: 1,
     borderRadius: 8,
-    backgroundColor: 'rgba(28,35,64,0.85)',
+    backgroundColor: UI.panel,
   },
   lockTagText: { color: UI.muted, fontSize: 10, fontWeight: '700' },
   badgeRow: { position: 'absolute', bottom: -6, flexDirection: 'row', alignItems: 'center', gap: 4 },
@@ -338,8 +338,8 @@ const styles = StyleSheet.create({
     height: 24,
     paddingHorizontal: 4,
     borderRadius: 12,
-    borderWidth: 2,
-    borderColor: UI.gold,
+    borderWidth: 1.5,
+    borderColor: UI.goldLine,
     backgroundColor: UI.ink,
     alignItems: 'center',
     justifyContent: 'center',
@@ -355,5 +355,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  upgradeText: { color: UI.ink, fontSize: 11, fontWeight: '900', marginTop: -1 },
+  upgradeText: { color: UI.ink, fontSize: 11, fontWeight: '800', marginTop: -1 },
 });

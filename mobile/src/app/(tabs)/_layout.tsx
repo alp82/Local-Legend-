@@ -1,8 +1,8 @@
-// The bottom tab bar, styled like the kingdom mockup in UI Assets/, with the design
-// document's four tabs: Map, Kingdom, Army, Chronicle (see docs/art.md for why not Battle
-// and Store). The Chronicle shows as coming soon until it exists. Tab screens stay
-// mounted when you switch, so the map keeps its state. A new player picks a hero and names
-// their Ruler first: the hero picker covers the tabs until they do.
+// The bottom tab bar, in the game's navy and gold (components/theme.ts), with the design
+// document's tabs: Map, Kingdom, Army (see docs/art.md for why not Battle and Store; the
+// Chronicle joins them once it exists). Tab screens stay mounted when you switch, so the map
+// keeps its state. A new player picks a hero and names their Ruler first: the hero picker
+// covers the tabs until they do.
 
 import { TabList, TabSlot, TabTrigger, type TabTriggerSlotProps, Tabs } from 'expo-router/ui';
 import { Image, type ImageSourcePropType, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -16,7 +16,6 @@ const ICONS = {
   map: require('@/assets/ui/tab-map.png'),
   kingdom: require('@/assets/ui/tab-kingdom.png'),
   army: require('@/assets/ui/tab-army.png'),
-  chronicle: require('@/assets/ui/tab-chronicle.png'),
 } satisfies Record<string, ImageSourcePropType>;
 
 type TabButtonProps = Omit<TabTriggerSlotProps, 'ref'> & { icon: ImageSourcePropType; label: string };
@@ -28,20 +27,11 @@ function TabButton({ icon, label, isFocused, ...props }: TabButtonProps) {
       accessibilityRole="tab"
       accessibilityLabel={label}
       accessibilityState={{ selected: isFocused }}
-      style={({ pressed }) => [styles.tab, isFocused && styles.tabOn, pressed && styles.pressed]}>
-      <Image source={icon} style={styles.icon} />
+      style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
+      <Image source={icon} style={[styles.icon, !isFocused && styles.iconOff]} />
       <Text style={[styles.label, isFocused && styles.labelOn]}>{label}</Text>
+      <View style={[styles.mark, isFocused && styles.markOn]} />
     </Pressable>
-  );
-}
-
-/** A tab for a screen that doesn't exist yet. */
-function SoonTab({ icon, label }: { icon: ImageSourcePropType; label: string }) {
-  return (
-    <View style={[styles.tab, styles.soon]} accessible accessibilityRole="tab" accessibilityLabel={`${label}, coming soon`} accessibilityState={{ disabled: true }}>
-      <Image source={icon} style={styles.icon} />
-      <Text style={styles.label}>Soon</Text>
-    </View>
   );
 }
 
@@ -64,7 +54,6 @@ export default function TabsLayout() {
             <TabTrigger name="army" href="/army" asChild>
               <TabButton icon={ICONS.army} label="Army" />
             </TabTrigger>
-            <SoonTab icon={ICONS.chronicle} label="Chronicle" />
           </View>
         </TabList>
       </Tabs>
@@ -79,32 +68,24 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: UI.ink },
+  root: { flex: 1, backgroundColor: UI.night },
   bar: {
     flexDirection: 'row',
     justifyContent: 'space-around',
     alignItems: 'center',
-    gap: 4,
     paddingTop: 6,
     paddingHorizontal: 8,
     backgroundColor: UI.ink,
-    borderTopWidth: 2,
-    borderTopColor: UI.goldLine,
+    borderTopWidth: 1,
+    borderTopColor: UI.line,
   },
-  tab: {
-    flex: 1,
-    minHeight: 56,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 2,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: 'transparent',
-  },
-  tabOn: { backgroundColor: UI.selected, borderColor: UI.goldLine },
-  soon: { opacity: 0.4 },
+  tab: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center', gap: 2 },
   pressed: { opacity: 0.7 },
-  icon: { width: 34, height: 34 },
+  icon: { width: 32, height: 32 },
+  iconOff: { opacity: 0.65 },
   label: { color: UI.muted, fontSize: 11, fontWeight: '600' },
-  labelOn: { color: UI.gold },
+  labelOn: { color: UI.goldText },
+  // A short gold bar under the selected tab.
+  mark: { width: 22, height: 3, borderRadius: 2, marginTop: 2, backgroundColor: 'transparent' },
+  markOn: { backgroundColor: UI.gold },
 });
