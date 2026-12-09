@@ -46,6 +46,13 @@ A player without such routes falls back, in this order, to:
 If none of these is known, the day has no offers yet. The next call fills the
 day's empty slots once something is known.
 
+**Offers go outside your land.** The castle and your usual routes sit inside
+your kingdom, so offers would keep landing on the same few spots in its middle.
+When any spot in reach lies outside your land, only those are offered: each
+length takes the fitting spot outside, or the outside spot closest to its
+length when none fits. A player whose land covers everything in reach still
+gets offers inside it (`20261217090000_detours_outside.sql`).
+
 ### Where offers can be
 
 Offers sit only at public, walkable spots, from the OpenFreeMap vector tiles
