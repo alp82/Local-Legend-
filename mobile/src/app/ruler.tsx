@@ -70,14 +70,16 @@ const ICONS = {
 /** The scene's shape: the kingdom card shows its top, the Keep on the hill. */
 const SCENE_RATIO = 941 / 1672;
 /** The gap above the kingdom figures where the Keep shows, and its middle's height in the card. */
-const KINGDOM_WINDOW = 84;
-const KINGDOM_WINDOW_MID = 12 + 26 + 12 + KINGDOM_WINDOW / 2;
+const KINGDOM_WINDOW = 64;
+const KINGDOM_WINDOW_MID = 12 + 22 + 8 + KINGDOM_WINDOW / 2;
 /** The banner art's shape (scripts/cut-ui-assets.mjs). */
 const BANNER_RATIO = 314 / 368;
 /** The banner is drawn this many screens wide, so the hero (in its middle) stands on the left. */
 const BANNER_SCALE = 1.5;
 /** Where the hero's middle lands, as a share of the screen's width. */
 const HERO_AT = 0.27;
+/** The header's fade into the page: strips from top to bottom, each a little more opaque. */
+const FADE = [0.06, 0.12, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.88, 0.95];
 const CREAM = UI.cream;
 const SERIF = FONT.title;
 const fmt = new Intl.NumberFormat('en-US');
@@ -151,7 +153,7 @@ export default function RulerScreen() {
   const unlocks = nextUnlocks(state.rulerLevel);
 
   // The header: the banner drawn wide so the hero stands on the left, cut to the hero's upper half.
-  const headerH = Math.round(width * 0.78) + insets.top;
+  const headerH = Math.round(width * 0.7) + insets.top;
   const bannerW = width * BANNER_SCALE;
   const bannerH = bannerW / BANNER_RATIO;
 
@@ -174,14 +176,11 @@ export default function RulerScreen() {
             style={me ? { position: 'absolute', width: bannerW, height: bannerH, left: width * HERO_AT - bannerW / 2, top: insets.top - bannerH * 0.06 } : [StyleSheet.absoluteFill, { width, height: headerH }]}
             resizeMode="cover"
           />
-          {/* Shade behind the words on the right, and a fade into the page at the bottom. */}
-          {[0.3, 0.36, 0.42, 0.48].map((at) => (
-            <View key={at} style={[styles.headerShade, { left: width * at, opacity: 0.11 }]} />
+          {/* A fade into the page at the bottom. */}
+          {FADE.map((o, i) => (
+            <View key={o} style={[styles.fade, { bottom: (FADE.length - 1 - i) * 6, height: 6, opacity: o }]} />
           ))}
-          {[0.15, 0.3, 0.5, 0.7, 0.88].map((o, i) => (
-            <View key={o} style={[styles.fade, { bottom: (4 - i) * 14, height: 14, opacity: o }]} />
-          ))}
-          <View style={[styles.identity, { left: width * 0.4, top: insets.top + 14 }]}>
+          <View style={[styles.identity, { left: width * 0.42, top: insets.top + 10 }]}>
             <View style={styles.badgeRow} accessible accessibilityLabel={`Ruler level ${state.rulerLevel}`}>
               <Image source={ICONS.laurel} style={[styles.laurel, styles.mirrored]} />
               <View style={styles.shield}>
@@ -256,19 +255,23 @@ export default function RulerScreen() {
         <View style={[styles.card, styles.split]}>
           <View style={styles.half}>
             <Title icon={ICONS.calendar} text="This Week’s Walk" />
-            {week && goal ? (
-              <>
+            <View style={styles.spread}>
+              {week && goal ? (
                 <Text style={styles.big} accessibilityLabel={`${km(week.km)} of the ${goal.km} km goal`}>
                   {km(week.km)}
                   <Text style={styles.bigOf}>{` / ${goal.km.toFixed(1)} km`}</Text>
                 </Text>
-                <Bar share={weekShare} />
+              ) : (
+                <Text style={styles.big}>{km(walkedToday)}</Text>
+              )}
+              <Text style={styles.note}>{`Today ${km(walkedToday)}`}</Text>
+            </View>
+            {week && goal ? (
+              <>
+                <Bar share={weekShare} thin />
                 <Text style={styles.note}>{allGoals ? 'Every weekly goal reached' : `+${fmt.format(goal.xp)} XP at ${goal.km} km`}</Text>
               </>
-            ) : (
-              <Text style={styles.big}>{km(walkedToday)}</Text>
-            )}
-            <Text style={styles.note}>{`Today: ${km(walkedToday)}`}</Text>
+            ) : null}
           </View>
           <View style={styles.vDivider} />
           <View style={[styles.half, styles.journey]}>
@@ -341,8 +344,10 @@ export default function RulerScreen() {
 
         <View style={styles.card}>
           <View style={styles.treasuryHead}>
-            <Title icon={ICONS.gold} text="Treasury" />
-            <Text style={[styles.colHead, styles.colAmount]}>Amount / Storage</Text>
+            <View style={styles.flex}>
+              <Title icon={ICONS.gold} text="Treasury" />
+            </View>
+            <Text style={[styles.colHead, styles.colAmount]}>Stored</Text>
             <Text style={[styles.colHead, styles.colIncome]}>A day</Text>
           </View>
           {RESOURCES.map((r, i) => {
@@ -461,7 +466,7 @@ function DeedsLink() {
       onPress={() => router.push('/deeds')}
       style={({ pressed }) => [styles.card, ready > 0 && styles.deedsReady, pressed && styles.pressed]}>
       <View style={styles.deedsRow}>
-        <DeedMedal deed={featured?.deed.id ?? 'longRoad'} medal={featured?.medal ?? null} size={48} />
+        <DeedMedal deed={featured?.deed.id ?? 'longRoad'} medal={featured?.medal ?? null} size={40} />
         <View style={styles.deedsText}>
           <Title text="Deeds" />
           <Text style={[styles.body, ready > 0 && styles.deedsReadyText]}>{line}</Text>
@@ -551,96 +556,104 @@ const styles = StyleSheet.create({
   },
   backText: { color: UI.cream, fontSize: 28, fontWeight: '600', marginTop: -3, marginLeft: -2 },
 
-  headerShade: { position: 'absolute', top: 0, bottom: 0, right: 0, backgroundColor: 'rgb(8,23,46)' },
   fade: { position: 'absolute', left: 0, right: 0, backgroundColor: UI.night },
-  identity: { position: 'absolute', right: 12, alignItems: 'center' },
+  identity: {
+    position: 'absolute',
+    right: 12,
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingTop: 6,
+    paddingBottom: 8,
+    borderRadius: RADIUS.card,
+    backgroundColor: 'rgba(8,23,46,0.62)',
+  },
   badgeRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
-  laurel: { width: 22, height: 34, marginBottom: 2 },
+  laurel: { width: 20, height: 30, marginBottom: 2 },
   mirrored: { transform: [{ scaleX: -1 }] },
-  shield: { width: 46, height: 54, alignItems: 'center', paddingTop: 6 },
+  shield: { width: 42, height: 49, alignItems: 'center', paddingTop: 5 },
   shieldLv: { color: CREAM, fontSize: 12, fontWeight: '700', lineHeight: 14 },
-  shieldLevel: { color: CREAM, fontSize: 20, fontWeight: '800', lineHeight: 24, fontVariant: ['tabular-nums'] },
+  shieldLevel: { color: CREAM, fontSize: 18, fontWeight: '800', lineHeight: 21, fontVariant: ['tabular-nums'] },
   name: {
     color: CREAM,
     fontFamily: SERIF,
-    fontSize: 26,
+    fontSize: 21,
     fontWeight: '700',
     textAlign: 'center',
-    marginTop: 6,
+    marginTop: 4,
     textShadowColor: 'rgba(0,0,0,0.8)',
     textShadowRadius: 5,
     textShadowOffset: { width: 0, height: 1 },
   },
   subtitle: {
     color: UI.gold,
-    fontSize: 14,
+    fontSize: 12,
     fontWeight: '700',
-    marginTop: 4,
+    marginTop: 2,
     textShadowColor: 'rgba(0,0,0,0.8)',
     textShadowRadius: 4,
   },
-  xpBar: { alignSelf: 'stretch', marginTop: 12 },
+  xpBar: { alignSelf: 'stretch', marginTop: 8 },
   xpText: {
     color: UI.text,
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
-    marginTop: 6,
+    marginTop: 4,
     textShadowColor: 'rgba(0,0,0,0.8)',
     textShadowRadius: 4,
   },
 
   card: {
-    marginTop: 12,
+    marginTop: 10,
     marginHorizontal: 12,
-    padding: 14,
+    padding: 12,
     borderRadius: RADIUS.card,
     borderWidth: 1.5,
     borderColor: UI.line,
     backgroundColor: UI.ink,
-    gap: 10,
+    gap: 8,
     overflow: 'hidden',
   },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  titleIcon: { width: 26, height: 26 },
-  titleGlyph: { fontSize: 18 },
-  title: { flexShrink: 1, color: CREAM, fontFamily: SERIF, fontSize: 20, fontWeight: '700' },
+  titleIcon: { width: 22, height: 22 },
+  titleGlyph: { fontSize: 15 },
+  title: { flexShrink: 1, color: CREAM, fontFamily: SERIF, fontSize: 17, fontWeight: '700' },
   titleOverArt: { textShadowColor: 'rgba(0,0,0,0.9)', textShadowRadius: 5, textShadowOffset: { width: 0, height: 1 } },
-  body: { color: UI.text, fontSize: 14, fontWeight: '600', lineHeight: 20 },
+  body: { color: UI.text, fontSize: 13, fontWeight: '600', lineHeight: 18 },
   note: { color: UI.muted, fontSize: 12, fontWeight: '600' },
 
-  track: { height: 12, borderRadius: 6, borderWidth: 1.5, borderColor: UI.line, backgroundColor: UI.well, overflow: 'hidden' },
-  trackThin: { height: 9, borderWidth: 1 },
+  track: { height: 10, borderRadius: 5, borderWidth: 1.5, borderColor: UI.line, backgroundColor: UI.well, overflow: 'hidden' },
+  trackThin: { height: 8, borderWidth: 1 },
   fill: { height: '100%', minWidth: 3, borderRadius: 6, backgroundColor: UI.gold },
 
-  giftCard: { marginTop: -8, borderColor: UI.goldLine },
-  giftRow: { gap: 10 },
+  giftCard: { marginTop: 0, borderColor: UI.goldLine },
+  giftRow: { gap: 8 },
   giftLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   emblem: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     borderWidth: 1.5,
     borderColor: UI.goldLine,
     backgroundColor: UI.well,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  emblemIcon: { width: 28, height: 28 },
-  giftTitle: { color: CREAM, fontFamily: SERIF, fontSize: 19, fontWeight: '700' },
+  emblemIcon: { width: 24, height: 24 },
+  giftTitle: { color: CREAM, fontFamily: SERIF, fontSize: 17, fontWeight: '700' },
   pill: {
     alignSelf: 'flex-start',
-    marginTop: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 4,
+    marginTop: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 2,
     borderRadius: RADIUS.pill,
     borderWidth: 1.5,
     borderColor: UI.gold,
     backgroundColor: 'rgba(232,178,58,0.16)',
   },
-  pillText: { color: UI.cream, fontSize: 14, fontWeight: '800' },
+  pillText: { color: UI.cream, fontSize: 12, fontWeight: '800' },
 
-  giftDetail: { color: UI.text, fontSize: 13, lineHeight: 18 },
-  actions: { flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: UI.lineSoft, paddingTop: 8 },
+  giftDetail: { color: UI.text, fontSize: 12, lineHeight: 17 },
+  actions: { flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: UI.lineSoft, paddingTop: 6 },
   action: { flex: 1, alignItems: 'center', paddingVertical: 2 },
   actionDivider: { width: 1, height: 18, backgroundColor: UI.line },
   actionText: { color: CREAM, fontSize: 13, fontWeight: '700' },
@@ -650,19 +663,20 @@ const styles = StyleSheet.create({
   deedsRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   deedsText: { flex: 1, gap: 4 },
   deedsReadyText: { color: UI.goldText },
-  deedsChevron: { color: UI.gold, fontSize: 28, fontWeight: '700', lineHeight: 30 },
+  deedsChevron: { color: UI.gold, fontSize: 24, fontWeight: '700', lineHeight: 26 },
 
-  split: { gap: 12 },
-  half: { gap: 8 },
+  split: { gap: 8 },
+  half: { gap: 6 },
   journey: {},
   vDivider: { height: 1, backgroundColor: UI.lineSoft },
-  big: { color: CREAM, fontSize: 24, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  bigOf: { color: UI.muted, fontSize: 15, fontWeight: '700' },
+  big: { color: CREAM, fontSize: 19, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  spread: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+  bigOf: { color: UI.muted, fontSize: 13, fontWeight: '700' },
   journeyRow: { flexDirection: 'row', gap: 4 },
   figure: { flex: 1, alignItems: 'center', gap: 2 },
-  figureIcon: { width: 32, height: 32 },
-  figureValue: { color: CREAM, fontSize: 18, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  figureLabel: { color: UI.muted, fontSize: 12, fontWeight: '600' },
+  figureIcon: { width: 24, height: 24 },
+  figureValue: { color: CREAM, fontSize: 15, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  figureLabel: { color: UI.muted, fontSize: 11, fontWeight: '600' },
 
   mist: { ...StyleSheet.absoluteFill, width: '100%', height: '100%', opacity: 0.22 },
   surgeRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -671,72 +685,74 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
-    paddingVertical: 10,
+    gap: 8,
+    paddingVertical: 6,
     borderRadius: RADIUS.box,
     borderWidth: 1,
     borderColor: UI.line,
     backgroundColor: UI.well,
   },
-  versusIcon: { width: 30, height: 30 },
-  versusLabel: { color: UI.goldText, fontSize: 12, fontWeight: '800', textAlign: 'center' },
-  versusValue: { color: CREAM, fontSize: 24, fontWeight: '800', textAlign: 'center', fontVariant: ['tabular-nums'] },
-  vs: { color: UI.muted, fontFamily: SERIF, fontSize: 16, fontWeight: '700', fontStyle: 'italic' },
+  versusIcon: { width: 24, height: 24 },
+  versusLabel: { color: UI.goldText, fontSize: 11, fontWeight: '800', textAlign: 'center' },
+  versusValue: { color: CREAM, fontSize: 19, fontWeight: '800', textAlign: 'center', fontVariant: ['tabular-nums'] },
+  vs: { color: UI.muted, fontFamily: SERIF, fontSize: 14, fontWeight: '700', fontStyle: 'italic' },
   surgeFoot: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  verdict: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: RADIUS.pill, borderWidth: 1.5 },
+  verdict: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: RADIUS.pill, borderWidth: 1.5 },
   verdictGood: { backgroundColor: 'rgba(140,224,138,0.16)', borderColor: UI.good },
   verdictBad: { backgroundColor: 'rgba(217,87,59,0.85)', borderColor: UI.bad },
-  verdictText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
-  surgeNote: { flex: 1, color: UI.text, fontSize: 13, fontWeight: '600' },
-  link: { color: UI.goldText, fontSize: 14, fontWeight: '800' },
+  verdictText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
+  surgeNote: { flex: 1, color: UI.text, fontSize: 12, fontWeight: '600' },
+  link: { color: UI.goldText, fontSize: 13, fontWeight: '800' },
 
   kingdomCard: { borderColor: UI.goldLine },
   backdrop: { ...StyleSheet.absoluteFill, pointerEvents: 'none' },
   kingdomArt: { position: 'absolute', left: 0 },
   kingdomShade: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(12,16,36,0.15)' },
-  kingdomTitleShade: { position: 'absolute', top: 0, left: 0, right: 0, height: 48, backgroundColor: 'rgba(12,16,36,0.4)' },
+  kingdomTitleShade: { position: 'absolute', top: 0, left: 0, right: 0, height: 42, backgroundColor: 'rgba(12,16,36,0.4)' },
   statRow: { flexDirection: 'row', gap: 8 },
   stat: {
     flex: 1,
     alignItems: 'center',
-    gap: 2,
-    paddingVertical: 10,
+    gap: 1,
+    paddingVertical: 6,
     paddingHorizontal: 4,
     borderRadius: RADIUS.box,
     borderWidth: 1,
     borderColor: UI.line,
     backgroundColor: UI.panel,
   },
-  statIcon: { width: 26, height: 26, marginBottom: 2 },
-  statLabel: { color: UI.muted, fontSize: 12, fontWeight: '600' },
-  statValue: { color: CREAM, fontSize: 17, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  statIcon: { width: 20, height: 20, marginBottom: 2 },
+  statLabel: { color: UI.muted, fontSize: 11, fontWeight: '600' },
+  statValue: { color: CREAM, fontSize: 15, fontWeight: '800', fontVariant: ['tabular-nums'] },
 
   treasuryHead: { flexDirection: 'row', alignItems: 'center' },
   colHead: { color: UI.muted, fontSize: 11, fontWeight: '700' },
-  colAmount: { width: 92, textAlign: 'right' },
-  colIncome: { width: 64, alignItems: 'flex-end', textAlign: 'right' },
-  resource: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 },
+  colAmount: { width: 96, textAlign: 'right' },
+  colIncome: { width: 56, alignItems: 'center', textAlign: 'center', marginLeft: 8 },
+  resource: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
   resourceLine: { borderTopWidth: 1, borderTopColor: UI.lineSoft },
-  resourceIcon: { width: 28, height: 28 },
-  resourceLabel: { width: 52, color: UI.text, fontSize: 14, fontWeight: '600' },
+  resourceIcon: { width: 24, height: 24 },
+  resourceLabel: { width: 52, color: UI.text, fontSize: 13, fontWeight: '600' },
   resourceBar: { flex: 1 },
-  resourceValue: { color: CREAM, fontSize: 15, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  cap: { color: UI.muted, fontSize: 12, fontWeight: '600' },
+  resourceValue: { color: CREAM, fontSize: 14, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  cap: { color: UI.muted, fontSize: 11, fontWeight: '600' },
   incomePill: {
-    paddingHorizontal: 8,
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    paddingHorizontal: 4,
     paddingVertical: 2,
     borderRadius: RADIUS.pill,
     borderWidth: 1,
     borderColor: UI.gold,
     backgroundColor: 'rgba(232,178,58,0.12)',
   },
-  incomeText: { color: UI.goldText, fontSize: 13, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  noIncome: { color: UI.faint, fontSize: 14, fontWeight: '700', paddingRight: 10 },
+  incomeText: { color: UI.goldText, fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  noIncome: { color: UI.faint, fontSize: 13, fontWeight: '700' },
   treasuryNote: { color: UI.muted, fontSize: 11, textAlign: 'center' },
 
   unlockRow: { flexDirection: 'row', alignItems: 'stretch' },
   unlockWrap: { flex: 1, flexDirection: 'row', alignItems: 'center' },
-  chevron: { color: UI.gold, fontSize: 18, fontWeight: '800', marginHorizontal: 1 },
+  chevron: { color: UI.gold, fontSize: 15, fontWeight: '800', marginHorizontal: 2 },
   unlock: {
     flex: 1,
     alignSelf: 'stretch',
@@ -751,9 +767,9 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   lvPill: { paddingHorizontal: 10, paddingVertical: 1, borderRadius: 10, borderWidth: 1, borderColor: UI.goldLine, backgroundColor: UI.action },
-  lvPillText: { color: CREAM, fontSize: 13, fontWeight: '800' },
-  unlockArt: { width: 44, height: 44 },
+  lvPillText: { color: CREAM, fontSize: 12, fontWeight: '800' },
+  unlockArt: { width: 36, height: 36 },
   unlockArtRound: { borderRadius: 8, borderWidth: 1, borderColor: UI.goldLine },
-  unlockName: { color: CREAM, fontSize: 13, fontWeight: '700', textAlign: 'center' },
+  unlockName: { color: CREAM, fontSize: 12, fontWeight: '700', textAlign: 'center' },
   unlockNote: { color: UI.muted, fontSize: 11, textAlign: 'center', marginTop: -4 },
 });
