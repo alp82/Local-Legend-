@@ -23,8 +23,9 @@ down).
 Every change is also written to `public.economy_ledger`, so a balance always
 equals the sum of its ledger rows. The ledger records the reason (`start`,
 `keep_tax`, `walk`, `terrain`, `build`, `recruit`, `detour`, `surge`, `camp`,
-`scout`, `mine`, `mine_output`, or `goal`) and the batch, session, day, area,
-request, offer, surge week, site, or weekly goal that caused it.
+`scout`, `mine`, `mine_output`, `goal`, `tickets`, `trade`, `spell`, or `deed`)
+and the batch, session, day, area, request, offer, surge week, site, weekly
+goal, or deed tier that caused it.
 
 Holding the weekly Mist surge also pays a trade ticket, and the Trading Post
 pays free ones every week. Tickets are a separate balance,
@@ -210,6 +211,7 @@ captured!" announcement shows what it paid.
 | New ground | 100 per km for the first 3 km of the day, 50 for the next 3 km, then 20 |
 | Capturing a mine | 30, once per mine |
 | Weekly distance goals | 100 at 10 km, 100 more at 20 km, 150 more at 40 km, in a game week |
+| [Deeds](deeds.md) | 50 to 500 per tier, once, when claimed |
 
 The Ruler level is the highest level in the sheet's XP table whose total XP
 the player has reached: level 2 at 100 XP, level 3 at 300, level 4 at 600,

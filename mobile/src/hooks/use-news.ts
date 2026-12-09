@@ -9,7 +9,8 @@ import { supabaseConfigError } from '@/lib/supabase';
 const SEEN_KEY = 'news_seen';
 
 /**
- * Mines captured, chests opened and scouts back since they were last shown, one at a time:
+ * Mines captured, chests opened, scouts back and deed tiers ready to claim since they were last
+ * shown, one at a time:
  * loaded when the screen gains focus, when the app comes back, after every upload (a walk
  * captures and opens), and when the next scout is due back. `kinds` limits it to those kinds
  * (the Kingdom tab shows only scouts). `dismiss` drops the first.

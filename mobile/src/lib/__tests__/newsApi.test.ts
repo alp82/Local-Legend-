@@ -39,6 +39,29 @@ describe('pickNews', () => {
     expect(pickNews(WITH_SCOUT, ['chest:7', 'mine:mine:quarry:1:a']).show.map((i) => `${i.kind}:${i.id}`)).toEqual(['scout:12']);
   });
 
+  const AT = '2026-12-09T13:00:00Z';
+  const WITH_DEEDS: News = {
+    ...NEWS,
+    deeds: [
+      { id: 'steadfast:bronze', deed: 'steadfast', tier: 'bronze', at: AT },
+      { id: 'warlord:bronze', deed: 'warlord', tier: 'bronze', at: AT },
+    ],
+  };
+
+  it('announces deed tiers ready to claim together, once', () => {
+    const { show, seen } = pickNews(WITH_DEEDS, ['chest:7']);
+    expect(show.map((i) => i.kind)).toEqual(['mine', 'deed']);
+    const deed = show[1];
+    expect(deed.kind === 'deed' && deed.ready.map((d) => d.id)).toEqual(['steadfast:bronze', 'warlord:bronze']);
+    expect(seen).toEqual(['chest:7', 'mine:mine:quarry:1:a', 'deed:steadfast:bronze', 'deed:warlord:bronze']);
+    // Shown: no more. A tier claimed leaves the list, and a new one is announced alone.
+    expect(pickNews(WITH_DEEDS, seen).show).toEqual([]);
+    const next: News = { ...NEWS, deeds: [{ id: 'warlord:silver', deed: 'warlord', tier: 'silver', at: AT }] };
+    const later = pickNews(next, seen);
+    expect(later.show.map((i) => i.id)).toEqual(['warlord:silver']);
+    expect(later.seen).toEqual(['chest:7', 'mine:mine:quarry:1:a', 'deed:warlord:silver']);
+  });
+
   it('with kinds, announces and marks only those, keeping the others for their screen', () => {
     const { show, seen } = pickNews(WITH_SCOUT, ['chest:7'], ['scout']);
     expect(show.map((i) => i.kind)).toEqual(['scout']);

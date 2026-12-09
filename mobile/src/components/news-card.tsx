@@ -1,29 +1,66 @@
 // The announcement shown once when a walk captures a mine (it comes onto the player's land) or
 // opens a chest (collects a detour offer): the painting, what happened, and what it gave or
-// will give. lib/newsApi.ts picks what to show; the server decides everything that happened.
+// will give. Also the small one for deed tiers ready to claim, with the way to the Deeds screen.
+// lib/newsApi.ts picks what to show; the server decides everything that happened.
 
+import { router } from 'expo-router';
 import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { deedTierName } from '@/lib/deeds';
 import { RESOURCE_IDS } from '@/lib/kingdom';
 import { mineCard, mineForSite } from '@/lib/mines';
-import type { NewsItem } from '@/lib/newsApi';
+import type { NewsDeeds, NewsItem } from '@/lib/newsApi';
 import type { Resources } from '@/lib/rules.generated';
 
 import { CACHE_ART, LOOT } from './cache-card';
+import { DeedMedal } from './deed-medal';
 import { MINE_ART } from './mine-card';
 import { ScoutReportPopup } from './scouts';
 import { UI } from './theme';
+import { Button, Card, TEXT, Title } from './ui';
 
 const CREAM = UI.cream;
 const fmt = new Intl.NumberFormat('en-US');
 
 export function NewsCard({ item, rulerLevel, onClose }: { item: NewsItem; rulerLevel: number; onClose: () => void }) {
   if (item.kind === 'scout') return <ScoutReportPopup mission={item} onClose={onClose} />;
+  if (item.kind === 'deed') return <DeedReadyCard item={item} onClose={onClose} />;
   return <FindCard item={item} rulerLevel={rulerLevel} onClose={onClose} />;
 }
 
+/** Deed tiers ready to claim: which ones, and the way to the Deeds screen to claim them. */
+function DeedReadyCard({ item, onClose }: { item: NewsDeeds; onClose: () => void }) {
+  const n = item.ready.length;
+  const names = item.ready.slice(0, 3).map((d) => deedTierName(d.deed, d.tier));
+  const more = n - names.length;
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <View style={styles.root}>
+        <Pressable style={styles.backdrop} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} />
+        <Card strong style={styles.deedCard}>
+          <View style={styles.deedHead} accessibilityViewIsModal>
+            <DeedMedal deed={item.deed} medal={item.tier} size={64} />
+            <Title size={22} style={styles.deedTitle}>
+              {n === 1 ? 'A Deed is ready to claim' : `${n} Deeds are ready to claim`}
+            </Title>
+            <Text style={[TEXT.body, styles.deedNames]}>{`${names.join(', ')}${more > 0 ? `, and ${more} more` : ''}`}</Text>
+          </View>
+          <Button
+            label="See Deeds"
+            onPress={() => {
+              onClose();
+              router.push('/deeds');
+            }}
+          />
+          <Button label="Later" kind="secondary" onPress={onClose} />
+        </Card>
+      </View>
+    </Modal>
+  );
+}
+
 /** A mine captured or a chest opened. */
-function FindCard({ item, rulerLevel, onClose }: { item: Exclude<NewsItem, { kind: 'scout' }>; rulerLevel: number; onClose: () => void }) {
+function FindCard({ item, rulerLevel, onClose }: { item: Exclude<NewsItem, { kind: 'scout' | 'deed' }>; rulerLevel: number; onClose: () => void }) {
   const mine = item.kind === 'mine' ? mineForSite(item.subtype) : null;
   const info = mine ? mineCard(mine, true, rulerLevel) : null;
   const art = item.kind === 'chest' ? CACHE_ART.chest : mine ? MINE_ART[mine] : null;
@@ -133,4 +170,8 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.8 },
   buttonText: { color: UI.text, fontSize: 17, fontWeight: '800' },
+  deedCard: { width: '100%', maxWidth: 340, gap: 10 },
+  deedHead: { alignItems: 'center', gap: 8, marginBottom: 4 },
+  deedTitle: { textAlign: 'center' },
+  deedNames: { textAlign: 'center' },
 });

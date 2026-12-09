@@ -1,7 +1,8 @@
 // The Ruler screen, opened from the portrait in the top bar: the Ruler and their kingdom at a
 // glance. The hero standing over the castle view, the level shield in its laurels, "<name> the
 // <title>" with Ruler and Keep levels and XP to the next level, the hero's gift (rename any time,
-// change the hero once a season). Then what matters today, then what's built, then what's coming:
+// change the hero once a season), and the way to the Deeds (app/deeds.tsx) with how many wait to
+// be claimed. Then what matters today, then what's built, then what's coming:
 // today's walk (on parchment), this Sunday's surge (in the Mist), the kingdom (Keep, buildings,
 // garrison, territory, over the castle view), the treasury against its caps (by the gold), and
 // last the next three Ruler levels' unlocks. Everything comes from the server's kingdom state and
@@ -23,14 +24,17 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { DeedMedal } from '@/components/deed-medal';
 import { RESOURCES } from '@/components/game-hud';
 import { HERO_ART } from '@/components/hero-art';
 import { HeroPicker } from '@/components/hero-picker';
 import { BUILDING_ART } from '@/components/kingdom-scene';
 import { FONT, UI } from '@/components/theme';
 import { UNIT_THUMBS } from '@/components/unit-screen';
+import { useDeeds } from '@/hooks/use-deeds';
 import { useKingdom } from '@/hooks/use-kingdom';
 import { useRuler } from '@/hooks/use-ruler';
+import { deedCounts, type DeedView, deedViews } from '@/lib/deeds';
 import { HEROES, type HeroId, rulerTitle } from '@/lib/heroes';
 import { PLOTS } from '@/lib/kingdomApi';
 import { nextUnlocks, type UnlockArt, weekGoalLine } from '@/lib/ruler';
@@ -207,6 +211,8 @@ export default function RulerScreen() {
           </View>
         )}
 
+        <DeedsLink />
+
         <Section title="Today's walk" theme="walk">
           <View style={[styles.row, styles.gap]}>
             <Tile label="New ground" value={km(today.newGroundKm)} note={`+${fmt.format(Math.round(today.newGroundXp))} XP`} />
@@ -325,6 +331,42 @@ function Section({ title, theme, children }: { title: string; theme?: Theme; chi
       </View>
       {children}
     </View>
+  );
+}
+
+const MEDAL_RANK = { bronze: 1, silver: 2, gold: 3 } as const;
+
+/**
+ * The way to the Deeds screen: a medal (a deed ready to claim, else the best medal won), how many
+ * tiers wait to be claimed, and how many are earned.
+ */
+function DeedsLink() {
+  const { deeds } = useDeeds();
+  const views = deeds ? deedViews(deeds) : [];
+  const counts = deeds ? deedCounts(deeds) : null;
+  const rank = (v: DeedView) => (v.medal ? MEDAL_RANK[v.medal] : 0);
+  const featured = views.find((v) => v.claimable) ?? views.reduce<DeedView | null>((best, v) => (!best || rank(v) > rank(best) ? v : best), null);
+  const ready = counts?.ready ?? 0;
+  const line = !counts
+    ? 'Long goals in bronze, silver and gold'
+    : ready > 0
+      ? `${ready} ready to claim · ${counts.claimed} of ${counts.total} earned`
+      : `${counts.claimed} of ${counts.total} earned`;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Deeds: ${line}`}
+      onPress={() => router.push('/deeds')}
+      style={({ pressed }) => [styles.card, ready > 0 && styles.deedsReady, pressed && styles.pressed]}>
+      <View style={styles.deedsRow}>
+        <DeedMedal deed={featured?.deed.id ?? 'longRoad'} medal={featured?.medal ?? null} size={48} />
+        <View style={styles.deedsText}>
+          <Text style={styles.sectionTitle}>DEEDS</Text>
+          <Text style={[styles.body, ready > 0 && styles.deedsReadyText]}>{line}</Text>
+        </View>
+        <Text style={styles.deedsChevron}>›</Text>
+      </View>
+    </Pressable>
   );
 }
 
@@ -491,6 +533,12 @@ const styles = StyleSheet.create({
   actionText: { color: CREAM, fontSize: 15, fontWeight: '700' },
   actionOff: { opacity: 0.4 },
   actionNote: { color: UI.muted, fontSize: 12, textAlign: 'center', marginTop: -4 },
+
+  deedsReady: { borderColor: UI.goldLine },
+  deedsRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  deedsText: { flex: 1, gap: 4 },
+  deedsReadyText: { color: UI.gold },
+  deedsChevron: { color: UI.gold, fontSize: 28, fontWeight: '700', lineHeight: 30 },
 
   unlockWrap: { flex: 1, flexDirection: 'row', alignItems: 'center' },
   chevron: { color: UI.gold, fontSize: 18, fontWeight: '800', marginHorizontal: 1 },
