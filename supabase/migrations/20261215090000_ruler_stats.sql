@@ -10,6 +10,8 @@
 --   chestsFound: detour chests collected, all time.
 -- Read-only; nothing is paid here (settle_keep_tax and settle_mine_output do that).
 
+set lock_timeout = '3s';
+
 create function private.ruler_stats(p_user uuid)
 returns jsonb
 language sql
