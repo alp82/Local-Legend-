@@ -963,6 +963,7 @@ export type Database = {
       get_army: { Args: Record<PropertyKey, never>; Returns: Json };
       get_news: { Args: Record<PropertyKey, never>; Returns: Json };
       get_ruler: { Args: Record<PropertyKey, never>; Returns: Json };
+      get_ruler_stats: { Args: Record<PropertyKey, never>; Returns: Json };
       get_kingdom: { Args: { p_time_zone?: string }; Returns: Json };
       get_mine: { Args: { p_site: string }; Returns: Json };
       get_sites: {

@@ -263,12 +263,19 @@ export const GridLayer = memo(function GridLayer({ data }: { data: string }) {
 });
 
 /**
- * From this zoom, the castle and painted mines are part of the map: they double in size with each
- * zoom level, like the streets, up to MAP_SCALE_TO. Below it they're markers of a readable size.
+ * The castle and painted mines are part of the map from MAP_SCALE_START: they double in size with
+ * each zoom level, like the streets, up to MAP_SCALE_TO, with no step on the way. Their sizes are
+ * set at street zoom (MAP_SCALE_FROM). Further out they stay small markers. They turn with the map
+ * when it's rotated, but stand upright when it's tilted.
  */
+const MAP_SCALE_START = 14;
 const MAP_SCALE_FROM = 16;
 const MAP_SCALE_TO = 19;
 const GROWTH = 2 ** (MAP_SCALE_TO - MAP_SCALE_FROM);
+/** Size at MAP_SCALE_START, for a size set at MAP_SCALE_FROM: one doubling per zoom level. */
+const AT_START = 1 / 2 ** (MAP_SCALE_FROM - MAP_SCALE_START);
+/** Size at zoom 11, the farthest the markers are drawn at: a little smaller than at the start. */
+const AT_FAR = AT_START * 0.75;
 
 /** Full resolution (about 190 dp at 1x), so it stays sharp as the map draws it larger. */
 const HOME_ICONS = { 'home-castle': require('@/assets/map/home-castle.png') };
@@ -289,9 +296,11 @@ export const HomeLayer = memo(function HomeLayer({ lng, lat }: { lng: number; la
           layout={{
             'icon-image': 'home-castle',
             'icon-anchor': 'bottom',
-            // A marker when zoomed out; from street zoom it grows with the map, doubling each
-            // zoom level like the streets around it (about 50 m across).
-            'icon-size': ['interpolate', ['exponential', 2], ['zoom'], 11, 0.15, 14, 0.28, MAP_SCALE_FROM, 0.34, MAP_SCALE_TO, 0.34 * GROWTH],
+            // Grows with the map, doubling each zoom level like the streets around it (about 50 m
+            // across); a small marker further out.
+            'icon-size': ['interpolate', ['exponential', 2], ['zoom'], 11, 0.34 * AT_FAR, MAP_SCALE_START, 0.34 * AT_START, MAP_SCALE_FROM, 0.34, MAP_SCALE_TO, 0.34 * GROWTH],
+            'icon-rotation-alignment': 'map',
+            'icon-pitch-alignment': 'viewport',
             'icon-allow-overlap': true,
             'icon-ignore-placement': true,
             'text-field': ['step', ['zoom'], '', 14, 'Home'],
@@ -344,7 +353,7 @@ export const SitesLayer = memo(function SitesLayer({
   onPress: (feature: GeoJSON.Feature) => void;
 }) {
   // About 0.6 of the painted mine's width, growing with the map from street zoom like the mine.
-  const ring = byZoom([[11, 13], [14, 22], [MAP_SCALE_FROM, 36], [MAP_SCALE_TO, 36 * GROWTH]], 1, ['exponential', 2]);
+  const ring = byZoom([[11, 36 * AT_FAR], [MAP_SCALE_START, 36 * AT_START], [MAP_SCALE_FROM, 36], [MAP_SCALE_TO, 36 * GROWTH]], 1, ['exponential', 2]);
   const beat = usePulse(SITE_PULSE_MS);
   const breathe = { duration: SITE_PULSE_MS, delay: 0 };
   return (
@@ -394,39 +403,60 @@ export const SitesLayer = memo(function SitesLayer({
         <Layer
           type="symbol"
           id="sites-symbol"
+          filter={['!', ['get', 'painted']]}
           layout={{
             'icon-image': ['get', 'icon'],
             'icon-anchor': 'center',
-            // Painted mines grow with the map from street zoom (see MAP_SCALE_FROM); badges don't.
-            'icon-size': [
-              'interpolate',
-              ['exponential', 2],
-              ['zoom'],
-              11,
-              ['case', ['get', 'painted'], 0.55 * PAINTED_SCALE * 0.7, 0.55],
-              14,
-              ['case', ['get', 'painted'], 0.8 * PAINTED_SCALE * 0.8, 0.8],
-              MAP_SCALE_FROM,
-              ['case', ['get', 'painted'], PAINTED_SCALE, 1],
-              MAP_SCALE_TO,
-              ['case', ['get', 'painted'], PAINTED_SCALE * GROWTH, 1],
-            ],
+            // Badges keep a readable size at every zoom.
+            'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.55, 14, 0.8, MAP_SCALE_FROM, 1],
             'icon-allow-overlap': ['step', ['zoom'], false, 16, true],
             'symbol-sort-key': ['get', 'rank'],
             'text-field': ['step', ['zoom'], '', 15, ['get', 'label']],
             'text-font': ['Noto Sans Bold'],
             'text-size': 12,
             'text-anchor': 'top',
-            // Under the icon: a painted mine's label moves down as the mine grows.
-            'text-offset': [
+            'text-offset': [0, 1.1],
+            'text-max-width': 8,
+            'text-optional': true,
+          }}
+          paint={{
+            'icon-opacity': ['case', ['==', ['get', 'vis'], 'owned'], 1, 0.6],
+            'text-color': '#1d2433',
+            'text-halo-color': '#ffffff',
+            'text-halo-width': 1.5,
+          }}
+        />
+        {/* Painted mines: part of the map, growing and turning with it like the castle. */}
+        <Layer
+          type="symbol"
+          id="sites-painted"
+          filter={['==', ['get', 'painted'], true]}
+          layout={{
+            'icon-image': ['get', 'icon'],
+            'icon-anchor': 'center',
+            'icon-size': [
               'interpolate',
               ['exponential', 2],
               ['zoom'],
+              11,
+              PAINTED_SCALE * AT_FAR,
+              MAP_SCALE_START,
+              PAINTED_SCALE * AT_START,
               MAP_SCALE_FROM,
-              ['case', ['get', 'painted'], ['literal', [0, 1.1]], ['literal', [0, 1.1]]],
+              PAINTED_SCALE,
               MAP_SCALE_TO,
-              ['case', ['get', 'painted'], ['literal', [0, 1.1 * GROWTH]], ['literal', [0, 1.1]]],
+              PAINTED_SCALE * GROWTH,
             ],
+            'icon-rotation-alignment': 'map',
+            'icon-pitch-alignment': 'viewport',
+            'icon-allow-overlap': ['step', ['zoom'], false, 16, true],
+            'symbol-sort-key': ['get', 'rank'],
+            'text-field': ['step', ['zoom'], '', 15, ['get', 'label']],
+            'text-font': ['Noto Sans Bold'],
+            'text-size': 12,
+            'text-anchor': 'top',
+            // Under the mine: its label moves down as the mine grows.
+            'text-offset': ['interpolate', ['exponential', 2], ['zoom'], MAP_SCALE_FROM, ['literal', [0, 1.1]], MAP_SCALE_TO, ['literal', [0, 1.1 * GROWTH]]],
             'text-max-width': 8,
             'text-optional': true,
           }}

@@ -3,6 +3,7 @@
 // get_economy and get_kingdom). docs/heroes.md has the rules.
 
 import type { HeroId } from './heroes';
+import type { Resources } from './rules.generated';
 import { client, withRetries } from './kingdomApi';
 import { ensureSession } from './playerState';
 
@@ -35,5 +36,24 @@ export async function setRuler(hero: HeroId, name: string): Promise<SetRulerResu
     const { data, error } = await client().rpc('set_ruler', { p_hero: hero, p_name: name });
     if (error) throw error;
     return data as SetRulerResult;
+  });
+}
+
+/** The Ruler screen's figures: what arrives each day without walking, and the all-time record. */
+export type RulerStats = {
+  /** The Keep tax and the mines' output, a game day. Crystal and gems come only from walking. */
+  incomePerDay: Resources;
+  totalKm: number;
+  /** All the land ever held, counting what a surge took back. */
+  discoveredM2: number;
+  chestsFound: number;
+};
+
+export async function fetchRulerStats(): Promise<RulerStats> {
+  await ensureSession();
+  return withRetries(async () => {
+    const { data, error } = await client().rpc('get_ruler_stats');
+    if (error) throw error;
+    return data as RulerStats;
   });
 }

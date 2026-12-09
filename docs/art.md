@@ -59,7 +59,20 @@ title) in `mobile/src/components/ui.tsx`. A new screen uses those instead of its
 - **Color means something.** Blue is the button to press. Gold is rewards, levels and section
   labels. Green is ready, or the next level. Red is missing, or danger. Violet is magic.
 - **No one-off dress.** The Ruler screen's sections are all the same card; only the kingdom
-  card keeps its painting behind it.
+  card keeps its painting behind it, and the surge card a faint wash of Mist.
+- **Ready, idle, locked.** On the Army screen a unit you can recruit now has a gold frame and a
+  green "N ready" badge; one with none left this week is plain; one whose building isn't built
+  is faded, edged in grey, and shows a lock over its picture.
+
+### The Ruler screen
+
+From the top: the hero standing on the left with the level shield, name, levels and XP beside
+them; the hero's gift; this week's walk against the next weekly goal, and the journey so far
+(km walked, land ever held, chests found); this Sunday's surge, the Mist's strength against
+your defense, with how much is missing and a link to the kingdom; the kingdom; the treasury,
+each resource against its storage and what arrives each day without walking (the Keep's tax
+and the mines); and the next three unlocks. The income and the journey come from
+`get_ruler_stats` (`supabase/migrations/*_ruler_stats.sql`).
 
 ### Three tabs: Map, Kingdom, Army
 
@@ -187,11 +200,13 @@ From the top:
   and surge defense, the Stable's bike strip, the Mage Guild's spells;
 - the cost, with every resource it needs and the XP, then Upgrade (greyed out with the reason
   under it);
+- a line on what the building does;
 - rows below: the units it trains (portrait, Attack, Defense, how many you own, what's ready), each
   opening the unit's screen, or for the Walls, this Sunday's surge.
 
 The template is cut in three: the top down to just below Upgrade, a plain strip that stretches to
-hold however many rows there are, and the frame's bottom.
+hold however many rows there are (and at least to the bottom of the screen, so the frame always
+reaches it), and the frame's bottom. Behind it is the template's own navy, so there's no seam.
 
 **Unit screen** (`Template - unit screen.png`, `mobile/src/components/unit-screen.tsx`): the
 portrait in its gold frame with the tier (I) on the frame's shield, the name with the unit's
@@ -296,11 +311,22 @@ glance over the Mist and the parchment (`components/map-layers.tsx`):
 
 The pulses are paint transitions the map runs natively; JS only flips the target.
 
+### Compass and zooming out
+
+A compass in the game's navy and gold sits at the top right of the map, under the buttons
+(`components/map-compass.tsx`). Its red-gold needle always points north, it turns as the map
+turns, and a tap turns the map back to north.
+
+The map zooms out and pans freely. Zoomed out past the painting (zoom 14.5), the Legend map
+fades into its parchment ground: the realm is parchment under the Mist, and no tiles are asked
+for. The server paints only near the player's own ground, so far-off land stays parchment too.
+
 ### Home on the map
 
-Home shows as the Keep's painting (Castle 1, `map/home-castle`) with a "Home" label. Zoomed out,
-the castle and the painted mines are markers of a readable size; from street zoom (16) they're
-part of the map and double in size with each zoom level, like the streets, up to zoom 19. The
+Home shows as the Keep's painting (Castle 1, `map/home-castle`) with a "Home" label. The castle
+and the painted mines are part of the map: from zoom 14 they double in size with each zoom level,
+like the streets, up to zoom 19, with no step on the way; further out they stay small markers.
+They turn with the map when it's rotated, and stand upright when it's tilted. The
 map's paintings are cut at full resolution so they stay sharp that large. Home is where the server
 already puts it (`private.home_cell`): the stored home, or until there is one, the first
 ground the player claimed. That's where their first walk started, which for most players is

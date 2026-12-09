@@ -81,7 +81,7 @@ The balance simulations in [Balance](balance.md) don't include deeds yet.
 | Part | Where |
 | ---- | ----- |
 | Targets and rewards | The **Deeds** sheet of `Local Legend_Economy.xlsx`, and the named cell `Deed_Day_km` on it. `node scripts/generate-rules.mjs` writes them into `rules.deeds` ([Game rules as data](rules.md)) |
-| Progress and claims | `supabase/migrations/20261214090000_deeds.sql`: `private.deed_measures` computes every measure, `public.get_deeds` lists progress and claims, `public.claim_deed` claims a tier, and `public.get_news` lists the tiers ready to claim. Claims are in `public.deed_claims`; rewards are in `public.economy_ledger` with reason `deed` and ref `<deed>:<tier>` |
+| Progress and claims | `supabase/migrations/20261216090000_deeds.sql`: `private.deed_measures` computes every measure, `public.get_deeds` lists progress and claims, `public.claim_deed` claims a tier, and `public.get_news` lists the tiers ready to claim. Claims are in `public.deed_claims`; rewards are in `public.economy_ledger` with reason `deed` and ref `<deed>:<tier>` |
 | App | `mobile/src/app/deeds.tsx` (the screen), `mobile/src/lib/deeds.ts` (what a card shows), `mobile/src/lib/deedsApi.ts` (the server calls), the **Deeds** row on `mobile/src/app/ruler.tsx`, and the pop-up in `mobile/src/components/news-card.tsx` |
 | Tests | `supabase/tests/deeds_test.sql`, `mobile/src/lib/__tests__/deeds.test.ts` |
 
