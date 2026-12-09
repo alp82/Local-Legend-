@@ -1,5 +1,5 @@
 import { Camera, type CameraRef, Map, NativeUserLocation } from '@maplibre/maplibre-react-native';
-import { Link } from 'expo-router';
+import { router } from 'expo-router';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,7 +23,8 @@ import {
 import { LegendMapLayer } from '@/components/legend-map-layer';
 import { MapCompass, type MapCompassRef } from '@/components/map-compass';
 import { PerfReadout, type PerfStats } from '@/components/perf-readout';
-import { GameHud, todayText } from '@/components/game-hud';
+import { GameHud } from '@/components/game-hud';
+import { MapStats, type WalkAction, WalkBar } from '@/components/walk-bar';
 import { MineCard } from '@/components/mine-card';
 import { NewsCard } from '@/components/news-card';
 import { CacheCard } from '@/components/cache-card';
@@ -237,6 +238,8 @@ export default function MapScreen() {
   const magicChoices = fakeOn ? [] : mapPowers(powers);
   const [magicMenu, setMagicMenu] = useState(false);
   const [magic, setMagic] = useState<MapPower | null>(null);
+  // The walk bar at the bottom: closed, or open on today's walk, detours, lairs and actions.
+  const [barOpen, setBarOpen] = useState(false);
 
   const gridOn = debug.alignmentGrid && !!view && view.zoom >= GRID_MIN_ZOOM;
   const gridBounds = gridOn ? view.bounds.map((v) => v.toFixed(6)).join(',') : null;
@@ -468,6 +471,35 @@ export default function MapScreen() {
   // player's own ground, so far-off land stays parchment too.
   const [initialViewState] = useState(() => cam.initialViewState);
 
+  // The map's actions, in the open walk bar. Each closes the bar, so the map is free to tap.
+  const walkActions: WalkAction[] = [];
+  if (army)
+    walkActions.push({
+      key: 'reclaim',
+      label: reclaimMode ? 'Cancel reclaim' : '⚑ Reclaim land',
+      on: reclaimMode,
+      onPress: () => {
+        setBarOpen(false);
+        setReclaimSpot(null);
+        setMagic(null);
+        setMagicMenu(false);
+        setReclaimMode((m) => !m);
+      },
+    });
+  if (magicChoices.length > 0)
+    walkActions.push({
+      key: 'magic',
+      label: magic ? 'Cancel spell' : '✦ Magic',
+      on: !!magic || magicMenu,
+      onPress: () => {
+        setBarOpen(false);
+        setReclaimMode(false);
+        if (magic) setMagic(null);
+        else setMagicMenu((m) => !m);
+      },
+    });
+  walkActions.push({ key: 'debug', label: 'Debug', onPress: () => router.push('/debug') });
+
   return (
     <View style={styles.container}>
       <Map
@@ -527,60 +559,32 @@ export default function MapScreen() {
         <GameHud economy={economy.economy} error={economy.error} />
 
         <View style={styles.topRow} pointerEvents="box-none">
-          <View style={styles.statusPill}>
-            <Text style={styles.statusText}>
-              {debug.fakeTerritory && !fake
-                ? 'Generating fake realm…'
-                : shown
-                  ? `${fakeOn ? 'FAKE · ' : ''}${shown.totalCells} cells · ${(shown.areaM2 / 1e6).toFixed(2)} km²`
-                  : 'Under the Mist'}
-            </Text>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityHint="Changes how thick the Mist is"
-            onPress={() => setMist((m) => NEXT_MIST[m])}
-            style={styles.roundButton}>
-            <Text style={styles.roundButtonText}>{MIST_LABEL[mist]}</Text>
-          </Pressable>
-          {army && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityHint="Then tap lost or fenced-in land to send your army to reclaim it"
-              onPress={() => {
-                setReclaimSpot(null);
-                setReclaimMode((m) => !m);
-              }}
-              style={[styles.roundButton, reclaimMode && styles.roundButtonOn]}>
-              <Text style={styles.roundButtonText}>{reclaimMode ? 'Cancel' : '⚑ Reclaim'}</Text>
-            </Pressable>
+          <MapStats
+            todayKm={economy.economy ? economy.economy.today.usualKm + economy.economy.today.newGroundKm : null}
+            landKm2={debug.fakeTerritory && !fake ? null : shown ? shown.areaM2 / 1e6 : 0}
+            mistLabel={MIST_LABEL[mist]}
+            onMist={() => setMist((m) => NEXT_MIST[m])}
+          />
+          {fakeOn && (
+            <View style={styles.loadingPill}>
+              <Text style={styles.statusText}>{`FAKE realm · ${shown?.totalCells ?? 0} cells`}</Text>
+            </View>
           )}
-          {magicChoices.length > 0 && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityHint="Scry, Ward, or raise a beacon at a spot you tap"
-              onPress={() => {
-                if (magic) setMagic(null);
-                else setMagicMenu((m) => !m);
-              }}
-              style={[styles.roundButton, (magic || magicMenu) && styles.roundButtonOn]}>
-              <Text style={styles.roundButtonText}>{magic ? 'Cancel' : '✦ Magic'}</Text>
-            </Pressable>
+          {debug.fakeTerritory && !fake && (
+            <View style={styles.loadingPill}>
+              <Text style={styles.statusText}>Generating fake realm…</Text>
+            </View>
           )}
-          <Link href="/debug" asChild>
-            <Pressable accessibilityRole="button" style={styles.roundButton}>
-              <Text style={styles.roundButtonText}>Debug</Text>
-            </Pressable>
-          </Link>
         </View>
 
         <View style={styles.middle} pointerEvents="box-none">
           <View style={styles.compass} pointerEvents="box-none">
             <MapCompass ref={compassRef} onPress={() => void cameraRef.current?.setStop({ bearing: 0, duration: 400 })} />
           </View>
-          {economy.economy && (
+          {economy.economy && economy.economy.pendingTerrainKm > 0 && (
             <View style={styles.loadingPill}>
-              <Text style={styles.smallText}>{todayText(economy.economy)}</Text>
+              <ActivityIndicator size="small" color="#fff" />
+              <Text style={styles.statusText}>Reading the terrain…</Text>
             </View>
           )}
           {economy.error && economy.economy && (
@@ -600,13 +604,6 @@ export default function MapScreen() {
               <Text style={styles.statusText}>Painting the map…</Text>
             </View>
           )}
-          {offers.length > 0 && (
-            <View style={styles.loadingPill}>
-              <Text style={styles.statusText}>
-                {`Detours today: ${offers.filter((o) => o.collectedAt).length} of ${offers.length} collected`}
-              </Text>
-            </View>
-          )}
           {magicMenu &&
             !magic &&
             magicChoices.map((p) => (
@@ -623,14 +620,16 @@ export default function MapScreen() {
               </Pressable>
             ))}
           {magic && (
-            <View style={styles.loadingPill}>
+            <Pressable accessibilityRole="button" accessibilityHint="Cancels the spell" onPress={() => setMagic(null)} style={[styles.loadingPill, styles.aimPill]}>
               <Text style={styles.statusText}>{MAP_POWER_TEXT[magic].aim}</Text>
-            </View>
+              <Text style={styles.cancel}>✕</Text>
+            </Pressable>
           )}
           {reclaimMode && (
-            <View style={styles.loadingPill}>
+            <Pressable accessibilityRole="button" accessibilityHint="Cancels reclaiming" onPress={() => setReclaimMode(false)} style={[styles.loadingPill, styles.aimPill]}>
               <Text style={styles.statusText}>Tap land you lost to the Mist, or fog fenced in by your realm</Text>
-            </View>
+              <Text style={styles.cancel}>✕</Text>
+            </Pressable>
           )}
           {out && outPhase && outPhase.until && (
             <Pressable
@@ -768,19 +767,35 @@ export default function MapScreen() {
             </Text>
           )}
 
-          <Pressable
-            accessibilityRole="switch"
-            accessibilityState={{ checked: tracking }}
-            onPress={toggleTracking}
-            style={({ pressed }) => [styles.trackButton, tracking && styles.trackButtonOn, pressed && styles.pressed]}>
-            <Text style={styles.buttonText}>{tracking ? '■ Stop tracking' : '▶ Start tracking'}</Text>
-          </Pressable>
-
           <Text
             style={styles.attribution}
             onPress={() => Linking.openURL('https://www.openstreetmap.org/copyright')}>
             © OpenFreeMap © OpenMapTiles © OpenStreetMap contributors
           </Text>
+
+          <WalkBar
+            tracking={tracking}
+            onToggleTracking={toggleTracking}
+            open={barOpen}
+            onOpen={setBarOpen}
+            today={economy.economy?.today ?? null}
+            week={economy.economy?.week}
+            offers={offers}
+            onOffer={(id) => {
+              setBarOpen(false);
+              setSelected(null);
+              setSelectedCamp(null);
+              setSelectedOffer(id);
+            }}
+            camps={army?.camps ?? []}
+            onCamp={(id) => {
+              setBarOpen(false);
+              setSelected(null);
+              setSelectedOffer(null);
+              setSelectedCamp(id);
+            }}
+            actions={walkActions}
+          />
         </View>
       </SafeAreaView>
     </View>
@@ -794,10 +809,10 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: MAP_BACKGROUND },
   map: { flex: 1 },
   overlay: { ...StyleSheet.absoluteFill, justifyContent: 'space-between' },
-  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 12, paddingTop: 8, gap: 8 },
-  statusPill: { backgroundColor: UI.panel, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6 },
-  statusText: { color: UI.text, fontSize: 13, fontWeight: '600' },
-  smallText: { color: UI.muted, fontSize: 12 },
+  topRow: { paddingTop: 8, gap: 8 },
+  statusText: { flexShrink: 1, color: UI.text, fontSize: 13, fontWeight: '600' },
+  aimPill: { borderWidth: 1, borderColor: UI.goldLine, paddingVertical: 6 },
+  cancel: { color: UI.cream, fontSize: 14, fontWeight: '800', paddingLeft: 4 },
   roundButton: {
     backgroundColor: UI.panel,
     borderRadius: 20,
@@ -821,7 +836,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
-  bottom: { padding: 16, paddingBottom: 28, gap: 10 },
+  bottom: { paddingHorizontal: 12, paddingBottom: 12, gap: 10 },
   flex: { flex: 1 },
   siteCardRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   siteName: { color: UI.cream, fontFamily: FONT.title, fontSize: 18, fontWeight: '700' },
@@ -835,16 +850,12 @@ const styles = StyleSheet.create({
   cardSecondary: { borderRadius: RADIUS.button, borderWidth: 1, borderColor: UI.line, paddingHorizontal: 16, paddingVertical: 10 },
   cardSecondaryText: { color: UI.cream, fontSize: 16, fontWeight: '600' },
   error: { color: '#fff', backgroundColor: UI.ember, borderRadius: 8, padding: 8, fontSize: 13 },
-  trackButton: { backgroundColor: UI.action, borderWidth: 1.5, borderColor: UI.goldLine, borderRadius: 28, paddingVertical: 16, alignItems: 'center' },
-  trackButtonOn: { backgroundColor: UI.ember, borderColor: UI.cream },
-  pressed: { opacity: 0.7 },
   buttonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  // Small, just above the walk bar.
   attribution: {
-    position: 'absolute',
-    left: 12,
-    bottom: 10,
-    fontSize: 10,
-    color: '#fff',
+    marginBottom: 4,
+    fontSize: 9,
+    color: 'rgba(255,255,255,0.75)',
     textShadowColor: 'rgba(0,0,0,0.6)',
     textShadowRadius: 2,
   },

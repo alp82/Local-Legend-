@@ -1,6 +1,7 @@
-// The top bar on the main screens: the Ruler's portrait (their hero) with level and XP (tap it for the Ruler
-// screen, app/ruler.tsx), and the five resources. Shows what the server returns; the app never
-// computes a reward.
+// The top bar on the main screens (UI Assets/Example - map screen.png): the Ruler's portrait (their
+// hero) with its level, overlapping a panel with their title and XP toward the next level, and the
+// five resources in one strip under it. Tap the portrait or the panel for the Ruler screen
+// (app/ruler.tsx). Shows what the server returns; the app never computes a reward.
 // Art comes from assets/ui/ (see scripts/cut-ui-assets.mjs).
 
 import { router } from 'expo-router';
@@ -13,7 +14,7 @@ import { rulerProgress } from '@/lib/rulerLevel';
 import type { Resources } from '@/lib/rules.generated';
 
 import { HERO_ART } from './hero-art';
-import { UI } from './theme';
+import { FONT, UI } from './theme';
 
 export const RESOURCES: { key: keyof Resources; label: string; icon: ImageSourcePropType }[] = [
   { key: 'gold', label: 'Gold', icon: require('@/assets/ui/resource-gold.png') },
@@ -49,64 +50,107 @@ type HudEconomy = Pick<Economy, 'resources' | 'rulerLevel' | 'rulerXp'>;
 export function GameHud({ economy, error }: { economy: HudEconomy | null; error?: string | null }) {
   const ruler = economy ? rulerProgress(economy.rulerXp) : null;
   const hero = useRuler().ruler;
+  const title = hero ? rulerTitle(hero.name, hero.hero) : 'Your realm';
+  const xpText = !economy || !ruler ? '…' : ruler.levelSpan === null ? 'Top level' : `${full.format(ruler.intoLevel)} / ${full.format(ruler.levelSpan)} XP to level ${economy.rulerLevel + 1}`;
   return (
-    <View style={styles.row} pointerEvents="box-none">
+    <View style={styles.hud} pointerEvents="box-none">
       <Pressable
-        style={({ pressed }) => [styles.crest, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.header, pressed && styles.pressed]}
         onPress={() => router.push('/ruler')}
         hitSlop={6}
         accessibilityRole="button"
         accessibilityHint="Opens the Ruler screen"
-        accessibilityLabel={
-          economy && ruler
-            ? `${hero ? `${rulerTitle(hero.name, hero.hero)}, ` : ''}Ruler level ${economy.rulerLevel}, ${ruler.levelSpan === null ? 'top level' : `${ruler.intoLevel} of ${ruler.levelSpan} XP`}`
-            : 'Ruler'
-        }>
-        <View style={styles.portraitFrame}>
-          <Image source={hero ? HERO_ART[hero.hero].portrait : PORTRAIT} style={styles.portrait} />
+        accessibilityLabel={economy && ruler ? `${title}, Ruler level ${economy.rulerLevel}, ${xpText}` : 'Ruler'}>
+        <View style={styles.titlePanel}>
+          <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+            {title}
+          </Text>
+          <View style={styles.xpRow}>
+            <View style={styles.xpTrack}>
+              <View style={[styles.xpFill, { width: `${Math.round((ruler?.fraction ?? 0) * 100)}%` }]} />
+            </View>
+            <Text style={styles.xpText} numberOfLines={1}>
+              {xpText}
+            </Text>
+          </View>
         </View>
-        <View style={styles.levelBadge}>
-          <Text style={styles.levelText}>{economy ? economy.rulerLevel : '–'}</Text>
-        </View>
-        <View style={styles.xpTrack}>
-          <View style={[styles.xpFill, { width: `${Math.round((ruler?.fraction ?? 0) * 100)}%` }]} />
+        <View style={styles.crest}>
+          <View style={styles.portraitFrame}>
+            <Image source={hero ? HERO_ART[hero.hero].portrait : PORTRAIT} style={styles.portrait} />
+          </View>
+          <View style={styles.levelBadge}>
+            <Text style={styles.levelText}>{economy ? economy.rulerLevel : '–'}</Text>
+          </View>
         </View>
       </Pressable>
 
       <View style={styles.resources}>
-        {RESOURCES.map((r) => (
+        {RESOURCES.map((r, i) => (
           <View
             key={r.key}
-            style={styles.pill}
+            style={[styles.resource, i > 0 && styles.divided]}
             accessible
             accessibilityLabel={`${r.label}: ${economy ? full.format(economy.resources[r.key]) : 'loading'}`}>
             <Image source={r.icon} style={styles.icon} />
-            <Text style={styles.amount} numberOfLines={1}>
+            <Text style={styles.amount} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
               {economy ? formatAmount(economy.resources[r.key]) : '…'}
             </Text>
           </View>
         ))}
-        {error && !economy && (
-          <Text style={styles.error} numberOfLines={2}>
-            {error}
-          </Text>
-        )}
       </View>
+      {error && !economy && (
+        <Text style={styles.error} numberOfLines={2}>
+          {error}
+        </Text>
+      )}
     </View>
   );
 }
 
-const PORTRAIT_SIZE = 60;
+/** The portrait's size, inside its gold frame. */
+const PORTRAIT_SIZE = 66;
+const FRAME = 3;
+const CREST = PORTRAIT_SIZE + FRAME * 2;
+/** The title panel's height; the portrait hangs over its left end and below it. */
+const PANEL_HEIGHT = 56;
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingHorizontal: 12, paddingTop: 6 },
-  crest: { width: PORTRAIT_SIZE + 6, alignItems: 'center' },
-  pressed: { opacity: 0.75 },
+  hud: { paddingHorizontal: 12, paddingTop: 4, gap: 6 },
+  header: { minHeight: PANEL_HEIGHT },
+  pressed: { opacity: 0.8 },
+  titlePanel: {
+    marginLeft: CREST / 2,
+    minHeight: PANEL_HEIGHT,
+    justifyContent: 'center',
+    gap: 6,
+    paddingLeft: CREST / 2 + 10,
+    paddingRight: 14,
+    paddingVertical: 8,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: UI.goldLine,
+    backgroundColor: UI.panel,
+  },
+  title: { color: UI.cream, fontFamily: FONT.title, fontSize: 19, fontWeight: '700' },
+  xpRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  // The XP bar: a visible track, so a little progress reads as a bar and not as a dot.
+  xpTrack: {
+    flex: 1,
+    height: 8,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: UI.line,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    overflow: 'hidden',
+  },
+  xpFill: { height: '100%', minWidth: 3, backgroundColor: UI.gold },
+  xpText: { color: UI.muted, fontSize: 11, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  crest: { position: 'absolute', left: 0, top: -4, width: CREST, alignItems: 'center' },
   portraitFrame: {
-    width: PORTRAIT_SIZE + 6,
-    height: PORTRAIT_SIZE + 6,
-    borderRadius: (PORTRAIT_SIZE + 6) / 2,
-    borderWidth: 3,
+    width: CREST,
+    height: CREST,
+    borderRadius: CREST / 2,
+    borderWidth: FRAME,
     borderColor: UI.gold,
     backgroundColor: UI.ink,
     overflow: 'hidden',
@@ -115,44 +159,34 @@ const styles = StyleSheet.create({
   },
   portrait: { width: PORTRAIT_SIZE, height: PORTRAIT_SIZE, borderRadius: PORTRAIT_SIZE / 2 },
   levelBadge: {
-    marginTop: -14,
-    minWidth: 26,
-    height: 26,
+    marginTop: -16,
+    minWidth: 28,
+    height: 28,
     paddingHorizontal: 4,
-    borderRadius: 13,
-    borderWidth: 1.5,
-    borderColor: UI.goldLine,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: UI.gold,
     backgroundColor: UI.ink,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  levelText: { color: UI.text, fontSize: 13, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  // The XP bar: a visible track, so a little progress reads as a bar and not as a dot.
-  xpTrack: {
-    marginTop: 4,
-    width: PORTRAIT_SIZE,
-    height: 7,
-    borderRadius: 4,
-    borderWidth: 1,
-    borderColor: UI.line,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    overflow: 'hidden',
-  },
-  xpFill: { height: '100%', minWidth: 3, backgroundColor: UI.gold },
-  resources: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingTop: 4 },
-  pill: {
+  levelText: { color: UI.text, fontSize: 14, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  // One strip for the five resources, right of the portrait, with thin gold dividers.
+  resources: {
+    marginLeft: CREST - 6,
     flexDirection: 'row',
     alignItems: 'center',
-    height: 30,
-    paddingRight: 10,
-    paddingLeft: 2,
-    gap: 2,
-    borderRadius: 15,
-    borderWidth: 1,
-    borderColor: UI.line,
+    height: 38,
+    paddingHorizontal: 4,
+    borderRadius: 19,
+    borderWidth: 1.5,
+    borderColor: UI.goldLine,
     backgroundColor: UI.panel,
   },
-  icon: { width: 32, height: 32, marginVertical: -2 },
-  amount: { color: UI.text, fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  error: { color: UI.bad, fontSize: 12, width: '100%' },
+  // Each as wide as its amount, the room left shared out.
+  resource: { flexGrow: 1, flexShrink: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', height: 22, paddingRight: 2 },
+  divided: { borderLeftWidth: 1, borderLeftColor: UI.line },
+  icon: { width: 24, height: 24 },
+  amount: { flexShrink: 1, color: UI.text, fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  error: { color: UI.bad, fontSize: 12, marginLeft: CREST - 6 },
 });

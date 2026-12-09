@@ -38,6 +38,7 @@ code and the design document stay consistent.
 | Camp - Monster lair | **Mist camps**: one lair for every camp, bigger for bigger camps, grey once defeated | `map/camp-*` | Map, camp card, battle report |
 | Camp - Lair monsters | **The lairs' monsters**: Goblin Trickster, Rhino Brute, Storm Shaman, Stone Elder, cut as round portraits | `monsters/*` | Camp card |
 | Inside castle view (both mockups) | The reference for the interface style | `ui/tab-*`, `ui/ruler-portrait` | Tab bar, top bar |
+| Example - map screen | **The map screen's look**: the top bar, the stat chips and the walk bar; the walk button's shoe and the chips' footsteps, flag and Mist orb are cut from it | `ui/icon-shoe`, `ui/icon-steps`, `ui/icon-flag`, `ui/icon-mist` | Map screen |
 | Profile - background | **The Ruler screen's backdrop**: the castle, waterfalls and bridge, the hero standing on the stone terrace, low enough to clear a phone's camera | `heroes/*-banner` | Ruler screen |
 
 Tiers: buildings have 3 looks but up to 10 levels. `artTier` in `mobile/src/lib/kingdom.ts`
@@ -151,6 +152,13 @@ script and run it again to repaint the tiles.
 - **Walls**: the wall and gate painted into the scene stand for them. The level shows on the gate.
 - **Tab icons and the portrait**: they're cut from the mockup. Separate exports would be
   sharper.
+- **The map screen's HUD** follows `Example - map screen.png`, with two changes asked for: the
+  walk bar's shoe is the button itself, on the bar's right (the mockup has it as a picture on the
+  left, beside a Go button), and there's no second shoe button over the map. The top bar on every
+  main screen is the portrait over a panel with the Ruler's title and XP, and one strip for the
+  five resources. Under it on the map: today's walk, the land held, and the Mist (tap to change).
+  Tap the walk bar or swipe it up for today's walk, the week's next goal, the detours, the lairs,
+  and the map's actions (Reclaim, Magic, Debug); tapping a detour or lair opens its card.
 
 ## The kingdom scene
 
