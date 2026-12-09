@@ -33,7 +33,7 @@ export function nextLevel(
   hero?: HeroId | null,
 ): NextLevel | null {
   const def = rules.buildings[building];
-  const current = kingdom.buildings[building];
+  const current = kingdom.buildings[building] ?? 0;
   const lvl: Level | undefined = def.levels[current];
   if (current >= def.maxLevel || !lvl) return null;
   const cost = heroCost(lvl.cost, hero);

@@ -14,7 +14,6 @@ import {
   Image,
   type ImageSourcePropType,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -28,7 +27,7 @@ import { RESOURCES } from '@/components/game-hud';
 import { HERO_ART } from '@/components/hero-art';
 import { HeroPicker } from '@/components/hero-picker';
 import { BUILDING_ART } from '@/components/kingdom-scene';
-import { UI } from '@/components/theme';
+import { FONT, UI } from '@/components/theme';
 import { UNIT_THUMBS } from '@/components/unit-screen';
 import { useKingdom } from '@/hooks/use-kingdom';
 import { useRuler } from '@/hooks/use-ruler';
@@ -52,24 +51,16 @@ const ICONS = {
   mine: require('@/assets/map/gold-mine-1.png'),
   gold: require('@/assets/ui/loot-gold.png'),
 };
-const MIST = {
-  clouds: require('@/assets/overlays/mist-clouds.png'),
-  swirl: require('@/assets/overlays/mist-swirl-a.png'),
-};
 /** The scene's shape: the kingdom card shows its top, the Keep on the hill. */
 const SCENE_RATIO = 941 / 1672;
 /** The gap above the kingdom figures where the Keep shows, and its middle's height in the card. */
 const KINGDOM_WINDOW = 84;
 const KINGDOM_WINDOW_MID = 12 + 17 + 12 + KINGDOM_WINDOW / 2;
-const CREAM = '#F6E7C1';
-const GREEN = '#8CE08A';
-const CARD = '#141A33';
-const TILE = '#0F1530';
-/** Parchment and its ink, for today's walk. */
-const PARCHMENT = '#EADCB4';
-const INK = '#3B2A12';
-const LAVENDER = '#CFC8FF';
-const SERIF = Platform.select({ ios: 'Georgia', android: 'serif', default: 'Georgia, serif' });
+const CREAM = UI.cream;
+const GREEN = UI.good;
+const CARD = UI.ink;
+const TILE = UI.well;
+const SERIF = FONT.title;
 /** The banner art's shape (scripts/cut-ui-assets.mjs). */
 const BANNER_RATIO = 314 / 368;
 const fmt = new Intl.NumberFormat('en-US');
@@ -218,8 +209,8 @@ export default function RulerScreen() {
 
         <Section title="Today's walk" theme="walk">
           <View style={[styles.row, styles.gap]}>
-            <Tile tone="walk" label="New ground" value={km(today.newGroundKm)} note={`+${fmt.format(Math.round(today.newGroundXp))} XP`} />
-            <Tile tone="walk" label="Own land" value={km(today.usualPaidKm)} note={`of ${km(today.usualCapKm)} paid`} />
+            <Tile label="New ground" value={km(today.newGroundKm)} note={`+${fmt.format(Math.round(today.newGroundXp))} XP`} />
+            <Tile label="Own land" value={km(today.usualPaidKm)} note={`of ${km(today.usualCapKm)} paid`} />
           </View>
           {state.week && <Text style={[styles.body, styles.weekGoal]}>{weekGoalLine(state.week)}</Text>}
         </Section>
@@ -230,9 +221,9 @@ export default function RulerScreen() {
           ) : (
             <View style={styles.surge}>
               <View style={[styles.row, styles.vsRow]}>
-                <Tile tone="surge" label="The Mist" value={fmt.format(Math.round(surge.strength))} note="strength" />
+                <Tile label="The Mist" value={fmt.format(Math.round(surge.strength))} note="strength" />
                 <Text style={styles.vs}>vs</Text>
-                <Tile tone="surge" label="Your walls" value={fmt.format(Math.round(surge.defense))} note="defense" />
+                <Tile label="Your walls" value={fmt.format(Math.round(surge.defense))} note="defense" />
               </View>
               <Text style={[styles.verdict, { color: surge.defense >= surge.strength ? GREEN : UI.ember }]}>
                 {surge.defense >= surge.strength ? 'Holding' : 'At risk'}
@@ -324,8 +315,6 @@ function Section({ title, theme, children }: { title: string; theme?: Theme; chi
         <Text
           style={[
             styles.sectionTitle,
-            theme === 'walk' && styles.titleInk,
-            theme === 'surge' && styles.titleMist,
             theme === 'kingdom' && styles.titleOverArt,
           ]}>
           {title.toUpperCase()}
@@ -342,24 +331,6 @@ function Section({ title, theme, children }: { title: string; theme?: Theme; chi
 /** The art behind a themed section; it never takes a tap. */
 function Backdrop({ theme }: { theme: Theme }) {
   const { width } = useWindowDimensions();
-  if (theme === 'walk') {
-    // A map maker's parchment, darker at its worn edges.
-    return (
-      <View style={styles.backdrop}>
-        <View style={[StyleSheet.absoluteFill, styles.parchmentEdge]} />
-        <View style={[StyleSheet.absoluteFill, styles.parchmentEdgeInner]} />
-      </View>
-    );
-  }
-  if (theme === 'surge') {
-    // The Mist rolling in, the same textures it has on the map.
-    return (
-      <View style={styles.backdrop}>
-        <Image source={MIST.swirl} style={[StyleSheet.absoluteFill, styles.mistSwirl]} resizeMode="cover" />
-        <Image source={MIST.clouds} style={styles.mistClouds} resizeMode="cover" />
-      </View>
-    );
-  }
   if (theme === 'kingdom') {
     // The castle view with the Keep on its hill in the window above the figures (the card is
     // the screen's width less its margins; the Keep stands about 290 px down the 941 px art).
@@ -377,14 +348,7 @@ function Backdrop({ theme }: { theme: Theme }) {
       </View>
     );
   }
-  // The treasury: a warm glow from the gold by its name, in soft rings.
-  return (
-    <View style={styles.backdrop}>
-      {[200, 150, 100].map((d) => (
-        <View key={d} style={[styles.goldGlow, { width: d * 2, height: d * 2, borderRadius: d, top: 20 - d, right: 40 - d }]} />
-      ))}
-    </View>
-  );
+  return null;
 }
 
 /** A kingdom figure: its icon, label and value, stacked so four fit across a phone. */
@@ -402,28 +366,27 @@ function Stat({ icon, label, value }: { icon: ImageSourcePropType; label: string
   );
 }
 
-function Tile({ label, value, note, tone }: { label: string; value: string; note: string; tone: 'walk' | 'surge' }) {
-  const ink = tone === 'walk';
+function Tile({ label, value, note }: { label: string; value: string; note: string }) {
   return (
-    <View style={[styles.tile, ink ? styles.tileInk : styles.tileMist]} accessible accessibilityLabel={`${label}: ${value}, ${note}`}>
-      <Text style={[styles.tileLabel, ink ? styles.inkLabel : styles.mistLabel]}>{label.toUpperCase()}</Text>
-      <Text style={[styles.tileValue, ink && styles.inkValue]}>{value}</Text>
-      <Text style={[styles.tileNote, ink && styles.inkNote]}>{note}</Text>
+    <View style={styles.tile} accessible accessibilityLabel={`${label}: ${value}, ${note}`}>
+      <Text style={styles.tileLabel}>{label.toUpperCase()}</Text>
+      <Text style={styles.tileValue}>{value}</Text>
+      <Text style={styles.tileNote}>{note}</Text>
     </View>
   );
 }
 
 const THEMES = StyleSheet.create({
-  walk: { backgroundColor: PARCHMENT, borderColor: '#9C7A45' },
-  surge: { backgroundColor: '#262056', borderColor: 'rgba(170,160,255,0.6)' },
+  walk: {},
+  surge: {},
   kingdom: { borderColor: UI.goldLine },
-  treasury: { backgroundColor: '#2B2112', borderColor: 'rgba(232,178,58,0.85)' },
+  treasury: {},
 });
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: UI.ink },
+  screen: { flex: 1, backgroundColor: UI.night },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
-  error: { color: '#fff', backgroundColor: 'rgba(160,30,30,0.85)', borderRadius: 8, padding: 10 },
+  error: { color: '#fff', backgroundColor: UI.ember, borderRadius: 8, padding: 10 },
   pressed: { opacity: 0.7 },
   back: {
     position: 'absolute',
@@ -431,7 +394,7 @@ const styles = StyleSheet.create({
     minHeight: 40,
     paddingHorizontal: 16,
     borderRadius: 20,
-    backgroundColor: 'rgba(20,26,51,0.85)',
+    backgroundColor: UI.panel,
     borderWidth: 1.5,
     borderColor: UI.goldLine,
     justifyContent: 'center',
@@ -444,7 +407,7 @@ const styles = StyleSheet.create({
     left: 0,
     backgroundColor: UI.ink,
     borderWidth: 1.5,
-    borderColor: 'rgba(201,161,74,0.7)',
+    borderColor: UI.line,
     transform: [{ scaleX: 2.6 }],
   },
 
@@ -454,7 +417,7 @@ const styles = StyleSheet.create({
   mirrored: { transform: [{ scaleX: -1 }] },
   shield: { width: 52, height: 60, alignItems: 'center', paddingTop: 7 },
   shieldLv: { color: CREAM, fontSize: 13, fontWeight: '700', lineHeight: 15 },
-  shieldLevel: { color: CREAM, fontSize: 22, fontWeight: '900', lineHeight: 26, fontVariant: ['tabular-nums'] },
+  shieldLevel: { color: CREAM, fontSize: 22, fontWeight: '800', lineHeight: 26, fontVariant: ['tabular-nums'] },
   name: {
     color: CREAM,
     fontFamily: SERIF,
@@ -474,8 +437,8 @@ const styles = StyleSheet.create({
     height: 12,
     borderRadius: 6,
     borderWidth: 1.5,
-    borderColor: 'rgba(232,196,106,0.7)',
-    backgroundColor: '#0F1530',
+    borderColor: UI.line,
+    backgroundColor: UI.well,
     overflow: 'hidden',
   },
   xpFill: { height: '100%', minWidth: 4, borderRadius: 6, backgroundColor: UI.gold },
@@ -487,26 +450,19 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 16,
     borderWidth: 1.5,
-    borderColor: 'rgba(201,161,74,0.65)',
+    borderColor: UI.line,
     backgroundColor: CARD,
     gap: 12,
     overflow: 'hidden',
   },
-  sectionTitle: { color: UI.gold, fontSize: 14, fontWeight: '800', letterSpacing: 2.5 },
-  titleInk: { color: '#7A5420' },
-  titleMist: { color: LAVENDER },
-  titleOverArt: { color: '#FFD98A', textShadowColor: 'rgba(0,0,0,0.85)', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
+  sectionTitle: { color: UI.goldText, fontSize: 13, fontWeight: '800', letterSpacing: 1.5 },
+  titleOverArt: { color: UI.cream, textShadowColor: 'rgba(0,0,0,0.85)', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
   backdrop: { ...StyleSheet.absoluteFill, pointerEvents: 'none' },
-  parchmentEdge: { borderRadius: 14, borderWidth: 6, borderColor: 'rgba(122,84,32,0.08)' },
-  parchmentEdgeInner: { borderRadius: 14, borderWidth: 3, borderColor: 'rgba(122,84,32,0.08)' },
   compassEmblem: { width: 30, height: 30, marginVertical: -8 },
-  mistSwirl: { opacity: 0.3 },
-  mistClouds: { position: 'absolute', top: 0, bottom: 0, right: 0, width: '60%', opacity: 0.25 },
   kingdomArt: { position: 'absolute', left: 0 },
   kingdomShade: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(12,16,36,0.18)' },
   kingdomTitleShade: { position: 'absolute', top: 0, left: 0, right: 0, height: 40, backgroundColor: 'rgba(12,16,36,0.4)' },
   kingdomWindow: { height: KINGDOM_WINDOW },
-  goldGlow: { position: 'absolute', backgroundColor: 'rgba(232,178,58,0.06)' },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   goldHeap: { width: 56, height: 56, marginVertical: -20 },
   row: { flexDirection: 'row', alignItems: 'stretch' },
@@ -527,11 +483,11 @@ const styles = StyleSheet.create({
     borderColor: UI.gold,
     backgroundColor: 'rgba(232,178,58,0.16)',
   },
-  pillText: { color: '#FFE29A', fontSize: 16, fontWeight: '800' },
+  pillText: { color: UI.cream, fontSize: 16, fontWeight: '800' },
   giftDetail: { color: UI.text, fontSize: 14, lineHeight: 19 },
-  actions: { flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: 'rgba(201,161,74,0.3)', paddingTop: 10 },
+  actions: { flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: UI.lineSoft, paddingTop: 10 },
   action: { flex: 1, alignItems: 'center', paddingVertical: 4 },
-  actionDivider: { width: 1, height: 22, backgroundColor: 'rgba(201,161,74,0.5)' },
+  actionDivider: { width: 1, height: 22, backgroundColor: UI.line },
   actionText: { color: CREAM, fontSize: 15, fontWeight: '700' },
   actionOff: { opacity: 0.4 },
   actionNote: { color: UI.muted, fontSize: 12, textAlign: 'center', marginTop: -4 },
@@ -543,7 +499,7 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(201,161,74,0.45)',
+    borderColor: UI.line,
     backgroundColor: TILE,
     paddingHorizontal: 4,
     paddingTop: 6,
@@ -551,7 +507,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 5,
   },
-  lvPill: { paddingHorizontal: 10, paddingVertical: 1, borderRadius: 10, borderWidth: 1, borderColor: UI.goldLine, backgroundColor: '#22398A' },
+  lvPill: { paddingHorizontal: 10, paddingVertical: 1, borderRadius: 10, borderWidth: 1, borderColor: UI.goldLine, backgroundColor: UI.action },
   lvPillText: { color: CREAM, fontSize: 13, fontWeight: '800' },
   unlockArt: { width: 40, height: 40 },
   unlockArtRound: { borderRadius: 8, borderWidth: 1, borderColor: UI.goldLine },
@@ -566,8 +522,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(201,161,74,0.55)',
-    backgroundColor: 'rgba(15,21,48,0.8)',
+    borderColor: UI.line,
+    backgroundColor: UI.panel,
   },
   statIcon: { width: 26, height: 26, marginBottom: 2 },
   statLabel: { color: UI.muted, fontSize: 12, fontWeight: '600' },
@@ -580,24 +536,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     borderRadius: 12,
     borderWidth: 1,
+    borderColor: UI.lineSoft,
+    backgroundColor: UI.well,
     alignItems: 'center',
   },
-  // On parchment: inked boxes with a dashed edge, like a surveyor's notes.
-  tileInk: { borderStyle: 'dashed', borderColor: 'rgba(122,84,32,0.6)', backgroundColor: 'rgba(255,248,226,0.55)' },
-  tileMist: { borderColor: 'rgba(170,160,255,0.5)', backgroundColor: 'rgba(20,16,56,0.7)' },
-  tileLabel: { fontSize: 10, fontWeight: '800', letterSpacing: 1 },
-  inkLabel: { color: '#7A5420' },
-  mistLabel: { color: LAVENDER },
-  tileValue: { color: CREAM, fontSize: 19, fontWeight: '900', fontVariant: ['tabular-nums'], marginTop: 2 },
-  inkValue: { color: INK },
+  tileLabel: { color: UI.goldText, fontSize: 10, fontWeight: '800', letterSpacing: 1 },
+  tileValue: { color: CREAM, fontSize: 19, fontWeight: '800', fontVariant: ['tabular-nums'], marginTop: 2 },
   tileNote: { color: UI.muted, fontSize: 11, fontWeight: '600' },
-  inkNote: { color: '#6B5433' },
   body: { color: UI.text, fontSize: 14, fontWeight: '600' },
   weekGoal: { marginTop: 10, textAlign: 'center' },
   surge: { gap: 8, alignItems: 'stretch' },
   vsRow: { alignItems: 'center', gap: 8 },
-  vs: { color: LAVENDER, fontFamily: SERIF, fontSize: 16, fontWeight: '700', fontStyle: 'italic' },
-  verdict: { fontSize: 18, fontWeight: '900', textAlign: 'center' },
+  vs: { color: UI.muted, fontFamily: SERIF, fontSize: 16, fontWeight: '700', fontStyle: 'italic' },
+  verdict: { fontSize: 18, fontWeight: '800', textAlign: 'center' },
   resource: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   resourceIcon: { width: 32, height: 32 },
   resourceLabel: { flex: 1, color: UI.muted, fontSize: 14, fontWeight: '600' },

@@ -12,8 +12,8 @@ import type { Army, ReclaimPreview, SendResult } from '@/lib/armyApi';
 import { UnitRows } from './camp-card';
 import { UI } from './theme';
 
-const CREAM = '#F6E7C1';
-const GREEN = '#8CE08A';
+const CREAM = UI.cream;
+const GREEN = UI.good;
 const fmt = new Intl.NumberFormat('en-US');
 
 const FAILURES: Record<string, string> = {
@@ -163,27 +163,27 @@ const styles = StyleSheet.create({
   panelText: { color: UI.muted, fontSize: 13, marginTop: 2 },
   closeText: { color: UI.text, fontSize: 18, fontWeight: '700' },
   root: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(6,8,18,0.62)' },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: UI.scrim },
   card: {
     width: '100%',
     maxWidth: 400,
     maxHeight: '92%',
     borderRadius: 22,
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: UI.goldLine,
-    backgroundColor: '#141A33',
+    backgroundColor: UI.ink,
     overflow: 'hidden',
   },
   scroll: { paddingBottom: 18 },
   hero: { alignItems: 'center', paddingTop: 14, paddingBottom: 12, backgroundColor: '#3A2E10' },
   flag: { color: UI.gold, fontSize: 40, lineHeight: 46 },
-  title: { color: CREAM, fontSize: 24, fontWeight: '900' },
+  title: { color: CREAM, fontSize: 24, fontWeight: '800' },
   subtitle: { color: UI.text, fontSize: 14, fontWeight: '700', marginTop: 2 },
   blurb: { color: UI.muted, fontSize: 13, textAlign: 'center', marginTop: 10, paddingHorizontal: 18 },
   status: { color: UI.text, fontSize: 14, fontWeight: '700', textAlign: 'center', marginTop: 16, paddingHorizontal: 18 },
   section: { color: UI.gold, fontSize: 12, fontWeight: '800', letterSpacing: 2, textAlign: 'center', marginTop: 14 },
   versus: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 12, marginTop: 14 },
-  value: { color: CREAM, fontSize: 20, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  value: { color: CREAM, fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'] },
   vs: { color: UI.muted, fontSize: 13, fontWeight: '700' },
   outcome: { fontSize: 13, fontWeight: '800', textAlign: 'center', marginTop: 4, paddingHorizontal: 16 },
   tip: { color: UI.muted, fontSize: 12, textAlign: 'center', marginTop: 8, paddingHorizontal: 18 },
@@ -192,15 +192,15 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     minHeight: 48,
     borderRadius: 14,
-    borderWidth: 2,
-    borderColor: '#E8C46A',
-    backgroundColor: '#2563C9',
+    borderWidth: 1.5,
+    borderColor: UI.goldLine,
+    backgroundColor: UI.action,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonOff: { backgroundColor: '#2F3550', borderColor: '#5B5F78' },
-  buttonPressed: { backgroundColor: '#1D4FA3' },
-  buttonText: { color: UI.text, fontSize: 17, fontWeight: '900' },
-  buttonTextOff: { color: '#9EA3B8' },
-  message: { color: '#FF8A75', fontSize: 13, fontWeight: '700', textAlign: 'center', marginTop: 8, paddingHorizontal: 16 },
+  buttonOff: { backgroundColor: UI.raised, borderColor: UI.faint },
+  buttonPressed: { backgroundColor: UI.actionPressed },
+  buttonText: { color: UI.text, fontSize: 17, fontWeight: '800' },
+  buttonTextOff: { color: UI.muted },
+  message: { color: UI.bad, fontSize: 13, fontWeight: '700', textAlign: 'center', marginTop: 8, paddingHorizontal: 16 },
 });

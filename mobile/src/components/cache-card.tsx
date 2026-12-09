@@ -35,7 +35,7 @@ const GLOW_RINGS: [number, number][] = [
   [130, 0.1],
   [90, 0.14],
 ];
-const CREAM = '#F6E7C1';
+const CREAM = UI.cream;
 const fmt = new Intl.NumberFormat('en-US');
 
 export function CacheCard({
@@ -146,14 +146,14 @@ export function CacheCard({
 
 const styles = StyleSheet.create({
   root: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(6,8,18,0.62)' },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: UI.scrim },
   card: {
     width: '100%',
     maxWidth: 380,
     borderRadius: 22,
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: UI.goldLine,
-    backgroundColor: '#141A33',
+    backgroundColor: UI.ink,
     paddingBottom: 18,
     overflow: 'hidden',
     shadowColor: '#000',
@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 10 },
     elevation: 16,
   },
-  hero: { height: 196, alignItems: 'center', justifyContent: 'flex-end', backgroundColor: '#0E1430', paddingBottom: 22 },
+  hero: { height: 196, alignItems: 'center', justifyContent: 'flex-end', backgroundColor: UI.ink, paddingBottom: 22 },
   glow: { position: 'absolute', top: -16, width: 210, height: 210, alignItems: 'center', justifyContent: 'center' },
   ring: { position: 'absolute' },
   chest: { width: 164, height: 164 },
@@ -173,9 +173,9 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: 'rgba(20,26,51,0.85)',
+    backgroundColor: UI.panel,
     borderWidth: 1,
-    borderColor: 'rgba(255,226,154,0.5)',
+    borderColor: UI.line,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -187,14 +187,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingVertical: 7,
     borderRadius: 14,
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: UI.goldLine,
-    backgroundColor: '#22398A',
+    backgroundColor: UI.action,
   },
   title: {
     color: CREAM,
     fontSize: 21,
-    fontWeight: '900',
+    fontWeight: '800',
     letterSpacing: 0.5,
     textShadowColor: 'rgba(0,0,0,0.6)',
     textShadowRadius: 3,
@@ -212,14 +212,14 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: 'rgba(201,161,74,0.7)',
-    backgroundColor: '#0F1530',
+    borderColor: UI.line,
+    backgroundColor: UI.well,
   },
   lootIcon: { width: 56, height: 56 },
   faded: { opacity: 0.55 },
   xpIcon: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center' },
   star: { color: UI.gold, fontSize: 40, lineHeight: 48 },
-  amount: { color: CREAM, fontSize: 17, fontWeight: '900', fontVariant: ['tabular-nums'], marginTop: 2 },
+  amount: { color: CREAM, fontSize: 17, fontWeight: '800', fontVariant: ['tabular-nums'], marginTop: 2 },
   lootLabel: { color: UI.muted, fontSize: 12, fontWeight: '700' },
   status: {
     marginTop: 16,
@@ -234,5 +234,5 @@ const styles = StyleSheet.create({
   lure: { marginTop: 8, backgroundColor: 'rgba(167,123,232,0.18)', borderColor: 'rgba(167,123,232,0.7)' },
   statusDone: { backgroundColor: 'rgba(140,224,138,0.12)', borderColor: 'rgba(140,224,138,0.5)' },
   statusText: { color: UI.text, fontSize: 14, fontWeight: '700', textAlign: 'center' },
-  statusTextDone: { color: '#8CE08A' },
+  statusTextDone: { color: UI.good },
 });

@@ -31,8 +31,8 @@ export const PLAIN_GLYPH: Record<UnitId, string> = { pikeman: '🛡️', archer:
 
 export type CardFooter = { text: string; tone: 'ready' | 'locked' };
 
-const CREAM = '#F6E7C1';
-const GOLD = '#E8C46A';
+const CREAM = UI.cream;
+const GOLD = UI.goldText;
 
 export function UnitCard({ unit, owned, footer, width }: { unit: UnitId; owned: number; footer: CardFooter; width: number }) {
   const u = rules.units[unit];
@@ -99,8 +99,8 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: 14,
     borderWidth: BORDER,
-    borderColor: '#C9A14A',
-    backgroundColor: '#1A2348',
+    borderColor: UI.goldLine,
+    backgroundColor: UI.ink,
     padding: PAD,
     paddingBottom: 8,
     alignItems: 'center',
@@ -108,7 +108,7 @@ const styles = StyleSheet.create({
   picture: {
     borderRadius: 9,
     overflow: 'hidden',
-    backgroundColor: '#26305A',
+    backgroundColor: UI.raised,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -121,9 +121,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: 9,
-    backgroundColor: 'rgba(14,20,40,0.85)',
+    backgroundColor: UI.panel,
     borderWidth: 1,
-    borderColor: 'rgba(232,196,106,0.7)',
+    borderColor: UI.line,
   },
   ownedText: { color: CREAM, fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] },
   ribbon: {
@@ -134,14 +134,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#C9A14A',
-    backgroundColor: '#22398A',
+    borderColor: UI.goldLine,
+    backgroundColor: UI.raised,
     alignItems: 'center',
   },
   name: {
     color: CREAM,
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: '800',
     letterSpacing: 0.5,
     textShadowColor: 'rgba(0,0,0,0.6)',
     textShadowRadius: 2,
@@ -156,13 +156,13 @@ const styles = StyleSheet.create({
     paddingBottom: 3,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: 'rgba(201,161,74,0.8)',
-    backgroundColor: '#0F1530',
+    borderColor: UI.line,
+    backgroundColor: UI.well,
   },
   statHead: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   statIcon: { width: 13, height: 13 },
   statLabel: { color: GOLD, fontSize: 9, fontWeight: '800', letterSpacing: 0.5 },
-  statValue: { color: CREAM, fontSize: 17, fontWeight: '900', fontVariant: ['tabular-nums'], marginTop: 1 },
+  statValue: { color: CREAM, fontSize: 17, fontWeight: '800', fontVariant: ['tabular-nums'], marginTop: 1 },
   footer: { color: UI.muted, fontSize: 12, fontWeight: '700', marginTop: 7, alignSelf: 'stretch', textAlign: 'center' },
-  ready: { color: '#8CE08A' },
+  ready: { color: UI.good },
 });

@@ -14,7 +14,7 @@ import { MINE_ART } from './mine-card';
 import { ScoutReportPopup } from './scouts';
 import { UI } from './theme';
 
-const CREAM = '#F6E7C1';
+const CREAM = UI.cream;
 const fmt = new Intl.NumberFormat('en-US');
 
 export function NewsCard({ item, rulerLevel, onClose }: { item: NewsItem; rulerLevel: number; onClose: () => void }) {
@@ -89,20 +89,20 @@ function FindCard({ item, rulerLevel, onClose }: { item: Exclude<NewsItem, { kin
 
 const styles = StyleSheet.create({
   root: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(6,8,18,0.62)' },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: UI.scrim },
   card: {
     width: '100%',
     maxWidth: 380,
     borderRadius: 22,
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: UI.goldLine,
-    backgroundColor: '#141A33',
+    backgroundColor: UI.ink,
     overflow: 'hidden',
     paddingBottom: 18,
   },
   banner: { alignItems: 'center', paddingTop: 12, paddingBottom: 12, backgroundColor: '#3A2E14' },
   art: { width: 130, height: 110 },
-  title: { color: CREAM, fontSize: 28, fontWeight: '900', letterSpacing: 1, marginTop: 4 },
+  title: { color: CREAM, fontSize: 28, fontWeight: '800', letterSpacing: 1, marginTop: 4 },
   subtitle: { color: UI.text, fontSize: 14, fontWeight: '700', marginTop: 2, paddingHorizontal: 16, textAlign: 'center' },
   section: { color: UI.gold, fontSize: 12, fontWeight: '800', letterSpacing: 2, textAlign: 'center', marginTop: 14 },
   loot: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 8, paddingHorizontal: 10 },
@@ -112,12 +112,12 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(201,161,74,0.7)',
-    backgroundColor: '#0F1530',
+    borderColor: UI.line,
+    backgroundColor: UI.well,
   },
   lootIcon: { width: 40, height: 40 },
   star: { color: UI.gold, fontSize: 30, lineHeight: 40 },
-  amount: { color: CREAM, fontSize: 14, fontWeight: '900', fontVariant: ['tabular-nums'] },
+  amount: { color: CREAM, fontSize: 14, fontWeight: '800', fontVariant: ['tabular-nums'] },
   line: { color: UI.text, fontSize: 15, fontWeight: '800', textAlign: 'center', marginTop: 14, paddingHorizontal: 16 },
   note: { color: UI.muted, fontSize: 13, textAlign: 'center', marginTop: 6, paddingHorizontal: 20 },
   button: {
@@ -125,12 +125,12 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     minHeight: 50,
     borderRadius: 14,
-    borderWidth: 2,
-    borderColor: '#E8C46A',
-    backgroundColor: '#2563C9',
+    borderWidth: 1.5,
+    borderColor: UI.goldLine,
+    backgroundColor: UI.action,
     alignItems: 'center',
     justifyContent: 'center',
   },
   pressed: { opacity: 0.8 },
-  buttonText: { color: UI.text, fontSize: 17, fontWeight: '900' },
+  buttonText: { color: UI.text, fontSize: 17, fontWeight: '800' },
 });

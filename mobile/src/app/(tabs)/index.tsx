@@ -33,7 +33,7 @@ import { previewReclaim, type ReclaimPreview } from '@/lib/armyApi';
 import { useArmy } from '@/hooks/use-army';
 import { CAMP_NAMES, campsJson, cellsJson, marchJson, marchPhase } from '@/lib/army';
 import { mineForSite } from '@/lib/mines';
-import { UI } from '@/components/theme';
+import { FONT, RADIUS, UI } from '@/components/theme';
 import { useDetours } from '@/hooks/use-detours';
 import { useEconomy } from '@/hooks/use-economy';
 import { useHome } from '@/hooks/use-home';
@@ -797,18 +797,18 @@ const styles = StyleSheet.create({
   overlay: { ...StyleSheet.absoluteFill, justifyContent: 'space-between' },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 12, paddingTop: 8, gap: 8 },
   statusPill: { backgroundColor: UI.panel, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6 },
-  statusText: { color: '#fff', fontSize: 13, fontWeight: '600' },
+  statusText: { color: UI.text, fontSize: 13, fontWeight: '600' },
   smallText: { color: UI.muted, fontSize: 12 },
   roundButton: {
     backgroundColor: UI.panel,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(201,161,74,0.55)',
+    borderColor: UI.line,
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
-  roundButtonOn: { backgroundColor: UI.selected, borderColor: UI.gold },
-  roundButtonText: { color: '#fff', fontSize: 14, fontWeight: '600' },
+  roundButtonOn: { backgroundColor: UI.action, borderColor: UI.goldLine },
+  roundButtonText: { color: UI.cream, fontSize: 14, fontWeight: '700' },
   middle: { flex: 1, paddingHorizontal: 12, paddingTop: 8, gap: 8 },
   loadingPill: {
     flexDirection: 'row',
@@ -823,19 +823,19 @@ const styles = StyleSheet.create({
   bottom: { padding: 16, paddingBottom: 28, gap: 10 },
   flex: { flex: 1 },
   siteCardRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  siteName: { color: '#111', fontSize: 17, fontWeight: '700' },
-  siteType: { color: '#555', fontSize: 14, marginTop: 2 },
-  close: { color: '#555', fontSize: 18 },
+  siteName: { color: UI.cream, fontFamily: FONT.title, fontSize: 18, fontWeight: '700' },
+  siteType: { color: UI.muted, fontSize: 14, marginTop: 2 },
+  close: { color: UI.muted, fontSize: 18 },
   recenter: { alignSelf: 'flex-end' },
-  card: { backgroundColor: '#fff', borderRadius: 12, padding: 16, gap: 12 },
-  cardText: { color: '#111', fontSize: 15, lineHeight: 21 },
+  card: { backgroundColor: UI.ink, borderRadius: RADIUS.card, borderWidth: 1, borderColor: UI.line, padding: 16, gap: 12 },
+  cardText: { color: UI.text, fontSize: 15, lineHeight: 21 },
   cardActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
-  cardPrimary: { backgroundColor: '#208AEF', borderRadius: 8, paddingHorizontal: 16, paddingVertical: 10 },
-  cardSecondary: { borderRadius: 8, paddingHorizontal: 16, paddingVertical: 10 },
-  cardSecondaryText: { color: '#208AEF', fontSize: 16, fontWeight: '600' },
-  error: { color: '#fff', backgroundColor: 'rgba(160,30,30,0.85)', borderRadius: 8, padding: 8, fontSize: 13 },
-  trackButton: { backgroundColor: '#208AEF', borderRadius: 28, paddingVertical: 16, alignItems: 'center' },
-  trackButtonOn: { backgroundColor: '#C2410C' },
+  cardPrimary: { backgroundColor: UI.action, borderWidth: 1.5, borderColor: UI.goldLine, borderRadius: RADIUS.button, paddingHorizontal: 16, paddingVertical: 10 },
+  cardSecondary: { borderRadius: RADIUS.button, borderWidth: 1, borderColor: UI.line, paddingHorizontal: 16, paddingVertical: 10 },
+  cardSecondaryText: { color: UI.cream, fontSize: 16, fontWeight: '600' },
+  error: { color: '#fff', backgroundColor: UI.ember, borderRadius: 8, padding: 8, fontSize: 13 },
+  trackButton: { backgroundColor: UI.action, borderWidth: 1.5, borderColor: UI.goldLine, borderRadius: 28, paddingVertical: 16, alignItems: 'center' },
+  trackButtonOn: { backgroundColor: UI.ember, borderColor: UI.cream },
   pressed: { opacity: 0.7 },
   buttonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   attribution: {

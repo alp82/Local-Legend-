@@ -23,8 +23,8 @@ import { saveRuler } from '@/hooks/use-ruler';
 import { HERO_IDS, HEROES, type HeroId, nameProblem, rulerTitle } from '@/lib/heroes';
 import type { Ruler } from '@/lib/rulerApi';
 
-const CREAM = '#F6E7C1';
-const BG = '#121833';
+const CREAM = UI.cream;
+const BG = UI.ink;
 
 function dateText(day: string) {
   return new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: UI.ink,
     borderWidth: 1.5,
-    borderColor: 'rgba(201,161,74,0.55)',
+    borderColor: UI.line,
   },
   cardMine: { borderColor: UI.gold, borderWidth: 2.5 },
   cardArt: { width: '100%', aspectRatio: 3 / 4 },
@@ -242,14 +242,14 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: UI.ink,
     borderWidth: 1,
-    borderColor: 'rgba(201,161,74,0.45)',
+    borderColor: UI.line,
   },
   abilityHead: { color: UI.gold, fontSize: 16, fontWeight: '800' },
   abilityText: { color: UI.text, fontSize: 14, lineHeight: 20, marginTop: 4 },
   quote: { color: UI.muted, fontSize: 13, fontStyle: 'italic', marginTop: 8 },
   label: { color: CREAM, fontSize: 14, fontWeight: '700', marginTop: 20, marginBottom: 6 },
   input: {
-    backgroundColor: '#0B1028',
+    backgroundColor: UI.well,
     color: UI.text,
     fontSize: 18,
     borderRadius: 10,

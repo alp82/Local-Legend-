@@ -8,10 +8,8 @@ import { type ReactNode, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, type ImageSourcePropType, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BuildingCard } from '@/components/building-card';
-import { BuildingScreen, type ScreenStat, type ScreenTheme } from '@/components/building-screen';
 import { type CombatRow, CombatBuildingScreen, type CombatStat, SCREEN_ICONS } from '@/components/combat-building-screen';
-import { GameHud, RESOURCES } from '@/components/game-hud';
+import { GameHud } from '@/components/game-hud';
 import { BUILDING_ART, KingdomScene } from '@/components/kingdom-scene';
 import { UI } from '@/components/theme';
 import { DIRECTION_NAMES, reportLine, ScoutReportPopup, ScoutReportView, ScoutSend } from '@/components/scouts';
@@ -31,7 +29,7 @@ import {
   type KingdomState,
   type RecruitableUnit,
 } from '@/lib/kingdomApi';
-import { BUILDING_BLURBS, isPlot, SCENE, SPOTS, spotState, type SpotState } from '@/lib/kingdomScene';
+import { isPlot, SCENE, SPOTS, spotState, type SpotState } from '@/lib/kingdomScene';
 import { refusalText, SPELL_ORDER, SPELL_WHERE, spellRow, TRADES, tradeRow } from '@/lib/powers';
 import { castSpell, type Powers, removeBeacon, trade, type TradeKind } from '@/lib/powersApi';
 import { type BuildingId, type Resources, rules, type SpellId, type UnitId } from '@/lib/rules.generated';
@@ -134,15 +132,13 @@ function unitsTrainedAt(building: BuildingId): UnitId[] {
     .sort((a, b) => rules.units[a].buildingLevel - rules.units[b].buildingLevel);
 }
 
-/** The Treasury keeps its full-screen terrace look. */
-const SCREEN_THEMES: Partial<Record<BuildingId, ScreenTheme>> = { treasury: 'terrace' };
-
 /**
- * The buildings on plots open the painted building screen (UI Assets/Template - building
- * screen.png), with the icon by their name: those that fight the Mist or train units that do,
- * and the Tavern, Trading Post and Cartographers' Guild, so every plot opens the same way.
+ * Every building opens the painted building screen (UI Assets/Template - building screen.png),
+ * with this icon by its stats, so every plot opens the same way.
  */
-const COMBAT: Partial<Record<BuildingId, ImageSourcePropType>> = {
+const COMBAT: Record<BuildingId, ImageSourcePropType> = {
+  keep: SCREEN_ICONS.castle,
+  treasury: require('@/assets/ui/icon-coins.png'),
   barracks: SCREEN_ICONS.swords,
   archeryRange: SCREEN_ICONS.swords,
   stable: SCREEN_ICONS.swords,
@@ -264,6 +260,24 @@ function combatStats(building: BuildingId, level: number, nextLvl: number | null
     return [{ label: 'Defense against the Mist', now: def(level), next: nextLvl ? def(nextLvl) : null }];
   }
   const pct = (v: number) => `+${Math.round(v * 100)}%`;
+  if (building === 'keep') {
+    const fx = (l: number) => rules.buildings.keep.levels[l - 1].effects;
+    return [
+      { label: 'Gold tax a day', now: level > 0 ? fmt.format(fx(level).goldTaxPerDay) : '—', next: preview ? fmt.format(fx(preview).goldTaxPerDay) : null },
+      { label: 'Mine slots', now: level > 0 ? String(fx(level).mineSlots) : '—', next: preview ? String(fx(preview).mineSlots) : null },
+    ];
+  }
+  if (building === 'treasury') {
+    const fx = (l: number) => rules.buildings.treasury.levels[l - 1].effects;
+    const other = (l: number) => {
+      const { woodCap, stoneCap } = fx(l);
+      return woodCap === stoneCap ? fmt.format(woodCap) : `${fmt.format(woodCap)} / ${fmt.format(stoneCap)}`;
+    };
+    return [
+      { label: 'Holds gold', now: level > 0 ? fmt.format(fx(level).goldCap) : '—', next: preview ? fmt.format(fx(preview).goldCap) : null },
+      { label: 'Holds wood and stone', now: level > 0 ? other(level) : '—', next: preview ? other(preview) : null },
+    ];
+  }
   if (building === 'tavern') {
     const fx = (l: number) => rules.buildings.tavern.levels[l - 1].effects;
     return [
@@ -371,25 +385,6 @@ function unitRows(building: BuildingId, kingdom: KingdomState['kingdom'], onOpen
 
 const fmt = new Intl.NumberFormat('en-US');
 
-/** What the Treasury holds now and at its next level, for its terrace screen. */
-function buildingStats(building: BuildingId, level: number, nextLvl: number | null): ScreenStat[] {
-  if (building === 'treasury') {
-    const caps = (l: number) => (l > 0 ? rules.buildings.treasury.levels[l - 1].effects : null);
-    const now = caps(level);
-    const next = nextLvl ? caps(nextLvl) : null;
-    return (['gold', 'wood', 'stone'] as const).map((r) => {
-      const key = `${r}Cap` as const;
-      return {
-        icon: RESOURCES.find((x) => x.key === r)?.icon,
-        label: `Holds ${r}`,
-        now: now ? fmt.format(now[key]) : '—',
-        next: next ? fmt.format(next[key]) : null,
-      };
-    });
-  }
-  return [];
-}
-
 /** The building's card: its painting, Lv. N → Lv. N+1, the cost, and Build or Upgrade. */
 function KingdomBuildingCard({
   building,
@@ -424,17 +419,8 @@ function KingdomBuildingCard({
   const [scoutOpen, setScoutOpen] = useState(false);
   const [report, setReport] = useState<ScoutMission | null>(null);
   const def = rules.buildings[building];
-  const place = SPOTS.find((s) => s.building === building);
-  const level = isPlot(building) ? state.kingdom.buildings[building] : 0;
+  const level = isPlot(building) ? (state.kingdom.buildings[building] ?? 0) : 0;
   const next = isPlot(building) ? nextLevel(building, state.kingdom, state.resources, state.rulerLevel, state.ruler?.hero) : null;
-  // A painted building (Keep, Walls) shows itself in the backdrop; the others stand in front of it.
-  const art = place?.painted ? undefined : BUILDING_ART[building]?.[artTier(Math.max(1, next?.level ?? level), def.maxLevel)];
-
-  let levelLine: string;
-  if (spot.kind === 'locked') levelLine = `Locked · Ruler Lv. ${spot.required}`;
-  else if (!next) levelLine = `Lv. ${level} · Max`;
-  else if (level === 0) levelLine = 'Build · Lv. 1';
-  else levelLine = `Lv. ${level} → Lv. ${next.level}`;
 
   let hint: string | null = null;
   if (spot.kind === 'locked') {
@@ -451,132 +437,84 @@ function KingdomBuildingCard({
       ? undefined
       : { label: level === 0 ? 'Build' : 'Upgrade', onPress: () => onBuild(next.level), disabled: busy || next.blocker !== null };
 
-  const combatIcon = COMBAT[building];
-  if (combatIcon) {
-    let levelFrom: string;
-    let levelTo: string;
-    if (spot.kind === 'locked') [levelFrom, levelTo] = ['Locked', `Ruler ${spot.required}`];
-    else if (!next) [levelFrom, levelTo] = [`Lv ${level}`, 'MAX'];
-    else if (level === 0) [levelFrom, levelTo] = ['Empty', 'Lv 1'];
-    else [levelFrom, levelTo] = [`Lv ${level}`, `Lv ${next.level}`];
-    const surge = state.surge.next;
-    const rows: CombatRow[] =
-      building === 'walls'
-        ? [
-            {
-              key: 'mist',
-              title: 'This Sunday’s surge',
-              glyph: '⚔️',
-              pills: surge.notYet
-                ? [{ icon: SCREEN_ICONS.shield, text: 'First surge next week' }]
-                : [
-                    { icon: SCREEN_ICONS.swords, text: `Mist ${Math.round(surge.strength)}` },
-                    { icon: SCREEN_ICONS.shield, text: `You ${Math.round(surge.defense)}` },
-                  ],
-              note: surge.notYet ? 'Tap for the forecast and Rest' : surge.held ? 'Your defense would hold' : 'The Mist would break through',
-              ready: !surge.notYet && surge.held,
-              onPress: onMist,
-            },
-          ]
-        : building === 'watchtower' && state.scouts && level > 0
-          ? scoutRows(state.scouts, () => setScoutOpen(true), setReport)
-          : [...unitRows(building, state.kingdom, setUnit), ...(powerRowsFor?.(level) ?? [])];
-    const rowsTitle =
-      building === 'tradingPost' && level > 0
-        ? 'TRADES'
-        : building === 'orderOfTheDawn' && level > 0
-          ? 'BEACONS'
-          : building === 'mageGuild' && level > 0
-            ? 'TRAINED HERE AND SPELLS'
-            : unitsTrainedAt(building).length > 0
-              ? 'TRAINED HERE'
-              : building === 'watchtower' && level > 0
-                ? 'SCOUTS'
-                : undefined;
-    return (
-      <CombatBuildingScreen
-        onClose={onClose}
-        title={def.name}
-        levelFrom={levelFrom}
-        levelTo={levelTo}
-        art={building === 'walls' ? WALLS_GATE : BUILDING_ART[building]?.[artTier(Math.max(1, next?.level ?? level), def.maxLevel)]}
-        icon={combatIcon}
-        stats={combatStats(building, level, next?.level ?? null)}
-        cost={cost}
-        balances={state.resources}
-        xp={xp}
-        action={action}
-        hint={hint}
-        rowsTitle={rowsTitle}
-        rows={rows}
-        overlay={
-          unit ? (
-            <UnitScreen unit={unit} state={state} busy={busy} onRecruit={onRecruit} onClose={() => setUnit(null)} />
-          ) : scoutOpen && state.scouts ? (
-            <ScoutSend
-              scouts={state.scouts}
-              gold={state.resources.gold}
-              busy={busy}
-              onSend={async (d) => {
-                const line = await onScout(d);
-                if (!line) setScoutOpen(false);
-                return line;
-              }}
-              onClose={() => setScoutOpen(false)}
-            />
-          ) : report ? (
-            <ScoutReportView mission={report} onClose={() => setReport(null)} />
-          ) : scoutBack && onScoutBackSeen ? (
-            <ScoutReportView mission={scoutBack} onClose={onScoutBackSeen} />
-          ) : null
-        }
-      />
-    );
-  }
-
-  // The Treasury keeps its full-screen terrace look.
-  const screenTheme = SCREEN_THEMES[building];
-  if (screenTheme) {
-    return (
-      <BuildingScreen
-        theme={screenTheme}
-        onClose={onClose}
-        title={def.name}
-        levelLine={levelLine}
-        description={BUILDING_BLURBS[building]}
-        art={BUILDING_ART[building]?.[artTier(Math.max(1, level), def.maxLevel)]}
-        stats={buildingStats(building, level, next?.level ?? null)}
-        cost={cost}
-        balances={state.resources}
-        xp={xp}
-        action={action}
-        hint={hint}
-      />
-    );
-  }
-
+  let levelFrom: string;
+  let levelTo: string;
+  if (spot.kind === 'locked') [levelFrom, levelTo] = ['Locked', `Ruler ${spot.required}`];
+  else if (!next) [levelFrom, levelTo] = [`Lv ${level}`, 'MAX'];
+  else if (level === 0) [levelFrom, levelTo] = ['Empty', 'Lv 1'];
+  else [levelFrom, levelTo] = [`Lv ${level}`, `Lv ${next.level}`];
+  const surge = state.surge.next;
+  const rows: CombatRow[] =
+    building === 'walls'
+      ? [
+          {
+            key: 'mist',
+            title: 'This Sunday’s surge',
+            glyph: '⚔️',
+            pills: surge.notYet
+              ? [{ icon: SCREEN_ICONS.shield, text: 'First surge next week' }]
+              : [
+                  { icon: SCREEN_ICONS.swords, text: `Mist ${Math.round(surge.strength)}` },
+                  { icon: SCREEN_ICONS.shield, text: `You ${Math.round(surge.defense)}` },
+                ],
+            note: surge.notYet ? 'Tap for the forecast and Rest' : surge.held ? 'Your defense would hold' : 'The Mist would break through',
+            ready: !surge.notYet && surge.held,
+            onPress: onMist,
+          },
+        ]
+      : building === 'watchtower' && state.scouts && level > 0
+        ? scoutRows(state.scouts, () => setScoutOpen(true), setReport)
+        : [...unitRows(building, state.kingdom, setUnit), ...(powerRowsFor?.(level) ?? [])];
+  const rowsTitle =
+    building === 'tradingPost' && level > 0
+      ? 'TRADES'
+      : building === 'orderOfTheDawn' && level > 0
+        ? 'BEACONS'
+        : building === 'mageGuild' && level > 0
+          ? 'TRAINED HERE AND SPELLS'
+          : unitsTrainedAt(building).length > 0
+            ? 'TRAINED HERE'
+            : building === 'watchtower' && level > 0
+              ? 'SCOUTS'
+              : undefined;
   return (
-    <BuildingCard
-      visible
+    <CombatBuildingScreen
       onClose={onClose}
       title={def.name}
-      levelLine={levelLine}
-      description={BUILDING_BLURBS[building]}
-      art={art}
-      focus={place}
-      painted={place?.painted}
-      emblem={art || place?.painted ? undefined : spot.kind === 'locked' ? 'lock' : 'plus'}
+      levelFrom={levelFrom}
+      levelTo={levelTo}
+      art={building === 'walls' ? WALLS_GATE : BUILDING_ART[building]?.[artTier(Math.max(1, next?.level ?? level), def.maxLevel)]}
+      icon={COMBAT[building]}
+      stats={combatStats(building, level, next?.level ?? null)}
       cost={cost}
       balances={state.resources}
       xp={xp}
       action={action}
-      hint={hint}>
-      {building === 'walls' && (
-        <Pressable accessibilityRole="button" onPress={onMist} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
-          <Text style={styles.linkText}>{'See this Sunday’s Mist forecast ›'}</Text>
-        </Pressable>
-      )}
-    </BuildingCard>
+      hint={hint}
+      rowsTitle={rowsTitle}
+      rows={rows}
+      overlay={
+        unit ? (
+          <UnitScreen unit={unit} state={state} busy={busy} onRecruit={onRecruit} onClose={() => setUnit(null)} />
+        ) : scoutOpen && state.scouts ? (
+          <ScoutSend
+            scouts={state.scouts}
+            gold={state.resources.gold}
+            busy={busy}
+            onSend={async (d) => {
+              const line = await onScout(d);
+              if (!line) setScoutOpen(false);
+              return line;
+            }}
+            onClose={() => setScoutOpen(false)}
+          />
+        ) : report ? (
+          <ScoutReportView mission={report} onClose={() => setReport(null)} />
+        ) : scoutBack && onScoutBackSeen ? (
+          <ScoutReportView mission={scoutBack} onClose={onScoutBackSeen} />
+        ) : null
+      }
+    />
   );
 }
 
@@ -829,7 +767,7 @@ const styles = StyleSheet.create({
     backgroundColor: UI.panel,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: 'rgba(201,161,74,0.55)',
+    borderColor: UI.line,
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
@@ -838,7 +776,7 @@ const styles = StyleSheet.create({
   toastWrap: { position: 'absolute', left: 12, right: 12, bottom: 12 },
   toast: {
     color: UI.text,
-    backgroundColor: 'rgba(28,35,64,0.95)',
+    backgroundColor: UI.panel,
     borderColor: UI.goldLine,
     borderWidth: 1,
     borderRadius: 10,
@@ -846,8 +784,8 @@ const styles = StyleSheet.create({
     fontSize: 14,
     overflow: 'hidden',
   },
-  toastError: { backgroundColor: 'rgba(160,30,30,0.92)', borderColor: UI.ember },
-  error: { color: '#fff', backgroundColor: 'rgba(160,30,30,0.85)', borderRadius: 8, padding: 10 },
+  toastError: { backgroundColor: UI.ember, borderColor: UI.ember },
+  error: { color: '#fff', backgroundColor: UI.ember, borderRadius: 8, padding: 10 },
   sheetRoot: { flex: 1, justifyContent: 'flex-end' },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(8,10,20,0.45)' },
   panel: {
@@ -870,12 +808,12 @@ const styles = StyleSheet.create({
   hint: { color: UI.muted, fontSize: 12, textAlign: 'center' },
   surgeResult: { gap: 4, backgroundColor: 'rgba(120,130,160,0.2)', borderRadius: 8, padding: 10 },
   button: { backgroundColor: UI.gold, borderRadius: 12, minHeight: 48, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
-  buttonOff: { backgroundColor: '#3A4260' },
+  buttonOff: { backgroundColor: UI.raised },
   secondaryButton: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: UI.goldLine },
   secondaryText: { color: UI.gold, fontSize: 15, fontWeight: '700' },
   pressed: { opacity: 0.7 },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  stepButton: { backgroundColor: '#2F3A50', borderRadius: 8, minWidth: 44, minHeight: 40, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
+  stepButton: { backgroundColor: UI.raised, borderRadius: 8, minWidth: 44, minHeight: 40, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
   stepText: { color: UI.text, fontSize: 16, fontWeight: '700' },
   count: { color: UI.text, fontSize: 18, fontWeight: '700', minWidth: 36, textAlign: 'center' },
   link: { paddingVertical: 8 },

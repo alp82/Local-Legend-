@@ -105,6 +105,9 @@ function useDrift(on: boolean): boolean {
  */
 const CHEST_PULSE_MS = 1100;
 const LAIR_PULSE_MS = 1900;
+/** A place still under the Mist breathes slowly: a soft light that brightens and dims. */
+const SITE_PULSE_MS = 1600;
+const SITE_GLOW = '#FFD98A';
 const LAIR_RED = '#E0342B';
 /** The ring under a mine of the player's, by site subtype: wood green, stone pale, gold. */
 const MINE_RING = ['match', ['get', 'subtype'], 'sawmill', '#5FD068', 'quarry', '#D5DEEA', 'gold_mine', '#FFD34D', '#F4C55A'] as never;
@@ -342,6 +345,8 @@ export const SitesLayer = memo(function SitesLayer({
 }) {
   // About 0.6 of the painted mine's width, growing with the map from street zoom like the mine.
   const ring = byZoom([[11, 13], [14, 22], [MAP_SCALE_FROM, 36], [MAP_SCALE_TO, 36 * GROWTH]], 1, ['exponential', 2]);
+  const beat = usePulse(SITE_PULSE_MS);
+  const breathe = { duration: SITE_PULSE_MS, delay: 0 };
   return (
     <>
       <Images images={OVERLAY_ICONS} />
@@ -355,6 +360,21 @@ export const SitesLayer = memo(function SitesLayer({
           const feature = e.nativeEvent.features[0];
           if (feature) onPress(feature);
         }}>
+        {/* Places still under the Mist: a soft glow that brightens and dims, inviting a walk there. */}
+        <Layer
+          type="circle"
+          id="sites-hidden-glow"
+          filter={['!=', ['get', 'vis'], 'owned']}
+          paint={{
+            'circle-radius': byZoom([[11, 10], [14, 18], [17, 30]], beat ? 1.15 : 0.9),
+            'circle-radius-transition': breathe,
+            'circle-color': SITE_GLOW,
+            'circle-blur': 0.7,
+            'circle-opacity': beat ? 0.7 : 0.25,
+            'circle-opacity-transition': breathe,
+            'circle-pitch-alignment': 'map',
+          }}
+        />
         <Layer
           type="circle"
           id="sites-mine-ring"
@@ -362,7 +382,9 @@ export const SitesLayer = memo(function SitesLayer({
           paint={{
             'circle-radius': ring,
             'circle-color': MINE_RING,
-            'circle-opacity': 0.22,
+            // A mine of the player's glows gently in its resource's color.
+            'circle-opacity': beat ? 0.32 : 0.16,
+            'circle-opacity-transition': breathe,
             'circle-stroke-color': MINE_RING,
             'circle-stroke-width': byZoom([[11, 1.5], [16, 3]]),
             'circle-stroke-opacity': 0.9,
@@ -409,7 +431,7 @@ export const SitesLayer = memo(function SitesLayer({
             'text-optional': true,
           }}
           paint={{
-            'icon-opacity': ['case', ['==', ['get', 'vis'], 'owned'], 1, 0.4],
+            'icon-opacity': ['case', ['==', ['get', 'vis'], 'owned'], 1, 0.6],
             'text-color': '#1d2433',
             'text-halo-color': '#ffffff',
             'text-halo-width': 1.5,

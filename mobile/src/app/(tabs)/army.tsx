@@ -8,7 +8,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDi
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GameHud } from '@/components/game-hud';
-import { UI } from '@/components/theme';
+import { FONT, UI } from '@/components/theme';
 import { type CardFooter, UnitCard } from '@/components/unit-card';
 import { UnitScreen } from '@/components/unit-screen';
 import { useKingdom } from '@/hooks/use-kingdom';
@@ -96,10 +96,10 @@ export default function ArmyScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: UI.ink },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
-  error: { color: '#fff', backgroundColor: 'rgba(160,30,30,0.85)', borderRadius: 8, padding: 10 },
+  error: { color: '#fff', backgroundColor: UI.ember, borderRadius: 8, padding: 10 },
   content: { padding: 12, gap: 14 },
   summary: { gap: 4, alignItems: 'center' },
-  title: { color: '#F6E7C1', fontSize: 26, fontWeight: '800' },
+  title: { color: UI.cream, fontFamily: FONT.title, fontSize: 26, fontWeight: '700' },
   power: { color: UI.gold, fontSize: 17, fontWeight: '800' },
   muted: { color: UI.muted, fontSize: 13, textAlign: 'center' },
   away: { color: UI.gold, fontSize: 13, fontWeight: '700', textAlign: 'center' },
