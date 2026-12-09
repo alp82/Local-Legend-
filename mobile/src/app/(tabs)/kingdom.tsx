@@ -29,7 +29,7 @@ import {
   type KingdomState,
   type RecruitableUnit,
 } from '@/lib/kingdomApi';
-import { isPlot, SCENE, SPOTS, spotState, type SpotState } from '@/lib/kingdomScene';
+import { BUILDING_BLURBS, isPlot, SCENE, SPOTS, spotState, type SpotState } from '@/lib/kingdomScene';
 import { refusalText, SPELL_ORDER, SPELL_WHERE, spellRow, TRADES, tradeRow } from '@/lib/powers';
 import { castSpell, type Powers, removeBeacon, trade, type TradeKind } from '@/lib/powersApi';
 import { type BuildingId, type Resources, rules, type SpellId, type UnitId } from '@/lib/rules.generated';
@@ -491,6 +491,7 @@ function KingdomBuildingCard({
       xp={xp}
       action={action}
       hint={hint}
+      description={BUILDING_BLURBS[building]}
       rowsTitle={rowsTitle}
       rows={rows}
       overlay={

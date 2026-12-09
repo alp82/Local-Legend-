@@ -17,7 +17,8 @@ import { type KingdomState, recruitUnits } from '@/lib/kingdomApi';
 import { rules, type UnitId } from '@/lib/rules.generated';
 import { garrisonOf, isRecruitable, recruitOutcome, unitStatus } from '@/lib/units';
 
-const UNITS = (Object.keys(rules.units) as UnitId[]).sort((a, b) => rules.units[a].power - rules.units[b].power);
+// Weakest to strongest, the order they unlock in: Pikeman, Archer, Knight, Battlemage, Angel.
+const UNITS: UnitId[] = ['pikeman', 'archer', 'knight', 'battlemage', 'angel'];
 
 /** The card's footer: recruits ready this week, or what unlocks the unit. */
 function footerFor(unit: UnitId, kingdom: KingdomState['kingdom']): CardFooter {

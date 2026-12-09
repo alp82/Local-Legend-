@@ -35,7 +35,8 @@ const BOTTOM = require('@/assets/kingdom/screens/building-bottom.jpg');
 const W = 941;
 const TOP_H = 1228;
 const BOTTOM_H = 202;
-const NAVY = UI.night;
+/** The template's own navy at its bottom edge, so nothing below the frame shows a seam. */
+const NAVY = '#03172F';
 const CREAM = UI.cream;
 
 export const SCREEN_ICONS = {
@@ -86,6 +87,7 @@ export function CombatBuildingScreen({
   xp,
   action,
   hint,
+  description,
   rowsTitle,
   rows,
   overlay,
@@ -103,12 +105,14 @@ export function CombatBuildingScreen({
   xp?: number;
   action?: CardAction;
   hint?: string | null;
+  /** What the building does, under Upgrade. */
+  description?: string;
   rowsTitle?: string;
   rows: CombatRow[];
   /** Drawn over the whole screen: a unit's screen opened from a row. */
   overlay?: ReactNode;
 }) {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const s = width / W;
   const at = (b: Box) => ({ position: 'absolute' as const, left: b.x * s, top: b.y * s, width: b.w * s, height: b.h * s });
@@ -123,7 +127,9 @@ export function CombatBuildingScreen({
   const costItems = cost ? RESOURCES.filter((r) => (cost[r.key] ?? 0) > 0) : [];
   const hasNext = stats.some((st) => st.next);
   const rowH = 200 * s;
-  const rowsH = rows.length > 0 ? (rowsTitle ? 56 * s : 0) + rows.length * (rowH + 18 * s) + 24 * s : 20 * s;
+  // The plain strip stretches to hold the rows, and at least to the bottom of the screen, so the
+  // frame always reaches the bottom on a tall phone.
+  const fillH = Math.max(20 * s, height - TOP_H * s - BOTTOM_H * s - insets.bottom);
   const artW = width * 0.56;
   const artH = artW * 0.8;
 
@@ -230,9 +236,10 @@ export function CombatBuildingScreen({
             </View>
           </View>
 
-          <View style={{ width, height: rowsH }}>
-            <Image source={MID} style={{ position: 'absolute', left: 0, top: 0, width, height: rowsH }} resizeMode="stretch" />
-            <View style={{ paddingHorizontal: 78 * s, paddingTop: 12 * s, gap: 18 * s }}>
+          <View style={{ width, minHeight: fillH }}>
+            <Image source={MID} style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]} resizeMode="stretch" />
+            <View style={{ paddingHorizontal: 78 * s, paddingTop: 12 * s, paddingBottom: 24 * s, gap: 18 * s }}>
+              {description ? <Text style={[styles.description, { fontSize: f(30), lineHeight: f(42) }]}>{description}</Text> : null}
               {rowsTitle && rows.length > 0 && <Text style={[styles.rowsTitle, { fontSize: f(30) }]}>{rowsTitle}</Text>}
               {rows.map((row) => (
                 <Pressable
@@ -335,6 +342,7 @@ const styles = StyleSheet.create({
   },
   buttonTextOff: { color: UI.muted, textShadowRadius: 0 },
   hint: { color: UI.muted, textAlign: 'center' },
+  description: { color: UI.text, textAlign: 'center', paddingHorizontal: 8 },
   rowsTitle: { color: UI.goldText, fontWeight: '800', letterSpacing: 1 },
   row: {
     flexDirection: 'row',
