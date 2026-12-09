@@ -59,7 +59,20 @@ title) in `mobile/src/components/ui.tsx`. A new screen uses those instead of its
 - **Color means something.** Blue is the button to press. Gold is rewards, levels and section
   labels. Green is ready, or the next level. Red is missing, or danger. Violet is magic.
 - **No one-off dress.** The Ruler screen's sections are all the same card; only the kingdom
-  card keeps its painting behind it.
+  card keeps its painting behind it, and the surge card a faint wash of Mist.
+- **Ready, idle, locked.** On the Army screen a unit you can recruit now has a gold frame and a
+  green "N ready" badge; one with none left this week is plain; one whose building isn't built
+  is faded, edged in grey, and shows a lock over its picture.
+
+### The Ruler screen
+
+From the top: the hero standing on the left with the level shield, name, levels and XP beside
+them; the hero's gift; this week's walk against the next weekly goal, and the journey so far
+(km walked, land ever held, chests found); this Sunday's surge, the Mist's strength against
+your defense, with how much is missing and a link to the kingdom; the kingdom; the treasury,
+each resource against its storage and what arrives each day without walking (the Keep's tax
+and the mines); and the next three unlocks. The income and the journey come from
+`get_ruler_stats` (`supabase/migrations/*_ruler_stats.sql`).
 
 ### Three tabs: Map, Kingdom, Army
 

@@ -23,9 +23,11 @@ const UNITS: UnitId[] = ['pikeman', 'archer', 'knight', 'battlemage', 'angel'];
 /** The card's footer: recruits ready this week, or what unlocks the unit. */
 function footerFor(unit: UnitId, kingdom: KingdomState['kingdom']): CardFooter {
   const status = unitStatus(unit, kingdom);
-  if (status.kind === 'locked') return { text: `🔒 Needs ${status.building}${status.level > 1 ? ` Lv ${status.level}` : ''}`, tone: 'locked' };
+  if (status.kind === 'locked') return { text: `Needs ${status.building}${status.level > 1 ? ` Lv ${status.level}` : ''}`, tone: 'locked' };
   const available = isRecruitable(unit) ? (kingdom.recruits[unit]?.available ?? 0) : 0;
-  return available > 0 ? { text: `${available} ready to recruit`, tone: 'ready' } : { text: 'None ready this week', tone: 'locked' };
+  return available > 0
+    ? { text: `Recruit ${available} now`, tone: 'ready', ready: available }
+    : { text: 'None left this week', tone: 'idle' };
 }
 
 export default function ArmyScreen() {
