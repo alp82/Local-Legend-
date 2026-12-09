@@ -1,6 +1,6 @@
 // The land painted from the street map's own data, for where the painted Legend map isn't:
 // zoomed out past it (below LEGEND_MAP_MIN_ZOOM), and ground the painter hasn't reached. Meadow
-// everywhere, then woods, fields, homes, water, roads and buildings over it, in the painting's
+// everywhere, then woods, fields, homes, water and roads over it (no buildings), in the painting's
 // colors and soft textures (scripts/generate-map-paint.mjs), so the kingdom keeps its look at
 // every zoom instead of turning to plain parchment.
 //
@@ -21,6 +21,14 @@ const LAND_TEXTURES = {
 /** A width that follows the zoom: [zoom, width] stops, growing exponentially like the streets. */
 function width(stops: [number, number][]): never {
   return ['interpolate', ['exponential', 1.6], ['zoom'], ...stops.flat()] as never;
+}
+
+/**
+ * A road's width by zoom, wider for the big roads: [zoom, major, minor] stops. The zoom curve has
+ * to be the outermost expression, so the choice by class goes inside each stop.
+ */
+function roadWidth(stops: [number, number, number][]): never {
+  return ['interpolate', ['exponential', 1.6], ['zoom'], ...stops.flatMap(([z, major, minor]) => [z, ['match', ['get', 'class'], MAJOR, major, minor]])] as never;
 }
 
 const MAJOR = ['motorway', 'trunk', 'primary', 'secondary'];
@@ -90,7 +98,7 @@ export function PaintedLand({ before, suffix, visibility }: { before: string; su
         layout={{ ...layout, 'line-cap': 'round', 'line-join': 'round' }}
         paint={{
           'line-color': '#7A5A32',
-          'line-width': ['match', ['get', 'class'], MAJOR, width([[10, 1.6], [14, 5], [17, 14]]), width([[12, 0.8], [14, 3], [17, 9]])] as never,
+          'line-width': roadWidth([[10, 1.6, 0], [12, 2.8, 0.8], [14, 5, 3], [17, 14, 9]]),
         }}
       />
       <Layer
@@ -103,7 +111,7 @@ export function PaintedLand({ before, suffix, visibility }: { before: string; su
         layout={{ ...layout, 'line-cap': 'round', 'line-join': 'round' }}
         paint={{
           'line-color': ['match', ['get', 'class'], MAJOR, '#E9D29A', '#DCC48C'] as never,
-          'line-width': ['match', ['get', 'class'], MAJOR, width([[10, 0.8], [14, 3.4], [17, 11]]), width([[12, 0.3], [14, 1.8], [17, 6.5]])] as never,
+          'line-width': roadWidth([[10, 0.8, 0], [12, 1.6, 0.3], [14, 3.4, 1.8], [17, 11, 6.5]]),
         }}
       />
       <Layer
@@ -116,17 +124,6 @@ export function PaintedLand({ before, suffix, visibility }: { before: string; su
         filter={['in', ['get', 'class'], ['literal', TRAILS]]}
         layout={{ ...layout, 'line-cap': 'round' }}
         paint={{ 'line-color': '#8A6A3E', 'line-opacity': 0.8, 'line-width': width([[13, 0.8], [17, 2.4]]), 'line-dasharray': [2, 1.5] }}
-      />
-      {/* Roofs, once they're large enough to see. */}
-      <Layer
-        type="fill"
-        id={id('roofs')}
-        source={SOURCE}
-        source-layer="building"
-        beforeId={before}
-        minzoom={14}
-        layout={layout}
-        paint={{ 'fill-color': '#B0614A', 'fill-outline-color': '#6E3A2C', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0, 14.6, 0.85] }}
       />
     </>
   );

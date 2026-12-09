@@ -267,19 +267,20 @@ export const GridLayer = memo(function GridLayer({ data }: { data: string }) {
 });
 
 /**
- * The castle and painted mines are part of the map from MAP_SCALE_START: they double in size with
- * each zoom level, like the streets, up to MAP_SCALE_TO, with no step on the way. Their sizes are
- * set at street zoom (MAP_SCALE_FROM). Further out they stay small markers. They turn with the map
- * when it's rotated, but stand upright when it's tilted.
+ * The castle and painted mines are part of the map from street zoom (MAP_SCALE_FROM, where their
+ * sizes are set): they double in size with each zoom level, like the streets, up to MAP_SCALE_TO.
+ * Zoomed out they stay markers big enough to spot over the land and the Mist: AT_START of their
+ * street-zoom size at MAP_SCALE_START, AT_FAR at zoom 11, growing smoothly in between. They turn
+ * with the map when it's rotated, but stand upright when it's tilted.
  */
 const MAP_SCALE_START = 14;
 const MAP_SCALE_FROM = 16;
 const MAP_SCALE_TO = 19;
 const GROWTH = 2 ** (MAP_SCALE_TO - MAP_SCALE_FROM);
-/** Size at MAP_SCALE_START, for a size set at MAP_SCALE_FROM: one doubling per zoom level. */
-const AT_START = 1 / 2 ** (MAP_SCALE_FROM - MAP_SCALE_START);
-/** Size at zoom 11, the farthest the markers are drawn at: a little smaller than at the start. */
-const AT_FAR = AT_START * 0.75;
+/** Share of the street-zoom size at MAP_SCALE_START: the castle about 40 dp across, a mine about 37. */
+const AT_START = 0.6;
+/** Share at zoom 11, the farthest the markers are drawn at. */
+const AT_FAR = 0.5;
 
 /** Full resolution (about 190 dp at 1x), so it stays sharp as the map draws it larger. */
 const HOME_ICONS = {
@@ -297,6 +298,17 @@ const GLOW_PAD_BOTTOM = 24;
 /** The glows breathe slowly. */
 const GLOW_PULSE_MS = 2200;
 
+/**
+ * A soft gold beacon behind the castle and the mines while they're small: bright when zoomed out
+ * over the land and the Mist, gone by street zoom, where the paintings are large enough.
+ */
+const BEACON = '#FFD34D';
+/** The beacon's opacity: k (a number, or an expression on the feature) zoomed out, fading to none. */
+function beaconOpacity(k: unknown): never {
+  // A zoom curve may only be the outermost expression, so k goes into each stop.
+  return ['interpolate', ['linear'], ['zoom'], 11, k, 15, ['*', 0.7, k], 16.5, 0] as never;
+}
+
 /** The castle's size: a small marker far out, part of the map from street zoom. */
 const CASTLE_SIZE = ['interpolate', ['exponential', 2], ['zoom'], 11, 0.34 * AT_FAR, MAP_SCALE_START, 0.34 * AT_START, MAP_SCALE_FROM, 0.34, MAP_SCALE_TO, 0.34 * GROWTH] as never;
 
@@ -311,6 +323,22 @@ export const HomeLayer = memo(function HomeLayer({ lng, lat }: { lng: number; la
     <>
       <Images images={HOME_ICONS} />
       <GeoJSONSource id="home" data={data}>
+        {/* The beacon, raised to the middle of the castle (its anchor is its foot). */}
+        <Layer
+          type="circle"
+          id="home-beacon"
+          maxzoom={16.5}
+          paint={{
+            'circle-radius': byZoom([[11, 30], [14, 38], [16, 50]], beat ? 1.1 : 0.95),
+            'circle-radius-transition': { duration: GLOW_PULSE_MS, delay: 0 },
+            'circle-color': BEACON,
+            'circle-blur': 0.75,
+            'circle-opacity': beaconOpacity(beat ? 0.75 : 0.5),
+            'circle-opacity-transition': { duration: GLOW_PULSE_MS, delay: 0 },
+            'circle-translate': lift([[11, 12], [14, 18], [16, 28]]),
+            'circle-pitch-alignment': 'viewport',
+          }}
+        />
         {/* A ring of gold light around the castle's base, under the castle. */}
         <Layer
           type="symbol"
@@ -453,6 +481,22 @@ export const SitesLayer = memo(function SitesLayer({
             'circle-opacity': beat ? 0.7 : 0.25,
             'circle-opacity-transition': breathe,
             'circle-pitch-alignment': 'map',
+          }}
+        />
+        {/* The beacon behind a painted mine: bright on a mine of the player's, faint on one still to capture. */}
+        <Layer
+          type="circle"
+          id="sites-mine-beacon"
+          maxzoom={16.5}
+          filter={['==', ['get', 'painted'], true]}
+          paint={{
+            'circle-radius': byZoom([[11, 22], [14, 30], [16, 40]], glowBeat ? 1.1 : 0.95),
+            'circle-radius-transition': glowBreathe,
+            'circle-color': BEACON,
+            'circle-blur': 0.75,
+            'circle-opacity': beaconOpacity(['case', owned, glowBeat ? 0.7 : 0.5, glowBeat ? 0.4 : 0.2]),
+            'circle-opacity-transition': glowBreathe,
+            'circle-pitch-alignment': 'viewport',
           }}
         />
         {/* Gold light at the front of a painted mine's base: steady on a mine of the player's,

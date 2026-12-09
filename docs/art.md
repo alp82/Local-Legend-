@@ -306,7 +306,8 @@ glance over the Mist and the land (`components/map-layers.tsx`):
 - **A mine** stands in gold light along the front of its base, like the castle's ring cut in
   half. On the player's land the light is steady and bright, and the mine flies the player's
   flag: a navy banner edged in gold with the mine's resource on it. A mine still to capture
-  breathes a fainter light and has no flag. Glow and flag grow and turn with the mine.
+  breathes a fainter light and has no flag. Glow and flag grow and turn with the mine. Zoomed
+  out, a mine sits on a soft gold beacon, bright on the player's land and faint on one to capture.
 - **A place still under the Mist** (its faint silhouette) breathes a soft gold light, brighter
   and dimmer about every 1.6 seconds, inviting a walk there to reveal it.
 
@@ -324,7 +325,7 @@ fades into the painted land under it, and no painted tiles are asked for.
 ### The map, zoomed out
 
 Under the painted tiles lies painted land at every zoom (`components/painted-land-layer.tsx`):
-meadow everywhere, with woods, fields, towns, water, streams, roads, paths and roofs drawn from
+meadow everywhere, with woods, fields, towns, water, streams, roads and paths drawn from
 the street map's own data in the painting's colors and soft textures (`overlays/land-*`,
 `scripts/generate-map-paint.mjs`). It costs no extra downloads: it reads the street map's
 vector tiles. So zoomed out, and on ground the painter hasn't reached yet, the kingdom keeps a
@@ -335,8 +336,9 @@ for a build without the Legend map.
 
 Home shows as the Keep's painting (Castle 1, `map/home-castle`) with a "Home" label, standing in
 a ring of gold light around its base that slowly brightens and dims (`map/home-castle-glow`). The castle
-and the painted mines are part of the map: from zoom 14 they double in size with each zoom level,
-like the streets, up to zoom 19, with no step on the way; further out they stay small markers.
+and the painted mines are part of the map: from street zoom (16) they double in size with each
+zoom level, like the streets, up to zoom 19. Zoomed out they stay markers big enough to spot (the
+castle about 40 dp across at zoom 14), each on a soft gold beacon that fades away by street zoom.
 They turn with the map when it's rotated, and stand upright when it's tilted. The
 map's paintings are cut at full resolution so they stay sharp that large. Home is where the server
 already puts it (`private.home_cell`): the stored home, or until there is one, the first
