@@ -21,6 +21,7 @@ import {
   TrackLayer,
 } from '@/components/map-layers';
 import { LegendMapLayer } from '@/components/legend-map-layer';
+import { MapCompass, type MapCompassRef } from '@/components/map-compass';
 import { PerfReadout, type PerfStats } from '@/components/perf-readout';
 import { GameHud, todayText } from '@/components/game-hud';
 import { MineCard } from '@/components/mine-card';
@@ -38,7 +39,6 @@ import { useDetours } from '@/hooks/use-detours';
 import { useEconomy } from '@/hooks/use-economy';
 import { useHome } from '@/hooks/use-home';
 import { useLegendMap } from '@/hooks/use-legend-map';
-import { useLegendMapPanBounds } from '@/hooks/use-legend-map-reach';
 import { useFollowCamera } from '@/hooks/use-follow-camera';
 import { useNews } from '@/hooks/use-news';
 import { usePowers } from '@/hooks/use-powers';
@@ -47,7 +47,6 @@ import { castSpell, placeBeacon } from '@/lib/powersApi';
 import { formatResources } from '@/lib/kingdom';
 import { rules } from '@/lib/rules.generated';
 import { useSites } from '@/hooks/use-sites';
-import { useZoomFloor } from '@/hooks/use-zoom-floor';
 import { getKv, onQueueEvent, setKv } from '@/lib/db';
 import { cachePlace, detoursJson } from '@/lib/detours';
 import type { DetourOffer } from '@/lib/detoursApi';
@@ -59,7 +58,6 @@ import { pendingTrack } from '@/lib/queue';
 import type { BBox, Site } from '@/lib/sitesApi';
 import { siteType } from '@/lib/siteTypes';
 import { fetchTerritory, type Territory, type TerritoryGeoJSON } from '@/lib/territoryApi';
-import { clampZoom } from '@/lib/zoomFloor';
 import {
   isTrackingWanted,
   openSettings,
@@ -175,6 +173,7 @@ type SelectedSite = { id: string; name: string | null; type: string; kind: strin
 export default function MapScreen() {
   const prevClaimed = useRef<TerritoryGeoJSON | null>(null);
   const cameraRef = useRef<CameraRef>(null);
+  const compassRef = useRef<MapCompassRef>(null);
   const [mist, setMist] = useState<MistLevel>('high');
   const [mapError, setMapError] = useState<string | null>(null);
   const [territory, setTerritory] = useState<Territory | null>(null);
@@ -464,16 +463,10 @@ export default function MapScreen() {
   // The map's own controls sit just below the top bar and the button row.
   const insets = useSafeAreaInsets();
   const belowHud = insets.top + HUD_HEIGHT;
-  // While the Legend map shows, the map can't zoom out past where the painting ends.
-  const legendMapActive = !!legendMap.tiles && legendMap.visible;
-  const minZoom = useZoomFloor(cameraRef, legendMapActive, view?.zoom ?? null);
-  // …and can't pan past where the painter reaches.
-  const maxBounds = useLegendMapPanBounds(legendMapActive, canShowLocation, view?.bounds ?? null);
-  // Opened further out than that with the Legend map on: start at the floor.
-  const [initialViewState] = useState(() => {
-    const v = cam.initialViewState;
-    return typeof v.zoom === 'number' ? { ...v, zoom: clampZoom(v.zoom, legendMapActive) } : v;
-  });
+  // The map zooms out and pans freely. Zoomed out past the painting (LEGEND_MAP_MIN_ZOOM), the
+  // realm is parchment under the Mist and no tiles are asked for; the server paints only near the
+  // player's own ground, so far-off land stays parchment too.
+  const [initialViewState] = useState(() => cam.initialViewState);
 
   return (
     <View style={styles.container}>
@@ -483,11 +476,14 @@ export default function MapScreen() {
         logo={false}
         attribution
         attributionPosition={{ top: belowHud, left: 12 }}
-        compassPosition={{ top: belowHud + 8, right: 12 }}
+        // The game draws its own compass (components/map-compass.tsx).
+        compass={false}
         onDidFinishLoadingMap={() => setMapError(null)}
         onDidFailLoadingMap={() => setMapError('The map failed to load. Check your internet connection.')}
         onRegionWillChange={cam.onRegionWillChange}
+        onRegionIsChanging={(e) => compassRef.current?.setBearing(e.nativeEvent.bearing)}
         onRegionDidChange={(e) => {
+          compassRef.current?.setBearing(e.nativeEvent.bearing);
           cam.onRegionDidChange(e);
           setView({ bounds: e.nativeEvent.bounds, zoom: e.nativeEvent.zoom });
         }}
@@ -507,7 +503,7 @@ export default function MapScreen() {
             setReclaimSpot(null);
           }
         }}>
-        <Camera ref={cameraRef} initialViewState={initialViewState} minZoom={minZoom} maxBounds={maxBounds} />
+        <Camera ref={cameraRef} initialViewState={initialViewState} />
         {/* Bottom to top; see components/map-layers.tsx. */}
         {legendMap.tiles && (
           <LegendMapLayer tiles={legendMap.tiles} revision={legendMap.revision} labels={legendMap.labels} visible={legendMap.visible} />
@@ -579,6 +575,9 @@ export default function MapScreen() {
         </View>
 
         <View style={styles.middle} pointerEvents="box-none">
+          <View style={styles.compass} pointerEvents="box-none">
+            <MapCompass ref={compassRef} onPress={() => void cameraRef.current?.setStop({ bearing: 0, duration: 400 })} />
+          </View>
           {economy.economy && (
             <View style={styles.loadingPill}>
               <Text style={styles.smallText}>{todayText(economy.economy)}</Text>
@@ -809,7 +808,9 @@ const styles = StyleSheet.create({
   },
   roundButtonOn: { backgroundColor: UI.action, borderColor: UI.goldLine },
   roundButtonText: { color: UI.cream, fontSize: 14, fontWeight: '700' },
-  middle: { flex: 1, paddingHorizontal: 12, paddingTop: 8, gap: 8 },
+  // Clear of the compass on the right.
+  middle: { flex: 1, paddingLeft: 12, paddingRight: 72, paddingTop: 8, gap: 8 },
+  compass: { position: 'absolute', top: 8, right: 12 },
   loadingPill: {
     flexDirection: 'row',
     alignItems: 'center',
