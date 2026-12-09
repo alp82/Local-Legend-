@@ -29,7 +29,11 @@ const STAT_ICONS = {
 /** A glyph for a unit with no picture yet. */
 export const PLAIN_GLYPH: Record<UnitId, string> = { pikeman: '🛡️', archer: '🏹', knight: '🐎', battlemage: '🔥', angel: '🕊️' };
 
-export type CardFooter = { text: string; tone: 'ready' | 'locked' };
+/**
+ * The card's state. ready: recruits wait (gold frame, a green "N ready" badge). idle: unlocked,
+ * none left this week. locked: its building isn't built yet (dimmed and grey, a lock badge).
+ */
+export type CardFooter = { text: string; tone: 'ready' | 'idle' | 'locked'; ready?: number };
 
 const CREAM = UI.cream;
 const GOLD = UI.goldText;
@@ -40,10 +44,11 @@ export function UnitCard({ unit, owned, footer, width }: { unit: UnitId; owned: 
   const picture = CARD_PICTURES[unit];
   const inner = width - 2 * (BORDER + PAD);
   const locked = footer.tone === 'locked';
+  const ready = footer.tone === 'ready';
 
   return (
     <View
-      style={[styles.card, { width }]}
+      style={[styles.card, ready && styles.cardReady, locked && styles.cardLocked, { width }]}
       accessible
       accessibilityLabel={`${u.name}, ${info.type}. Attack ${u.attack}, defense ${u.defense}. You own ${owned}. ${footer.text}.`}>
       <View style={[styles.picture, { width: inner, height: inner * PICTURE_RATIO }]}>
@@ -51,6 +56,18 @@ export function UnitCard({ unit, owned, footer, width }: { unit: UnitId; owned: 
           <Image source={picture} style={[styles.fill, locked && styles.dimmed]} resizeMode="cover" />
         ) : (
           <Text style={{ fontSize: inner * 0.4 }}>{PLAIN_GLYPH[unit]}</Text>
+        )}
+        {locked && (
+          <View style={styles.lockVeil}>
+            <View style={styles.lockBadge}>
+              <Text style={styles.lockText}>🔒</Text>
+            </View>
+          </View>
+        )}
+        {ready && (
+          <View style={styles.readyBadge}>
+            <Text style={styles.readyBadgeText}>{`${footer.ready} ready`}</Text>
+          </View>
         )}
         {owned > 0 && (
           <View style={styles.owned}>
@@ -71,8 +88,8 @@ export function UnitCard({ unit, owned, footer, width }: { unit: UnitId; owned: 
         <Stat icon={STAT_ICONS.defense} label="DEFENSE" value={u.defense} />
       </View>
 
-      <Text style={[styles.footer, footer.tone === 'ready' && styles.ready]} numberOfLines={1} adjustsFontSizeToFit>
-        {footer.text}
+      <Text style={[styles.footer, ready && styles.ready, locked && styles.footerLocked]} numberOfLines={1} adjustsFontSizeToFit>
+        {locked ? `🔒 ${footer.text}` : footer.text}
       </Text>
     </View>
   );
@@ -99,12 +116,40 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: 14,
     borderWidth: BORDER,
-    borderColor: UI.goldLine,
+    borderColor: UI.line,
     backgroundColor: UI.ink,
     padding: PAD,
     paddingBottom: 8,
     alignItems: 'center',
   },
+  cardReady: { borderColor: UI.gold, backgroundColor: UI.raised },
+  // Not yet: faded back and edged in grey, so the units you can recruit stand out.
+  cardLocked: { opacity: 0.55, borderColor: 'rgba(163,172,192,0.35)', backgroundColor: UI.well },
+  lockVeil: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(8,23,46,0.45)', alignItems: 'center', justifyContent: 'center' },
+  lockBadge: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: UI.panel,
+    borderWidth: 1,
+    borderColor: UI.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  lockText: { fontSize: 18 },
+  readyBadge: {
+    position: 'absolute',
+    left: 5,
+    top: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 9,
+    backgroundColor: 'rgba(20,70,40,0.9)',
+    borderWidth: 1,
+    borderColor: UI.good,
+  },
+  readyBadgeText: { color: UI.good, fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  footerLocked: { color: UI.muted },
   picture: {
     borderRadius: 9,
     overflow: 'hidden',
