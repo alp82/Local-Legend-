@@ -100,8 +100,9 @@ function useDrift(on: boolean): boolean {
 /**
  * Marker auras: each kind of thing on the map gets its own light, so chests, lairs and mines
  * read apart at a glance. A chest glows in its cache's color and pulses quickly, a lair smolders
- * red with a danger ring and pulses slowly, a mine of the player's sits on a calm ring in its
- * resource's color. The map tweens each pulse natively; JS only flips the target.
+ * red with a danger ring and pulses slowly, a mine stands in gold light at the front of its base
+ * and flies the player's flag once captured, as the castle stands in a ring of gold. The map
+ * tweens each pulse natively; JS only flips the target.
  */
 const CHEST_PULSE_MS = 1100;
 const LAIR_PULSE_MS = 1900;
@@ -109,8 +110,6 @@ const LAIR_PULSE_MS = 1900;
 const SITE_PULSE_MS = 1600;
 const SITE_GLOW = '#FFD98A';
 const LAIR_RED = '#E0342B';
-/** The ring under a mine of the player's, by site subtype: wood green, stone pale, gold. */
-const MINE_RING = ['match', ['get', 'subtype'], 'sawmill', '#5FD068', 'quarry', '#D5DEEA', 'gold_mine', '#FFD34D', '#F4C55A'] as never;
 
 // The helpers below build MapLibre expressions from stops. Their types can't follow a spread, so
 // they return never, which every paint property accepts.
@@ -137,7 +136,12 @@ function usePulse(ms: number): boolean {
   return on;
 }
 
-export const ParchmentLayer = memo(function ParchmentLayer() {
+/**
+ * Parchment over the street map when zoomed out, for when there's no painted land under the
+ * overlays (no Legend map). Off when there is: the painted land keeps its look at every zoom.
+ * Stays mounted either way, since the Legend map's layers go under it.
+ */
+export const ParchmentLayer = memo(function ParchmentLayer({ off }: { off: boolean }) {
   return (
     <GeoJSONSource id="parchment" data={WORLD}>
       <Layer
@@ -146,7 +150,7 @@ export const ParchmentLayer = memo(function ParchmentLayer() {
         maxzoom={FADE_START + 0.5}
         paint={{
           'fill-color': PARCHMENT,
-          'fill-opacity': ['interpolate', ['linear'], ['zoom'], FADE_END, 0.9, FADE_START, 0],
+          'fill-opacity': off ? 0 : ['interpolate', ['linear'], ['zoom'], FADE_END, 0.9, FADE_START, 0],
         }}
       />
     </GeoJSONSource>
@@ -278,7 +282,23 @@ const AT_START = 1 / 2 ** (MAP_SCALE_FROM - MAP_SCALE_START);
 const AT_FAR = AT_START * 0.75;
 
 /** Full resolution (about 190 dp at 1x), so it stays sharp as the map draws it larger. */
-const HOME_ICONS = { 'home-castle': require('@/assets/map/home-castle.png') };
+const HOME_ICONS = {
+  'home-castle': require('@/assets/map/home-castle.png'),
+  'home-castle-glow': require('@/assets/map/home-castle-glow.png'),
+};
+
+/**
+ * The gold light around the castle's base and a mine's (scripts/generate-map-paint.mjs). Each is
+ * drawn on its art's canvas grown by a margin: the castle's below it (GLOW_PAD_BOTTOM px), so
+ * its glow is drawn at the castle's size, shifted down by that margin to line up; a mine's on
+ * all sides, so the mine's own center anchor lines it up. A mine's flag is on the same canvas.
+ */
+const GLOW_PAD_BOTTOM = 24;
+/** The glows breathe slowly. */
+const GLOW_PULSE_MS = 2200;
+
+/** The castle's size: a small marker far out, part of the map from street zoom. */
+const CASTLE_SIZE = ['interpolate', ['exponential', 2], ['zoom'], 11, 0.34 * AT_FAR, MAP_SCALE_START, 0.34 * AT_START, MAP_SCALE_FROM, 0.34, MAP_SCALE_TO, 0.34 * GROWTH] as never;
 
 /**
  * The player's home as their castle (the Keep's painting), standing on the home point. A marker
@@ -286,10 +306,27 @@ const HOME_ICONS = { 'home-castle': require('@/assets/map/home-castle.png') };
  */
 export const HomeLayer = memo(function HomeLayer({ lng, lat }: { lng: number; lat: number }) {
   const data = JSON.stringify({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [lng, lat] } });
+  const beat = usePulse(GLOW_PULSE_MS);
   return (
     <>
       <Images images={HOME_ICONS} />
       <GeoJSONSource id="home" data={data}>
+        {/* A ring of gold light around the castle's base, under the castle. */}
+        <Layer
+          type="symbol"
+          id="home-castle-glow"
+          layout={{
+            'icon-image': 'home-castle-glow',
+            'icon-anchor': 'bottom',
+            'icon-size': CASTLE_SIZE,
+            'icon-offset': [0, GLOW_PAD_BOTTOM],
+            'icon-rotation-alignment': 'map',
+            'icon-pitch-alignment': 'viewport',
+            'icon-allow-overlap': true,
+            'icon-ignore-placement': true,
+          }}
+          paint={{ 'icon-opacity': beat ? 1 : 0.6, 'icon-opacity-transition': { duration: GLOW_PULSE_MS, delay: 0 } }}
+        />
         <Layer
           type="symbol"
           id="home-castle"
@@ -298,7 +335,7 @@ export const HomeLayer = memo(function HomeLayer({ lng, lat }: { lng: number; la
             'icon-anchor': 'bottom',
             // Grows with the map, doubling each zoom level like the streets around it (about 50 m
             // across); a small marker further out.
-            'icon-size': ['interpolate', ['exponential', 2], ['zoom'], 11, 0.34 * AT_FAR, MAP_SCALE_START, 0.34 * AT_START, MAP_SCALE_FROM, 0.34, MAP_SCALE_TO, 0.34 * GROWTH],
+            'icon-size': CASTLE_SIZE,
             'icon-rotation-alignment': 'map',
             'icon-pitch-alignment': 'viewport',
             'icon-allow-overlap': true,
@@ -325,6 +362,13 @@ const MINE_ICONS = {
   'mine-sawmill': require('@/assets/map/sawmill-1.png'),
   'mine-quarry': require('@/assets/map/quarry-1.png'),
   'mine-gold_mine': require('@/assets/map/gold-mine-1.png'),
+  // Gold light at the front of the base, and the flag of a captured mine (see GLOW_PAD_BOTTOM).
+  'mine-sawmill-glow': require('@/assets/map/sawmill-glow.png'),
+  'mine-quarry-glow': require('@/assets/map/quarry-glow.png'),
+  'mine-gold_mine-glow': require('@/assets/map/gold-mine-glow.png'),
+  'mine-sawmill-flag': require('@/assets/map/sawmill-flag.png'),
+  'mine-quarry-flag': require('@/assets/map/quarry-flag.png'),
+  'mine-gold_mine-flag': require('@/assets/map/gold-mine-flag.png'),
 };
 
 /** The painted icon for a mine site, or null to use its placeholder badge. */
@@ -339,6 +383,31 @@ export function mineIcon(subtype: string): string | null {
  */
 const PAINTED_SCALE = 0.31;
 
+/** A painted mine's size, and its glow's and flag's. */
+const PAINTED_SIZE = [
+  'interpolate',
+  ['exponential', 2],
+  ['zoom'],
+  11,
+  PAINTED_SCALE * AT_FAR,
+  MAP_SCALE_START,
+  PAINTED_SCALE * AT_START,
+  MAP_SCALE_FROM,
+  PAINTED_SCALE,
+  MAP_SCALE_TO,
+  PAINTED_SCALE * GROWTH,
+] as never;
+
+/** Drawn with a painted mine: on the map with it, turning with it, never hiding other icons. */
+const WITH_MINE = {
+  'icon-anchor': 'center',
+  'icon-size': PAINTED_SIZE,
+  'icon-rotation-alignment': 'map',
+  'icon-pitch-alignment': 'viewport',
+  'icon-allow-overlap': true,
+  'icon-ignore-placement': true,
+} as const;
+
 /**
  * Site icons. Badges are round (places) or square (mines) and anchored at their center
  * (`icon-anchor: center`), so the coordinate is the middle of the badge. Mines with a painting
@@ -352,10 +421,11 @@ export const SitesLayer = memo(function SitesLayer({
   data: string;
   onPress: (feature: GeoJSON.Feature) => void;
 }) {
-  // About 0.6 of the painted mine's width, growing with the map from street zoom like the mine.
-  const ring = byZoom([[11, 36 * AT_FAR], [MAP_SCALE_START, 36 * AT_START], [MAP_SCALE_FROM, 36], [MAP_SCALE_TO, 36 * GROWTH]], 1, ['exponential', 2]);
   const beat = usePulse(SITE_PULSE_MS);
   const breathe = { duration: SITE_PULSE_MS, delay: 0 };
+  const glowBeat = usePulse(GLOW_PULSE_MS);
+  const glowBreathe = { duration: GLOW_PULSE_MS, delay: 0 };
+  const owned = ['==', ['get', 'vis'], 'owned'] as never;
   return (
     <>
       <Images images={OVERLAY_ICONS} />
@@ -369,11 +439,12 @@ export const SitesLayer = memo(function SitesLayer({
           const feature = e.nativeEvent.features[0];
           if (feature) onPress(feature);
         }}>
-        {/* Places still under the Mist: a soft glow that brightens and dims, inviting a walk there. */}
+        {/* Places still under the Mist: a soft glow that brightens and dims, inviting a walk there.
+            A painted mine has its own glow instead. */}
         <Layer
           type="circle"
           id="sites-hidden-glow"
-          filter={['!=', ['get', 'vis'], 'owned']}
+          filter={['all', ['!=', ['get', 'vis'], 'owned'], ['!', ['get', 'painted']]]}
           paint={{
             'circle-radius': byZoom([[11, 10], [14, 18], [17, 30]], beat ? 1.15 : 0.9),
             'circle-radius-transition': breathe,
@@ -384,20 +455,16 @@ export const SitesLayer = memo(function SitesLayer({
             'circle-pitch-alignment': 'map',
           }}
         />
+        {/* Gold light at the front of a painted mine's base: steady on a mine of the player's,
+            breathing on one still to capture. */}
         <Layer
-          type="circle"
-          id="sites-mine-ring"
-          filter={['all', ['==', ['get', 'kind'], 'mine'], ['==', ['get', 'vis'], 'owned'], ['get', 'painted']]}
+          type="symbol"
+          id="sites-mine-glow"
+          filter={['==', ['get', 'painted'], true]}
+          layout={{ ...WITH_MINE, 'icon-image': ['concat', ['get', 'icon'], '-glow'] }}
           paint={{
-            'circle-radius': ring,
-            'circle-color': MINE_RING,
-            // A mine of the player's glows gently in its resource's color.
-            'circle-opacity': beat ? 0.32 : 0.16,
-            'circle-opacity-transition': breathe,
-            'circle-stroke-color': MINE_RING,
-            'circle-stroke-width': byZoom([[11, 1.5], [16, 3]]),
-            'circle-stroke-opacity': 0.9,
-            'circle-pitch-alignment': 'map',
+            'icon-opacity': ['case', owned, glowBeat ? 1 : 0.75, glowBeat ? 0.8 : 0.3] as never,
+            'icon-opacity-transition': glowBreathe,
           }}
         />
         <Layer
@@ -434,19 +501,7 @@ export const SitesLayer = memo(function SitesLayer({
           layout={{
             'icon-image': ['get', 'icon'],
             'icon-anchor': 'center',
-            'icon-size': [
-              'interpolate',
-              ['exponential', 2],
-              ['zoom'],
-              11,
-              PAINTED_SCALE * AT_FAR,
-              MAP_SCALE_START,
-              PAINTED_SCALE * AT_START,
-              MAP_SCALE_FROM,
-              PAINTED_SCALE,
-              MAP_SCALE_TO,
-              PAINTED_SCALE * GROWTH,
-            ],
+            'icon-size': PAINTED_SIZE,
             'icon-rotation-alignment': 'map',
             'icon-pitch-alignment': 'viewport',
             'icon-allow-overlap': ['step', ['zoom'], false, 16, true],
@@ -466,6 +521,13 @@ export const SitesLayer = memo(function SitesLayer({
             'text-halo-color': '#ffffff',
             'text-halo-width': 1.5,
           }}
+        />
+        {/* A captured mine flies the player's flag with its resource. */}
+        <Layer
+          type="symbol"
+          id="sites-mine-flag"
+          filter={['all', ['==', ['get', 'painted'], true], owned]}
+          layout={{ ...WITH_MINE, 'icon-image': ['concat', ['get', 'icon'], '-flag'] }}
         />
       </GeoJSONSource>
     </>

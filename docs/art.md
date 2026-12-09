@@ -297,15 +297,16 @@ today, then what's built, then what's coming, each block on the same navy card:
 ### Markers on the map
 
 Chests, lairs and mines each get their own light under the painting, so they read apart at a
-glance over the Mist and the parchment (`components/map-layers.tsx`):
+glance over the Mist and the land (`components/map-layers.tsx`):
 
 - **A chest** glows in its cache's color (gold supplies, blue crystal, pink gems) and pulses
   quickly, about once a second. Collected chests don't glow.
 - **A lair** smolders red under a red danger ring and pulses slowly, about every 2 seconds.
   Defeated lairs don't.
-- **A mine on the player's land** sits on a ring in its resource's color that glows gently
-  brighter and dimmer: green for a Sawmill, pale stone for a Quarry, gold for a Gold Mine. It
-  grows with the map like the mine.
+- **A mine** stands in gold light along the front of its base, like the castle's ring cut in
+  half. On the player's land the light is steady and bright, and the mine flies the player's
+  flag: a navy banner edged in gold with the mine's resource on it. A mine still to capture
+  breathes a fainter light and has no flag. Glow and flag grow and turn with the mine.
 - **A place still under the Mist** (its faint silhouette) breathes a soft gold light, brighter
   and dimmer about every 1.6 seconds, inviting a walk there to reveal it.
 
@@ -318,12 +319,22 @@ A compass in the game's navy and gold sits at the top right of the map, under th
 turns, and a tap turns the map back to north.
 
 The map zooms out and pans freely. Zoomed out past the painting (zoom 14.5), the Legend map
-fades into its parchment ground: the realm is parchment under the Mist, and no tiles are asked
-for. The server paints only near the player's own ground, so far-off land stays parchment too.
+fades into the painted land under it, and no painted tiles are asked for.
+
+### The map, zoomed out
+
+Under the painted tiles lies painted land at every zoom (`components/painted-land-layer.tsx`):
+meadow everywhere, with woods, fields, towns, water, streams, roads, paths and roofs drawn from
+the street map's own data in the painting's colors and soft textures (`overlays/land-*`,
+`scripts/generate-map-paint.mjs`). It costs no extra downloads: it reads the street map's
+vector tiles. So zoomed out, and on ground the painter hasn't reached yet, the kingdom keeps a
+painted look instead of turning to plain parchment. The parchment over the street map is only
+for a build without the Legend map.
 
 ### Home on the map
 
-Home shows as the Keep's painting (Castle 1, `map/home-castle`) with a "Home" label. The castle
+Home shows as the Keep's painting (Castle 1, `map/home-castle`) with a "Home" label, standing in
+a ring of gold light around its base that slowly brightens and dims (`map/home-castle-glow`). The castle
 and the painted mines are part of the map: from zoom 14 they double in size with each zoom level,
 like the streets, up to zoom 19, with no step on the way; further out they stay small markers.
 They turn with the map when it's rotated, and stand upright when it's tilted. The

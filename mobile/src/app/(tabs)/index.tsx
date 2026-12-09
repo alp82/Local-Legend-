@@ -508,7 +508,7 @@ export default function MapScreen() {
         {legendMap.tiles && (
           <LegendMapLayer tiles={legendMap.tiles} revision={legendMap.revision} labels={legendMap.labels} visible={legendMap.visible} />
         )}
-        <ParchmentLayer />
+        <ParchmentLayer off={!!legendMap.tiles && legendMap.visible} />
         <FogLayer data={prepared.fogJson} bands={prepared.bandsJson} level={mist} />
         <RevealLayer data={revealJson} level={mist} k={revealK} />
         <TerritoryLayer data={prepared.claimedJson} />
