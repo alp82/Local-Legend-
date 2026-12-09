@@ -4,11 +4,12 @@
 // Tiles exist at z15 and z16 (1024 px, shown at 512 to match the painter's 2x resolution).
 // MapLibre picks the nearest tile zoom for raster sources, so z16 tiles cover zooms 15.5 to
 // 16.5 and are stretched above that; z15 tiles cover 14.5 to 15.5. Zooming out, the painting
-// fades into its parchment ground between zoom 15 and LEGEND_MAP_MIN_ZOOM.
+// fades into the painted land under it between zoom 15 and LEGEND_MAP_MIN_ZOOM.
 //
-// Under the painting lies parchment, at every zoom, so ground not painted yet, out of the
-// painter's reach, or zoomed out past the painting never shows the street map: the realm is
-// parchment under the Mist.
+// Under the painting lies the painted land (painted-land-layer.tsx), at every zoom: meadow,
+// woods, fields, water and roads drawn from the street map's data in the painting's colors. So
+// ground not painted yet, out of the painter's reach, or zoomed out past the painting never
+// shows the plain street map, and keeps the kingdom's look.
 //
 // Village names are painted into the tiles. Road and water names are live labels from each
 // tile's label file: the painter places them at fixed spots, only on roads it drew and on
@@ -20,7 +21,8 @@ import { memo, useState } from 'react';
 
 import { LEGEND_MAP_MIN_ZOOM } from '@/lib/legendMapTiles';
 
-import { PARCHMENT, WORLD } from './map-layers';
+import { WORLD } from './map-layers';
+import { MEADOW, PaintedLand } from './painted-land-layer';
 
 /**
  * Every layer goes under the parchment, the first game overlay, whenever it mounts: the
@@ -79,16 +81,11 @@ export const LegendMapLayer = memo(function LegendMapLayer({
           }}
         />
       </GeoJSONSource>
-      {/* Mounted before the raster, which then goes between it and the names. */}
+      {/* Mounted before the raster, which then goes between them and the names. */}
       <GeoJSONSource id={`legend-map-ground-${m}`} data={WORLD}>
-        <Layer
-          type="fill"
-          id={`legend-map-ground-fill-${m}`}
-          beforeId={names}
-          layout={{ visibility }}
-          paint={{ 'fill-color': PARCHMENT }}
-        />
+        <Layer type="fill" id={`legend-map-ground-fill-${m}`} beforeId={names} layout={{ visibility }} paint={MEADOW} />
       </GeoJSONSource>
+      <PaintedLand before={names} suffix={String(m)} visibility={visibility} />
       {/* New ids on each mount and revision. MapLibre then asks again for tiles that were
           missing; a source mounted again under the same id keeps its failed tiles, or doesn't
           come back at all. Painted tiles come from MapLibre's cache. */}
