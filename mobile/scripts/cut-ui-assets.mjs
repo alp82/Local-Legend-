@@ -19,6 +19,7 @@ const art = join(root, '..', 'UI Assets');
 const MOCKUP = 'Inside castle view - with building.png';
 const UNIT_EXAMPLE = 'Example - unit screen.png';
 const BUILDING_EXAMPLE = 'Example - building screen.png';
+const MAP_EXAMPLE = 'Example - map screen.png';
 
 const cutout = (i) => trim(cutWhite(i));
 /** Square icons: [source file, size in dp at 1x, prepare(image) → square image]. */
@@ -45,6 +46,11 @@ const ICONS = {
   'icon-calendar': [UNIT_EXAMPLE, 32, (i) => square(trim(cutNavy(crop(i, 146, 826, 52, 54))))],
   'icon-hourglass': [UNIT_EXAMPLE, 32, (i) => square(trim(cutNavy(crop(i, 700, 826, 46, 54))))],
   'icon-coins': [UNIT_EXAMPLE, 32, (i) => square(trim(cutNavy(crop(i, 366, 1112, 80, 70))))],
+  // The map screen's HUD: the walk button's shoe, and the stat chips' footsteps, flag and Mist orb.
+  'icon-shoe': [MAP_EXAMPLE, 40, (i) => square(trim(cutNavy(crop(i, 50, 1365, 115, 85))))],
+  'icon-steps': [MAP_EXAMPLE, 24, (i) => square(trim(cutNavy(crop(i, 60, 300, 50, 48))))],
+  'icon-flag': [MAP_EXAMPLE, 24, (i) => square(trim(cutNavy(crop(i, 385, 300, 46, 46))))],
+  'icon-mist': [MAP_EXAMPLE, 24, (i) => circleMask(crop(i, 705, 302, 48, 48))],
   // The resources again, large, for what a detour cache holds.
   'loot-gold': ['Resources - gold.png', 72, (i) => square(cutout(i))],
   'loot-wood': ['Resources - wood.png', 72, (i) => square(cutout(i))],
