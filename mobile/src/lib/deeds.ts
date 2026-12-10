@@ -142,3 +142,17 @@ export function deedTierName(id: DeedId, tier: DeedTierId): string {
   const deed = rules.deeds.list.find((d) => d.id === id);
   return `${deed?.name ?? 'A deed'} (${TIER_NAMES[tier]})`;
 }
+
+/**
+ * A sparkle's brightness over the 2 s twinkle loop: brightest at `phase` (0 to 1), dimmest half a
+ * loop later, in straight lines between, as interpolate() stops.
+ */
+export function twinkleAt(phase: number): { input: number[]; out: number[] } {
+  const p = phase - Math.floor(phase);
+  const bright = (t: number) => {
+    const d = Math.abs(t - p);
+    return 1 - 2 * Math.min(d, 1 - d);
+  };
+  const input = [...new Set([0, p, (p + 0.5) % 1, 1])].sort((a, b) => a - b);
+  return { input, out: input.map((t) => 0.15 + 0.85 * bright(t)) };
+}
