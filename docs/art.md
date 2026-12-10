@@ -39,6 +39,7 @@ code and the design document stay consistent.
 | Camp - Lair monsters | **The lairs' monsters**: Goblin Trickster, Rhino Brute, Storm Shaman, Stone Elder, cut as round portraits | `monsters/*` | Camp card |
 | Inside castle view (both mockups) | The reference for the interface style | `ui/tab-*`, `ui/ruler-portrait` | Tab bar, top bar |
 | Example - map screen | **The map screen's look**: the top bar, the stat chips and the walk bar; the walk button's shoe and the chips' footsteps, flag and Mist orb are cut from it | `ui/icon-shoe`, `ui/icon-steps`, `ui/icon-flag`, `ui/icon-mist` | Map screen |
+| Example - deed earned | **The "Deed earned" card**: its laurel branch, ribbon (lettering painted out) and banners-and-mountains backdrop, each recolored for bronze, silver and gold by `scripts/generate-deed-art.mjs`, which also draws the light rays, glow, sparkle and gold leaf | `deeds/*` | Deeds screen |
 | Profile - background | **The Ruler screen's backdrop**: the castle, waterfalls and bridge, the hero standing on the stone terrace, low enough to clear a phone's camera | `heroes/*-banner` | Ruler screen |
 
 Tiers: buildings have 3 looks but up to 10 levels. `artTier` in `mobile/src/lib/kingdom.ts`
@@ -152,6 +153,12 @@ script and run it again to repaint the tiles.
 - **Walls**: the wall and gate painted into the scene stand for them. The level shows on the gate.
 - **Tab icons and the portrait**: they're cut from the mockup. Separate exports would be
   sharper.
+- **The "Deed earned" card** (`components/deed-won.tsx`) follows `Example - deed earned.png`
+  and is meant to feel like a big deal. The card springs in inside a breathing gold glow, and the
+  medal lands with a flash, in its laurels and ribbon. Light rays turn slowly behind it, sparkles
+  twinkle around it, gold leaves drift down the card, and a gleam sweeps across Collect. With
+  Reduce Motion on, it all stands still. The medal is placed by the mockup's own layout, so the
+  cut laurels and ribbon line up with the ring the app draws.
 - **The map screen's HUD** follows `Example - map screen.png`, with two changes asked for: the
   walk bar's shoe is the button itself, on the bar's right (the mockup has it as a picture on the
   left, beside a Go button), and there's no second shoe button over the map. The top bar on every

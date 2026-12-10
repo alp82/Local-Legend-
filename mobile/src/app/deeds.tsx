@@ -1,18 +1,18 @@
 // The Deeds screen, opened from the Ruler screen: long goals in bronze, silver and gold, as a grid
 // of medal cards. Each card shows the deed's medal (the best tier claimed), its three tiers, the
 // progress toward the next target, and Claim when a tier is reached. Claiming pays the tier's
-// reward once and shows what it gave. The catalogue is in the rules; progress and claims come
+// reward once and shows what it gave (components/deed-won.tsx). The catalogue is in the rules; progress and claims come
 // from the server (docs/deeds.md).
 
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { LOOT } from '@/components/cache-card';
 import { DeedMedal, TIER_COLOR, TierPips } from '@/components/deed-medal';
+import { DeedWonCard } from '@/components/deed-won';
 import { RADIUS, UI } from '@/components/theme';
-import { Button, Card, Pill, SectionLabel, TEXT, Title } from '@/components/ui';
+import { Button, Card, Pill, TEXT, Title } from '@/components/ui';
 import { useDeeds } from '@/hooks/use-deeds';
 import {
   categoryName,
@@ -25,10 +25,7 @@ import {
   totalText,
 } from '@/lib/deeds';
 import type { ClaimDeedResult } from '@/lib/deedsApi';
-import { RESOURCE_IDS } from '@/lib/kingdom';
-import { rules } from '@/lib/rules.generated';
 
-const fmt = new Intl.NumberFormat('en-US');
 type Claimed = Extract<ClaimDeedResult, { ok: true }>;
 
 export default function DeedsScreen() {
@@ -93,7 +90,7 @@ export default function DeedsScreen() {
         <Text style={styles.backText}>‹ Back</Text>
       </Pressable>
 
-      {won && <ClaimedCard result={won} onClose={() => setWon(null)} />}
+      {won && <DeedWonCard key={`${won.deed}-${won.tier}`} result={won} onClose={() => setWon(null)} />}
     </View>
   );
 }
@@ -148,47 +145,6 @@ function DeedCard({ view: v, busy, disabled, onClaim }: { view: DeedView; busy: 
   );
 }
 
-/** What a claim gave: the medal, the resources and XP, and a level up. */
-function ClaimedCard({ result, onClose }: { result: Claimed; onClose: () => void }) {
-  const deed = rules.deeds.list.find((d) => d.id === result.deed);
-  const loot = RESOURCE_IDS.filter((r) => (result.reward[r] ?? 0) > 0);
-  const capped = result.capped ? RESOURCE_IDS.filter((r) => (result.capped?.[r] ?? 0) > 0) : [];
-  return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <View style={styles.modalRoot}>
-        <Pressable style={styles.backdrop} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} />
-        <Card strong style={styles.modalCard}>
-          <View style={styles.modalHead} accessibilityViewIsModal>
-            <DeedMedal deed={result.deed} medal={result.tier} size={88} />
-            <Title size={26} style={styles.center}>{`${TIER_NAMES[result.tier]} earned!`}</Title>
-            <Text style={[TEXT.body, styles.center]}>{deed?.name ?? ''}</Text>
-          </View>
-          <SectionLabel style={styles.center}>You receive</SectionLabel>
-          <View style={styles.loot}>
-            {loot.map((r) => (
-              <View key={r} style={styles.tile} accessible accessibilityLabel={`${fmt.format(result.reward[r])} ${LOOT[r].label.toLowerCase()}`}>
-                <Image source={LOOT[r].icon} style={styles.lootIcon} />
-                <Text style={[TEXT.number, styles.amount]}>{`+${fmt.format(Math.round(result.reward[r]))}`}</Text>
-              </View>
-            ))}
-            {result.xp > 0 && (
-              <View style={styles.tile} accessible accessibilityLabel={`${fmt.format(result.xp)} XP`}>
-                <Text style={styles.star}>★</Text>
-                <Text style={[TEXT.number, styles.amount]}>{`+${fmt.format(Math.round(result.xp))}`}</Text>
-              </View>
-            )}
-          </View>
-          {capped.length > 0 && (
-            <Text style={[TEXT.muted, styles.center]}>{`Your Treasury was full: some ${capped.join(' and ')} didn't fit.`}</Text>
-          )}
-          {result.levelUp && <Text style={[styles.levelUp, styles.center]}>{`Ruler level ${result.rulerLevel}!`}</Text>}
-          <Button label="Onward" onPress={onClose} />
-        </Card>
-      </View>
-    </Modal>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: UI.night },
   content: { paddingHorizontal: 12, gap: 12 },
@@ -224,22 +180,4 @@ const styles = StyleSheet.create({
   progress: { color: UI.cream, fontSize: 13, fontWeight: '800', fontVariant: ['tabular-nums'], marginTop: 4 },
   reward: { color: UI.text, fontSize: 12, fontWeight: '600' },
 
-  modalRoot: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: UI.scrim },
-  modalCard: { width: '100%', maxWidth: 380, gap: 12 },
-  modalHead: { alignItems: 'center', gap: 6 },
-  loot: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 },
-  tile: {
-    width: 60,
-    alignItems: 'center',
-    paddingVertical: 6,
-    borderRadius: RADIUS.box,
-    borderWidth: 1,
-    borderColor: UI.line,
-    backgroundColor: UI.well,
-  },
-  lootIcon: { width: 40, height: 40 },
-  star: { color: UI.gold, fontSize: 30, lineHeight: 40 },
-  amount: { fontSize: 14 },
-  levelUp: { color: UI.good, fontSize: 17, fontWeight: '800' },
 });

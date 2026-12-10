@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { deedCounts, deedView, deedViews, progressText, rewardText, totalText } from '../deeds';
+import { deedCounts, deedView, deedViews, progressText, rewardText, totalText, twinkleAt } from '../deeds';
 import { rules } from '../rules.generated';
 
 const longRoad = rules.deeds.list.find((d) => d.id === 'longRoad')!;
@@ -86,5 +86,20 @@ describe('texts', () => {
   it('says what a tier pays', () => {
     expect(rewardText({ xp: 150, reward: { gold: 0, wood: 20, stone: 20, crystal: 0, gems: 0 } })).toBe('+150 XP · 20 wood · 20 stone');
     expect(rewardText({ xp: 0, reward: { gold: 0, wood: 0, stone: 0, crystal: 0, gems: 2 } })).toBe('2 gems');
+  });
+});
+
+describe('a sparkle on the Deed earned card', () => {
+  it('is brightest at its phase and dimmest half a loop later, with stops in order', () => {
+    for (const phase of [0, 0.15, 0.5, 0.7, 0.999]) {
+      const { input, out } = twinkleAt(phase);
+      expect(input[0]).toBe(0);
+      expect(input[input.length - 1]).toBe(1);
+      for (let i = 1; i < input.length; i++) expect(input[i]).toBeGreaterThan(input[i - 1]);
+      expect(out[input.indexOf(phase)]).toBeCloseTo(1);
+      expect(Math.min(...out)).toBeCloseTo(0.15);
+      // The loop joins up: the same brightness at its start and its end.
+      expect(out[0]).toBeCloseTo(out[out.length - 1]);
+    }
   });
 });
