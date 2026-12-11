@@ -1,13 +1,14 @@
-// The card for a Mist camp tapped on the map: the monster lair, where it is and how far, who
+// The card for a Mist camp tapped on the map, after UI Assets/Example - lair card.png: the lair in
+// its mountains with its name on a plate, where it is and how far, who
 // lives there (the bigger the camp, the more monsters), what it could hide (an ordinary lair, a
 // hoard, a trap...: four guesses without a Watchtower, the truth from level 5) with the Defense
 // and spoils of each, and the army picker: how many of each unit to send, their Attack against
 // each possibility, the expected outcome and losses (lib/army.ts, the server's own formulas), and
 // how long the march takes. The server checks everything again and fights the real battle on
-// arrival.
+// arrival. Tap outside the card to close it.
 
 import { useState } from 'react';
-import { Image, type ImageSourcePropType, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, type ImageSourcePropType, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import {
   attackOf,
@@ -16,7 +17,7 @@ import {
   CAMP_NAMES,
   campPlace,
   clearSightLevel,
-  defenseText,
+  defenseRange,
   LAIR_SCENARIOS,
   lairPossibilities,
   type LairPreview,
@@ -33,14 +34,12 @@ import { RESOURCE_IDS } from '@/lib/kingdom';
 import { rules, type UnitId } from '@/lib/rules.generated';
 
 import { LOOT } from './cache-card';
-import { UI } from './theme';
+import { CARD_HERO_RATIO, CardFrame, LAIR_ART, lairStyles, NamePlate, RuledLine, SectionTitle, Versus } from './lair-ui';
+import { FONT, UI } from './theme';
 import { UNIT_THUMBS } from './unit-screen';
 
-// Every camp is a monster lair (UI Assets/Camp - Monster lair.png); on the map its size tells
-// the kinds apart.
-const LAIR = require('@/assets/map/camp-lair.png');
+// A cleared lair's ruin, over the card's painting (UI Assets/Camp - Monster lair.png).
 const LAIR_DEFEATED = require('@/assets/map/camp-lair-defeated.png');
-export const CAMP_ART: Record<CampKind, ImageSourcePropType> = { raiders: LAIR, warband: LAIR, stronghold: LAIR };
 const DEFEATED_ART: Record<CampKind, ImageSourcePropType> = { raiders: LAIR_DEFEATED, warband: LAIR_DEFEATED, stronghold: LAIR_DEFEATED };
 
 export const MONSTER_ART: Record<MonsterId, ImageSourcePropType> = {
@@ -75,6 +74,8 @@ export function CampCard({
   onSend: (units: Units) => Promise<SendResult | null>;
   onClose: () => void;
 }) {
+  const { width } = useWindowDimensions();
+  const cardW = Math.min(width - 28, 400);
   const garrison = army.garrison ?? {};
   const available = (Object.keys(rules.units) as UnitId[]).filter((u) => (garrison[u] ?? 0) > 0);
   const [units, setUnits] = useState<Units>({});
@@ -93,6 +94,10 @@ export function CampCard({
   const beaten = outlook.filter((o) => !o.trap);
   const safe = beaten.length > 0 && beaten.every((o) => o.won);
   const clear = clearSightLevel(army.rules);
+  const [lo, hi] = defenseRange(possible);
+  const defense = lo === hi ? fmt.format(lo) : `${fmt.format(lo)}–${fmt.format(hi)}`;
+  const outcome = sending ? (known ? outcomeText(outlook[0], ledOutlook[0]) : outlookText(outlook, ledOutlook)) : null;
+  const good = sending && (known ? outlook[0].won : safe);
 
   let status: string | null = null;
   if (camp.defeated) status = trapped ? 'The trap is sprung. A new lair appears tomorrow.' : '✓ Defeated. A new lair appears tomorrow.';
@@ -104,26 +109,27 @@ export function CampCard({
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={styles.root}>
         <Pressable style={styles.backdrop} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} />
-        <View style={styles.card} accessibilityViewIsModal>
+        <View style={[lairStyles.card, styles.card]} accessibilityViewIsModal>
           <ScrollView bounces={false} contentContainerStyle={styles.scroll}>
-            <View style={styles.hero}>
-              <View style={styles.haze} />
-              <Image source={camp.defeated ? DEFEATED_ART[camp.kind] : CAMP_ART[camp.kind]} style={styles.art} />
-              <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={8} style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
-                <Text style={styles.closeText}>✕</Text>
-              </Pressable>
+            <View>
+              <Image
+                source={LAIR_ART.cardHero}
+                style={[{ width: cardW - 4, height: (cardW - 4) / CARD_HERO_RATIO }, camp.defeated && styles.heroDefeated]}
+                accessibilityIgnoresInvertColors
+              />
+              {camp.defeated && <Image source={DEFEATED_ART[camp.kind]} style={styles.defeatedLair} />}
             </View>
-            <View style={styles.plate} accessibilityRole="header">
-              <Text style={styles.title}>{CAMP_NAMES[camp.kind]}</Text>
-            </View>
-            <Text style={styles.place}>{`${campPlace(camp).replace(/^./, (c) => c.toUpperCase())} · ${(camp.distanceM / 1000).toFixed(1)} km from home`}</Text>
-            <Text style={styles.blurb}>{CAMP_BLURBS[camp.kind]}</Text>
+            <NamePlate text={CAMP_NAMES[camp.kind]} />
+            <RuledLine>{`${campPlace(camp).replace(/^./, (c) => c.toUpperCase())} · ${(camp.distanceM / 1000).toFixed(1)} km from home`}</RuledLine>
+            <Text style={lairStyles.blurb}>{CAMP_BLURBS[camp.kind]}</Text>
 
-            <Text style={styles.section}>{camp.defeated && !trapped ? 'DRIVEN OUT' : 'WHO LIVES HERE'}</Text>
+            <SectionTitle text={camp.defeated && !trapped ? 'DRIVEN OUT' : 'WHO LIVES HERE'} />
             <View style={styles.monsters}>
               {CAMP_MONSTERS[camp.kind].map((m) => (
                 <View key={m} style={styles.monster} accessible accessibilityLabel={`${MONSTERS[m].name}: ${MONSTERS[m].line}`}>
-                  <Image source={MONSTER_ART[m]} style={[styles.monsterFace, camp.defeated && !trapped && styles.monsterGone]} />
+                  <View style={styles.monsterRing}>
+                    <Image source={MONSTER_ART[m]} style={[styles.monsterFace, camp.defeated && !trapped && styles.monsterGone]} />
+                  </View>
                   <Text style={styles.monsterName} numberOfLines={2}>
                     {MONSTERS[m].name}
                   </Text>
@@ -139,19 +145,20 @@ export function CampCard({
               </View>
             )}
 
-            <View style={styles.defense} accessible accessibilityLabel={`Defense ${defenseText(possible).replace('🛡 ', '').replace('–', ' to ')}`}>
-              <Text style={styles.defenseLabel}>DEFENSE</Text>
-              <Text style={styles.defenseValue}>{defenseText(possible)}</Text>
+            <SectionTitle text="DEFENSE" />
+            <View style={styles.defense} accessible accessibilityLabel={`Defense ${defense.replace('–', ' to ')}`}>
+              <Image source={LAIR_ART.defense} style={styles.defenseIcon} />
+              <Text style={styles.defenseValue}>{defense}</Text>
             </View>
 
             {known ? (
               <>
-                <Text style={styles.section}>{camp.defeated && !trapped ? 'YOU TOOK' : 'SPOILS'}</Text>
+                <SectionTitle text={camp.defeated && !trapped ? 'YOU TOOK' : 'SPOILS'} />
                 <LootTiles loot={known.loot} />
               </>
             ) : (
               <>
-                <Text style={styles.section}>WHAT COULD BE HERE</Text>
+                <SectionTitle text="WHAT COULD BE HERE" />
                 {possible.map((p, i) => (
                   <PossibilityRow key={p.scenario} p={p} outcome={sending ? outlook[i] : null} />
                 ))}
@@ -169,19 +176,22 @@ export function CampCard({
               </View>
             ) : (
               <>
-                <Text style={styles.section}>SEND YOUR ARMY</Text>
+                <SectionTitle text="SEND YOUR ARMY" />
                 <UnitRows garrison={garrison} units={units} onChange={setUnits} />
 
-                <View style={styles.versus} accessible accessibilityLabel={`Attack ${attack} against Defense ${defenseText(possible).replace('🛡 ', '').replace('–', ' to ')}`}>
-                  <Text style={[styles.versusValue, { color: sending && safe ? GREEN : sending ? UI.ember : UI.muted }]}>{`⚔ ${fmt.format(attack)}`}</Text>
-                  <Text style={styles.versusVs}>vs</Text>
-                  <Text style={styles.versusValue}>{defenseText(possible)}</Text>
-                </View>
-                {sending && (
-                  <Text style={[styles.outcome, { color: known ? (outlook[0].won ? GREEN : UI.ember) : safe ? GREEN : UI.gold }]}>
-                    {known ? outcomeText(outlook[0], ledOutlook[0]) : outlookText(outlook, ledOutlook)}
-                  </Text>
-                )}
+                <Versus
+                  attack={fmt.format(attack)}
+                  defense={defense}
+                  attackColor={sending ? (good ? GREEN : UI.bad) : UI.muted}
+                  attackLabel="Your Attack"
+                  defenseLabel="Enemy Defense"
+                  tone={!sending ? 'plain' : good ? 'good' : 'bad'}>
+                  {outcome && (
+                    <Text style={[styles.outcome, { color: good ? GREEN : known ? UI.bad : UI.goldText }]} accessibilityLiveRegion="polite">
+                      {good ? `✓ ${outcome}` : outcome}
+                    </Text>
+                  )}
+                </Versus>
                 <Text style={styles.tip}>
                   {`Walk within ${army.rules.leadRadiusM} m of the camp while they march there to lead the charge: +${Math.round(army.rules.leadBonus * 100)}% Attack. Units out on a march don’t defend in Sunday’s surge.`}
                 </Text>
@@ -196,8 +206,8 @@ export function CampCard({
                     if (r.ok) onClose();
                     else setMessage(FAILURES[r.reason] ?? 'The army couldn’t march.');
                   }}
-                  style={({ pressed }) => [styles.button, !canSend && styles.buttonOff, pressed && styles.buttonPressed]}>
-                  <Text style={[styles.buttonText, !canSend && styles.buttonTextOff]}>
+                  style={({ pressed }) => [lairStyles.button, !canSend && lairStyles.buttonOff, pressed && lairStyles.buttonPressed]}>
+                  <Text style={[lairStyles.buttonText, !canSend && lairStyles.buttonTextOff]} numberOfLines={1} adjustsFontSizeToFit>
                     {minutes === null ? 'March out' : `March out · ${minutes} min each way`}
                   </Text>
                 </Pressable>
@@ -205,6 +215,7 @@ export function CampCard({
               </>
             )}
           </ScrollView>
+          <CardFrame />
         </View>
       </View>
     </Modal>
@@ -285,8 +296,10 @@ export function UnitRows({ garrison, units, onChange }: { garrison: Units; units
           <View key={u} style={styles.unitRow}>
             {UNIT_THUMBS[u] ? <Image source={UNIT_THUMBS[u]} style={styles.thumb} /> : <View style={styles.thumb} />}
             <View style={styles.flex}>
-              <Text style={styles.unitName}>{rules.units[u].name}</Text>
-              <Text style={styles.unitNote}>{`⚔ ${rules.units[u].attack} each · ${garrison[u]} at home`}</Text>
+              <Text style={styles.unitName} numberOfLines={1}>
+                {rules.units[u].name}
+              </Text>
+              <Text style={styles.unitNote} numberOfLines={1}>{`⚔ ${rules.units[u].attack} each  |  ${garrison[u]} at home`}</Text>
             </View>
             <Step label="−" a11y={`Fewer ${rules.units[u].name}`} onPress={() => set(u, n - 1)} />
             <Text style={styles.count} accessibilityLabel={`${n} ${rules.units[u].name} to send`}>
@@ -310,52 +323,17 @@ function Step({ label, a11y, onPress, wide }: { label: string; a11y: string; onP
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
+  root: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 14 },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: UI.scrim },
-  card: {
-    width: '100%',
-    maxWidth: 400,
-    maxHeight: '92%',
-    borderRadius: 22,
-    borderWidth: 1.5,
-    borderColor: UI.goldLine,
-    backgroundColor: UI.ink,
-    overflow: 'hidden',
-  },
-  scroll: { paddingBottom: 18 },
+  card: { maxHeight: '94%' },
+  scroll: { paddingBottom: 20 },
   flex: { flex: 1 },
   pressed: { opacity: 0.7 },
-  hero: { height: 150, alignItems: 'center', justifyContent: 'flex-end', backgroundColor: '#1E1A30', paddingBottom: 14 },
-  haze: { position: 'absolute', bottom: -40, width: 260, height: 150, borderRadius: 130, backgroundColor: 'rgba(160,150,200,0.16)' },
-  art: { width: 130, height: 130 },
-  close: {
-    position: 'absolute',
-    top: 10,
-    right: 10,
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: UI.panel,
-    borderWidth: 1,
-    borderColor: UI.line,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  closeText: { color: UI.text, fontSize: 16, fontWeight: '700' },
-  plate: {
-    alignSelf: 'center',
-    marginTop: -16,
-    paddingHorizontal: 24,
-    paddingVertical: 7,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: UI.goldLine,
-    backgroundColor: '#5A2230',
-  },
-  title: { color: CREAM, fontSize: 21, fontWeight: '800', letterSpacing: 0.5 },
-  place: { color: UI.text, fontSize: 14, fontWeight: '700', textAlign: 'center', marginTop: 10, paddingHorizontal: 16 },
-  blurb: { color: UI.muted, fontSize: 13, textAlign: 'center', marginTop: 4, paddingHorizontal: 20 },
-  defense: { alignSelf: 'center', alignItems: 'center', marginTop: 12 },
+  heroDefeated: { opacity: 0.45 },
+  defeatedLair: { position: 'absolute', alignSelf: 'center', bottom: 20, width: 120, height: 120 },
+  defense: { flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: 10, marginTop: 6 },
+  defenseIcon: { width: 44, height: 44 },
+  defenseValue: { color: CREAM, fontFamily: FONT.title, fontSize: 40, fontWeight: '800', fontVariant: ['tabular-nums'] },
   verdict: {
     marginTop: 14,
     marginHorizontal: 16,
@@ -368,7 +346,7 @@ const styles = StyleSheet.create({
   },
   verdictTrap: { borderColor: 'rgba(255,138,117,0.6)', backgroundColor: 'rgba(255,138,117,0.12)' },
   verdictLabel: { color: UI.gold, fontSize: 11, fontWeight: '800', letterSpacing: 2 },
-  verdictName: { color: CREAM, fontSize: 18, fontWeight: '800', marginTop: 2 },
+  verdictName: { color: CREAM, fontFamily: FONT.title, fontSize: 20, fontWeight: '800', marginTop: 2 },
   verdictLine: { color: UI.muted, fontSize: 12, textAlign: 'center', marginTop: 2 },
   possibility: {
     flexDirection: 'row',
@@ -384,21 +362,29 @@ const styles = StyleSheet.create({
     backgroundColor: UI.well,
   },
   possibilityTrap: { borderColor: 'rgba(255,138,117,0.55)' },
-  possibilityName: { color: CREAM, fontSize: 14, fontWeight: '800' },
+  possibilityName: { color: CREAM, fontFamily: FONT.title, fontSize: 15, fontWeight: '800' },
   possibilityLine: { color: UI.muted, fontSize: 11, marginTop: 1 },
   possibilityStats: { alignItems: 'flex-end' },
   possibilityDefense: { color: CREAM, fontSize: 14, fontWeight: '800', fontVariant: ['tabular-nums'] },
   possibilitySpoils: { color: UI.muted, fontSize: 11, fontWeight: '700', fontVariant: ['tabular-nums'] },
   mark: { fontSize: 18, fontWeight: '800', width: 18, textAlign: 'center' },
   nothing: { color: UI.muted, fontSize: 13, fontWeight: '700', textAlign: 'center', marginTop: 6 },
-  defenseLabel: { color: UI.gold, fontSize: 11, fontWeight: '800', letterSpacing: 2 },
-  defenseValue: { color: CREAM, fontSize: 24, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  monsters: { flexDirection: 'row', justifyContent: 'center', gap: 10, marginTop: 8, paddingHorizontal: 12 },
-  monster: { width: 70, alignItems: 'center' },
-  monsterFace: { width: 56, height: 56, borderRadius: 28, borderWidth: 1.5, borderColor: UI.goldLine },
+  monsters: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 16, marginTop: 10, paddingHorizontal: 12 },
+  monster: { width: 92, alignItems: 'center' },
+  monsterRing: {
+    padding: 3,
+    borderRadius: 46,
+    borderWidth: 2,
+    borderColor: '#E8C46A',
+    backgroundColor: '#5A3A12',
+    shadowColor: UI.gold,
+    shadowOpacity: 0.4,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 0 },
+  },
+  monsterFace: { width: 78, height: 78, borderRadius: 39 },
   monsterGone: { opacity: 0.45 },
-  monsterName: { color: CREAM, fontSize: 11, fontWeight: '700', textAlign: 'center', marginTop: 4 },
-  section: { color: UI.gold, fontSize: 12, fontWeight: '800', letterSpacing: 2, textAlign: 'center', marginTop: 14 },
+  monsterName: { color: CREAM, fontFamily: FONT.title, fontSize: 15, fontWeight: '800', lineHeight: 18, textAlign: 'center', marginTop: 6 },
   loot: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 8, paddingHorizontal: 10 },
   tile: {
     width: 56,
@@ -423,42 +409,35 @@ const styles = StyleSheet.create({
   },
   statusDone: { backgroundColor: 'rgba(140,224,138,0.12)', borderColor: 'rgba(140,224,138,0.5)' },
   statusText: { color: UI.text, fontSize: 14, fontWeight: '700', textAlign: 'center' },
-  unitRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8, marginHorizontal: 14 },
-  thumb: { width: 40, height: 40, borderRadius: 8, borderWidth: 1, borderColor: UI.goldLine, backgroundColor: UI.raised },
-  unitName: { color: UI.text, fontSize: 15, fontWeight: '800' },
-  unitNote: { color: UI.muted, fontSize: 11, fontWeight: '600' },
-  count: { color: CREAM, fontSize: 17, fontWeight: '800', minWidth: 30, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  unitRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 8,
+    marginHorizontal: 14,
+    padding: 7,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: UI.line,
+    backgroundColor: 'rgba(6,18,34,0.6)',
+  },
+  thumb: { width: 46, height: 46, borderRadius: 9, borderWidth: 1.5, borderColor: '#E8C46A', backgroundColor: UI.raised },
+  unitName: { color: CREAM, fontFamily: FONT.title, fontSize: 18, fontWeight: '800' },
+  unitNote: { color: UI.muted, fontSize: 11, fontWeight: '600', marginTop: 1 },
+  count: { color: CREAM, fontFamily: FONT.title, fontSize: 20, fontWeight: '800', minWidth: 28, textAlign: 'center', fontVariant: ['tabular-nums'] },
   step: {
     minWidth: 32,
     height: 32,
     borderRadius: 8,
-    borderWidth: 1,
-    borderColor: UI.goldLine,
-    backgroundColor: UI.raised,
+    borderWidth: 1.5,
+    borderColor: '#E8C46A',
+    backgroundColor: 'rgba(10,26,46,0.9)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   stepWide: { paddingHorizontal: 8 },
-  stepText: { color: UI.cream, fontSize: 15, fontWeight: '800' },
-  versus: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 12, marginTop: 14 },
-  versusValue: { color: CREAM, fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  versusVs: { color: UI.muted, fontSize: 13, fontWeight: '700' },
-  outcome: { fontSize: 13, fontWeight: '800', textAlign: 'center', marginTop: 4, paddingHorizontal: 16 },
+  stepText: { color: UI.cream, fontFamily: FONT.title, fontSize: 16, fontWeight: '800' },
+  outcome: { fontFamily: FONT.title, fontSize: 15, fontStyle: 'italic', fontWeight: '700', textAlign: 'center', marginTop: 8, paddingHorizontal: 8 },
   tip: { color: UI.muted, fontSize: 12, textAlign: 'center', marginTop: 8, paddingHorizontal: 18 },
-  button: {
-    marginTop: 14,
-    marginHorizontal: 16,
-    minHeight: 52,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: UI.goldLine,
-    backgroundColor: UI.action,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  buttonOff: { backgroundColor: UI.raised, borderColor: UI.faint },
-  buttonPressed: { backgroundColor: UI.actionPressed },
-  buttonText: { color: UI.text, fontSize: 17, fontWeight: '800' },
-  buttonTextOff: { color: UI.muted },
   message: { color: UI.bad, fontSize: 13, fontWeight: '700', textAlign: 'center', marginTop: 8, paddingHorizontal: 16 },
 });
