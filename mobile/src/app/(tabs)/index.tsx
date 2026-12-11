@@ -578,9 +578,6 @@ export default function MapScreen() {
         </View>
 
         <View style={styles.middle} pointerEvents="box-none">
-          <View style={styles.compass} pointerEvents="box-none">
-            <MapCompass ref={compassRef} onPress={() => void cameraRef.current?.setStop({ bearing: 0, duration: 400 })} />
-          </View>
           {economy.economy && economy.economy.pendingTerrainKm > 0 && (
             <View style={styles.loadingPill}>
               <ActivityIndicator size="small" color="#fff" />
@@ -646,16 +643,6 @@ export default function MapScreen() {
         </View>
 
         <View style={styles.bottom} pointerEvents="box-none">
-          {!cam.follow && canShowLocation && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Recenter on my location"
-              onPress={cam.recenter}
-              style={[styles.roundButton, styles.recenter]}>
-              <Text style={styles.roundButtonText}>◎ Recenter</Text>
-            </Pressable>
-          )}
-
           {camp && army && (
             <CampCard camp={camp} army={army} busy={armyState.busy} onSend={(units) => armyState.send(camp.id, units)} onClose={() => setSelectedCamp(null)} />
           )}
@@ -767,11 +754,20 @@ export default function MapScreen() {
             </Text>
           )}
 
-          <Text
-            style={styles.attribution}
-            onPress={() => Linking.openURL('https://www.openstreetmap.org/copyright')}>
-            © OpenFreeMap © OpenMapTiles © OpenStreetMap contributors
-          </Text>
+          {/* Just above the walk bar: whose map it is, Recenter once you've moved off, and the compass. */}
+          <View style={styles.controls} pointerEvents="box-none">
+            <Text
+              style={styles.attribution}
+              onPress={() => Linking.openURL('https://www.openstreetmap.org/copyright')}>
+              © OpenFreeMap © OpenMapTiles © OpenStreetMap contributors
+            </Text>
+            {!cam.follow && canShowLocation && (
+              <Pressable accessibilityRole="button" accessibilityLabel="Recenter on my location" onPress={cam.recenter} style={styles.roundButton}>
+                <Text style={styles.roundButtonText}>◎ Recenter</Text>
+              </Pressable>
+            )}
+            <MapCompass ref={compassRef} onPress={() => void cameraRef.current?.setStop({ bearing: 0, duration: 400 })} />
+          </View>
 
           <WalkBar
             tracking={tracking}
@@ -823,9 +819,7 @@ const styles = StyleSheet.create({
   },
   roundButtonOn: { backgroundColor: UI.action, borderColor: UI.goldLine },
   roundButtonText: { color: UI.cream, fontSize: 14, fontWeight: '700' },
-  // Clear of the compass on the right.
-  middle: { flex: 1, paddingLeft: 12, paddingRight: 72, paddingTop: 8, gap: 8 },
-  compass: { position: 'absolute', top: 8, right: 12 },
+  middle: { flex: 1, paddingHorizontal: 12, paddingTop: 8, gap: 8 },
   loadingPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -842,7 +836,7 @@ const styles = StyleSheet.create({
   siteName: { color: UI.cream, fontFamily: FONT.title, fontSize: 18, fontWeight: '700' },
   siteType: { color: UI.muted, fontSize: 14, marginTop: 2 },
   close: { color: UI.muted, fontSize: 18 },
-  recenter: { alignSelf: 'flex-end' },
+  controls: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
   card: { backgroundColor: UI.ink, borderRadius: RADIUS.card, borderWidth: 1, borderColor: UI.line, padding: 16, gap: 12 },
   cardText: { color: UI.text, fontSize: 15, lineHeight: 21 },
   cardActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
@@ -851,9 +845,9 @@ const styles = StyleSheet.create({
   cardSecondaryText: { color: UI.cream, fontSize: 16, fontWeight: '600' },
   error: { color: '#fff', backgroundColor: UI.ember, borderRadius: 8, padding: 8, fontSize: 13 },
   buttonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  // Small, just above the walk bar.
   attribution: {
-    marginBottom: 4,
+    flex: 1,
+    marginBottom: 6,
     fontSize: 9,
     color: 'rgba(255,255,255,0.75)',
     textShadowColor: 'rgba(0,0,0,0.6)',

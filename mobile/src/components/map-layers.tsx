@@ -99,9 +99,9 @@ function useDrift(on: boolean): boolean {
 
 /**
  * Marker auras: each kind of thing on the map gets its own light, so chests, lairs and mines
- * read apart at a glance. A chest glows in its cache's color and pulses quickly, a lair smolders
- * red with a danger ring and pulses slowly, a mine stands in gold light at the front of its base
- * and flies the player's flag once captured, as the castle stands in a ring of gold. The map
+ * read apart at a glance. A chest glows in its cache's color and pulses quickly, a lair pulses
+ * slowly with red light at the front of its base, a mine stands in gold light at the front of its
+ * base and flies the player's flag once captured, as the castle stands in a ring of gold. The map
  * tweens each pulse natively; JS only flips the target.
  */
 const CHEST_PULSE_MS = 1100;
@@ -684,8 +684,14 @@ const CAMP_ICONS = {
   'camp-raiders-defeated': require('@/assets/map/camp-raiders-defeated.png'),
   'camp-warband-defeated': require('@/assets/map/camp-warband-defeated.png'),
   'camp-stronghold-defeated': require('@/assets/map/camp-stronghold-defeated.png'),
+  'camp-raiders-glow': require('@/assets/map/camp-raiders-glow.png'),
+  'camp-warband-glow': require('@/assets/map/camp-warband-glow.png'),
+  'camp-stronghold-glow': require('@/assets/map/camp-stronghold-glow.png'),
   'march-army': require('@/assets/map/march-army.png'),
 };
+const CAMP_SIZE = ['interpolate', ['linear'], ['zoom'], 11, 0.5, 15, 0.85, 17, 1.1] as never;
+/** The glow's canvas reaches this far below the lair's (scripts/generate-map-paint.mjs), in dp. */
+const LAIR_GLOW_PAD = 8;
 
 export const CampsLayer = memo(function CampsLayer({
   data,
@@ -734,19 +740,20 @@ export const CampsLayer = memo(function CampsLayer({
             'circle-translate': middle,
           }}
         />
+        {/* Red light at the front of the lair's base, as gold lies under the mines. */}
         <Layer
-          type="circle"
-          id="camps-ring"
+          type="symbol"
+          id="camps-base-glow"
           filter={['!', ['get', 'defeated']]}
-          paint={{
-            'circle-radius': byZoom(size, 0.95),
-            'circle-color': '#000000',
-            'circle-opacity': 0,
-            'circle-stroke-color': LAIR_RED,
-            'circle-stroke-width': byZoom([[11, 1.5], [16, 2.5]]),
-            'circle-stroke-opacity': 0.85,
-            'circle-translate': middle,
+          layout={{
+            'icon-image': ['concat', ['get', 'icon'], '-glow'],
+            'icon-anchor': 'bottom',
+            'icon-offset': [0, 2 + LAIR_GLOW_PAD],
+            'icon-size': CAMP_SIZE,
+            'icon-allow-overlap': true,
+            'icon-ignore-placement': true,
           }}
+          paint={{ 'icon-opacity': beat ? 1 : 0.6, 'icon-opacity-transition': { duration: LAIR_PULSE_MS, delay: 0 } }}
         />
         <Layer
           type="symbol"
@@ -755,7 +762,7 @@ export const CampsLayer = memo(function CampsLayer({
             'icon-image': ['get', 'icon'],
             'icon-anchor': 'bottom',
             'icon-offset': [0, 2],
-            'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.5, 15, 0.85, 17, 1.1],
+            'icon-size': CAMP_SIZE,
             'icon-allow-overlap': true,
             'icon-ignore-placement': true,
             'text-field': ['get', 'label'],

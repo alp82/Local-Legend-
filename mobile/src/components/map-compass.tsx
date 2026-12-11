@@ -1,14 +1,12 @@
-// The map's compass, in the game's navy and gold: a rose whose red-gold needle always points north.
-// It turns as the map turns (the map's bearing, set straight on an Animated value so turning never
+// The map's compass, drawn by scripts/generate-hud-art.mjs: a gold ring that stays put, and in it
+// a dial whose star has a red point to the north. The dial turns as the map turns (the map's bearing, set straight on an Animated value so turning never
 // re-renders the map screen), and a tap turns the map back to north.
 
 import { forwardRef, useImperativeHandle, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Image, Pressable, StyleSheet } from 'react-native';
 
-import { UI } from './theme';
-
-const SIZE = 48;
-const NEEDLE = 15;
+/** Its size, in dp. */
+export const COMPASS_SIZE = 60;
 
 export type MapCompassRef = { setBearing: (bearing: number) => void };
 
@@ -25,62 +23,22 @@ export const MapCompass = forwardRef<MapCompassRef, { onPress: () => void }>(fun
       onPress={onPress}
       hitSlop={6}
       style={({ pressed }) => [styles.ring, pressed && styles.pressed]}>
-      <Animated.View style={[styles.rose, { transform: [{ rotate }] }]}>
-        {/* The four points: N, E, S, W as small gold ticks, N lettered. */}
-        <Text style={styles.north}>N</Text>
-        <View style={[styles.tick, styles.tickE]} />
-        <View style={[styles.tick, styles.tickS]} />
-        <View style={[styles.tick, styles.tickW]} />
-        {/* The needle: red-gold to the north, cream to the south. */}
-        <View style={styles.needleN} />
-        <View style={styles.needleS} />
-        <View style={styles.hub} />
-      </Animated.View>
+      <Animated.Image source={require('@/assets/hud/compass-rose.png')} style={[styles.layer, { transform: [{ rotate }] }]} />
+      <Image source={require('@/assets/hud/compass-ring.png')} style={styles.layer} />
     </Pressable>
   );
 });
 
 const styles = StyleSheet.create({
   ring: {
-    width: SIZE,
-    height: SIZE,
-    borderRadius: SIZE / 2,
-    backgroundColor: UI.panel,
-    borderWidth: 1.5,
-    borderColor: UI.goldLine,
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: COMPASS_SIZE,
+    height: COMPASS_SIZE,
+    borderRadius: COMPASS_SIZE / 2,
+    shadowColor: '#000',
+    shadowOpacity: 0.5,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 3 },
   },
-  pressed: { opacity: 0.75 },
-  rose: { width: SIZE - 6, height: SIZE - 6, alignItems: 'center', justifyContent: 'center' },
-  north: { position: 'absolute', top: -1, color: UI.goldText, fontSize: 10, fontWeight: '800' },
-  tick: { position: 'absolute', backgroundColor: UI.line, borderRadius: 1 },
-  tickE: { right: 2, width: 5, height: 2 },
-  tickW: { left: 2, width: 5, height: 2 },
-  tickS: { bottom: 2, width: 2, height: 5 },
-  needleN: {
-    position: 'absolute',
-    top: (SIZE - 6) / 2 - NEEDLE,
-    width: 0,
-    height: 0,
-    borderLeftWidth: 5,
-    borderRightWidth: 5,
-    borderBottomWidth: NEEDLE,
-    borderLeftColor: 'transparent',
-    borderRightColor: 'transparent',
-    borderBottomColor: UI.ember,
-  },
-  needleS: {
-    position: 'absolute',
-    top: (SIZE - 6) / 2,
-    width: 0,
-    height: 0,
-    borderLeftWidth: 5,
-    borderRightWidth: 5,
-    borderTopWidth: NEEDLE - 3,
-    borderLeftColor: 'transparent',
-    borderRightColor: 'transparent',
-    borderTopColor: UI.cream,
-  },
-  hub: { position: 'absolute', width: 6, height: 6, borderRadius: 3, backgroundColor: UI.gold },
+  pressed: { opacity: 0.8, transform: [{ scale: 0.95 }] },
+  layer: { position: 'absolute', left: 0, top: 0, width: COMPASS_SIZE, height: COMPASS_SIZE },
 });

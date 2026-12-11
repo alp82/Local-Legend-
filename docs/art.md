@@ -6,6 +6,7 @@ change a file in `UI Assets/`, run it from `mobile/`:
 
 ```bash
 node scripts/cut-ui-assets.mjs
+node scripts/cut-unit-art.mjs   # the units, see "Unit art"
 ```
 
 Only art the code uses ships in the app. Unused files in `mobile/assets/` cost nothing on phones.
@@ -38,7 +39,7 @@ code and the design document stay consistent.
 | Camp - Monster lair | **Mist camps**: one lair for every camp, bigger for bigger camps, grey once defeated | `map/camp-*` | Map, camp card, battle report |
 | Camp - Lair monsters | **The lairs' monsters**: Goblin Trickster, Rhino Brute, Storm Shaman, Stone Elder, cut as round portraits | `monsters/*` | Camp card |
 | Inside castle view (both mockups) | The reference for the interface style | `ui/tab-*`, `ui/ruler-portrait` | Tab bar, top bar |
-| Example - map screen | **The map screen's look**: the top bar, the stat chips and the walk bar; the walk button's shoe and the chips' footsteps, flag and Mist orb are cut from it | `ui/icon-shoe`, `ui/icon-steps`, `ui/icon-flag`, `ui/icon-mist` | Map screen |
+| Example - map screen | **The map screen's look**: the top bar, the stat chips and the walk bar; the chips' footsteps, flag and Mist orb are cut from it | `ui/icon-steps`, `ui/icon-flag`, `ui/icon-mist` | Map screen |
 | Example - deed earned | **The "Deed earned" card**: its laurel branch, ribbon (lettering painted out) and banners-and-mountains backdrop, each recolored for bronze, silver and gold by `scripts/generate-deed-art.mjs`, which also draws the light rays, glow, sparkle and gold leaf | `deeds/*` | Deeds screen |
 | Profile - background | **The Ruler screen's backdrop**: the castle, waterfalls and bridge, the hero standing on the stone terrace, low enough to clear a phone's camera | `heroes/*-banner` | Ruler screen |
 
@@ -160,7 +161,7 @@ script and run it again to repaint the tiles.
   Reduce Motion on, it all stands still. The medal is placed by the mockup's own layout, so the
   cut laurels and ribbon line up with the ring the app draws.
 - **The map screen's HUD** follows `Example - map screen.png`, with two changes asked for: the
-  walk bar's shoe is the button itself, on the bar's right (the mockup has it as a picture on the
+  walk bar's running shoe (`hud/running-shoe`, drawn by `scripts/generate-hud-art.mjs`) is the button itself, on the bar's right (the mockup has it as a picture on the
   left, beside a Go button), and there's no second shoe button over the map. The top bar on every
   main screen is the portrait over a panel with the Ruler's title and XP, and one strip for the
   five resources. Under it on the map: today's walk, the land held, and the Mist (tap to change).
@@ -224,33 +225,39 @@ hold however many rows there are (and at least to the bottom of the screen, so t
 reaches it), and the frame's bottom. Behind it is the template's own navy, so there's no seam.
 
 **Unit screen** (`Template - unit screen.png`, `mobile/src/components/unit-screen.tsx`): the
-portrait in its gold frame with the tier (I) on the frame's shield, the name with the unit's
-emblem on the crest beside it, the type on the gold ribbon, Attack and Defense, the garrison
+portrait filling its gold frame with the tier (I) on the frame's shield, the name with the unit's
+crest beside it, the type on the gold ribbon, Attack and Defense, the garrison
 power the unit gives you, its passive on the parchment (or its joke, for a unit without one), this
 week's recruits and when more arrive, a −/count/+/MAX stepper, and Recruit with its gold cost.
 Back sits above the frame. The template scales to the phone's width (or height, on short
 screens); a tall phone's extra height is shared out between its sections by stretching thin
-strips of the plain bands between them, so the frame always reaches the bottom. The frame's cut
-top corners are drawn over the portrait (`unit-frame-tl/tr`), so the picture never shows past
-them.
+strips of the plain bands between them, so the frame always reaches the bottom. The portrait
+fills the frame's whole opening, and the frame with its laurels and shield is drawn over it
+(`unit-frame`, clear inside). Attack, Defense and the garrison power keep their size whatever
+the phone's text size, as their painted boxes can't grow.
 
 
 ### Unit art
 
-`UI Assets/Unit - Pikeman.png`, `- Archer`, `- Knight`, `- Battlemage` and `- Angel` (tier 1, transparent
-backgrounds) are cut three ways by `mobile/scripts/cut-ui-assets.mjs`, each over the same dimmed
-sky and castles from the kingdom painting, so every unit looks alike everywhere:
+`UI Assets/Unit - Pikeman.png`, `- Archer`, `- Knight`, `- Battlemage` and `- Angel` are tier 1;
+`pikeman tier 2.png`, `archer`, `Knight`, `mage` and `angel tier 2.png` are tier 2. All have
+transparent backgrounds but the tier 2 Angel, which came on black: the script clears the black and
+repaints the light of its staff. `mobile/scripts/cut-unit-art.mjs` cuts each one four ways
+(`units/<unit>-*` for tier 1, `units/<unit>-2-*` for tier 2), the first three over the same sky and
+castles from the kingdom painting, so every unit looks alike everywhere:
 
-- **portrait** (head to waist): the unit screen's gold frame, above its laurels and shield;
+- **portrait** (as much of the figure as fills the frame): the unit screen's gold frame;
 - **thumb** (head and shoulders): the building screens' "Trained here" rows, in a gold frame;
 - **card** (wider): the picture on the unit's Army tab card, 12% brighter, as the card sits small
-  on dark navy.
+  on dark navy;
+- **crest**: the shield beside the unit's name, with its weapon or mount cut from its painting:
+  crossed pikes, a bow, the warhorse, the burning staff and the horn (tier 2: the halberd, the
+  gilded bow, the armored horse, the caged flame and the star staff).
 
-Each unit also has a gold **emblem** (`units/*-emblem`), drawn by the script: three pikes, a bow
-and arrow, a horseshoe, a flame and the dawn sun. It goes on the crest beside the unit's name;
-the tier (I) goes on the shield under its portrait.
+The game has no unit tiers yet, so the app only uses tier 1. The design document has them: the
+dwelling's level is the tier, and Tier II gives 1.5 times both stats.
 
-The crop boxes are in `UNIT_ART` in the script. The fifth unit line is the Angels, trained at the
+The crop boxes are in `UNITS` in the script. The fifth unit line is the Angels, trained at the
 Dawn Gate, as in the design document. The economy sheet called them Dragons (Dragon Roost) until
 the Angel art arrived; migration `20261201032900_angels.sql` renames any saved rows.
 
@@ -316,7 +323,8 @@ glance over the Mist and the land (`components/map-layers.tsx`):
 
 - **A chest** glows in its cache's color (gold supplies, blue crystal, pink gems) and pulses
   quickly, about once a second. Collected chests don't glow.
-- **A lair** smolders red under a red danger ring and pulses slowly, about every 2 seconds.
+- **A lair** has red light at the front of its base (`map/camp-*-glow`, from
+  `scripts/generate-map-paint.mjs`), like the mines' gold, and pulses slowly, about every 2 seconds.
   Defeated lairs don't.
 - **A mine** stands in gold light along the front of its base, like the castle's ring cut in
   half. On the player's land the light is steady and bright, and the mine flies the player's
@@ -330,8 +338,9 @@ The pulses are paint transitions the map runs natively; JS only flips the target
 
 ### Compass and zooming out
 
-A compass in the game's navy and gold sits at the top right of the map, under the buttons
-(`components/map-compass.tsx`). Its red-gold needle always points north, it turns as the map
+A compass in the game's navy and gold sits at the bottom right of the map, just above the walk bar
+(`components/map-compass.tsx`, drawn by `scripts/generate-hud-art.mjs`). Its star's red point
+always points north, it turns as the map
 turns, and a tap turns the map back to north.
 
 The map zooms out and pans freely. Zoomed out past the painting (zoom 14.5), the Legend map

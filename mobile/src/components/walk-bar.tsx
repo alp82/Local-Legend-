@@ -26,7 +26,7 @@ import type { Economy, WeekGoals } from '@/lib/economyApi';
 
 import { FONT, RADIUS, UI } from './theme';
 
-const ICON_SHOE = require('@/assets/ui/icon-shoe.png');
+const ICON_SHOE = require('@/assets/hud/running-shoe.png');
 const ICON_STEPS = require('@/assets/ui/icon-steps.png');
 const ICON_FLAG = require('@/assets/ui/icon-flag.png');
 const ICON_MIST = require('@/assets/ui/icon-mist.png');
@@ -336,7 +336,7 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   shoeOn: { backgroundColor: UI.ember, borderColor: UI.cream, shadowColor: UI.ember },
-  shoeIcon: { width: 46, height: 46 },
+  shoeIcon: { width: 62, height: 46 },
   stopBadge: {
     position: 'absolute',
     right: -4,

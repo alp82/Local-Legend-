@@ -4,6 +4,7 @@
 //     zoomed out past the painted Legend map (components/painted-land-layer.tsx)
 //   assets/map/home-castle-glow.png  a gold ring of light around the castle's base
 //   assets/map/<mine>-glow.png       the front half of that ring, for a mine's base
+//   assets/map/camp-<kind>-glow.png  red light at the front of a monster lair's base
 //   assets/map/<mine>-flag.png       a flag with the mine's resource, for a captured mine
 // Each glow and flag is drawn on the canvas of the art it goes with, grown by a margin, so the
 // map can draw it with the same size and anchor as the art (see GLOW_PAD in map-layers.tsx).
@@ -160,6 +161,8 @@ const TEXTURES = {
 
 const GOLD_CORE = [255, 240, 176];
 const GOLD = [255, 196, 70];
+const RED_CORE = [255, 150, 110];
+const RED = [240, 36, 22];
 
 /**
  * The art each glow goes with: its base as an ellipse (center and radii, in the art's pixels)
@@ -184,7 +187,7 @@ function canvasOf(art, a) {
   };
 }
 
-function glow(art, a) {
+function glow(art, a, [edge, hot] = [GOLD, GOLD_CORE]) {
   const c = canvasOf(art, a);
   const cx = a.cx + c.ox;
   const cy = a.cy + c.oy;
@@ -202,7 +205,7 @@ function glow(art, a) {
     const sin = d > 0 ? dy / d : 0;
     const w = a.front ? smoothstep(-0.35, 0.45, sin) : 0.75 + 0.25 * smoothstep(-0.6, 0.6, sin);
     const alpha = clamp01((core + halo + floor) * w);
-    const color = mix(GOLD, GOLD_CORE, clamp01(core * 1.2));
+    const color = mix(edge, hot, clamp01(core * 1.2));
     return [...color, alpha];
   });
 }
@@ -338,6 +341,24 @@ for (const [name, a] of Object.entries(ART)) {
   if (preview) {
     const bg = draw(shown.width, shown.height, (x, y) => [...TEXTURES['land-meadow']((x % TEX) / TEX, (y % TEX) / TEX)]);
     writeFileSync(join(root, '..', '.preview', `${base}.png`), writePng(overAt(bg, shown, 0, 0)));
+  }
+}
+// A lair's light, at 1x, 2x and 3x like its art: the canvas is the art's plus LAIR_PAD dp at the
+// sides and below (LAIR_GLOW_PAD in map-layers.tsx).
+const LAIR_PAD = 8;
+for (const [kind, dp] of Object.entries({ raiders: 42, warband: 50, stronghold: 58 })) {
+  const art = readPng(readFileSync(join(mapDir, `camp-${kind}@3x.png`)));
+  const k = art.width / 174;
+  const a = { cx: 86 * k, cy: 143 * k, rx: 88 * k, ry: 28 * k, pad: [LAIR_PAD * 3, LAIR_PAD * 3], front: true, anchor: 'bottom' };
+  const g = glow(art, a, [RED, RED_CORE]);
+  for (const scale of [1, 2, 3]) {
+    const suffix = scale === 1 ? '' : `@${scale}x`;
+    writeFileSync(join(mapDir, `camp-${kind}-glow${suffix}.png`), writePng(resize(g, (dp + 2 * LAIR_PAD) * scale, (dp + LAIR_PAD) * scale)));
+  }
+  if (preview) {
+    const shown = overAt(g, art, LAIR_PAD * 3, 0);
+    const bg = draw(shown.width, shown.height, (x, y) => [...TEXTURES['land-meadow']((x % TEX) / TEX, (y % TEX) / TEX)]);
+    writeFileSync(join(root, '..', '.preview', `camp-${kind}.png`), writePng(overAt(bg, shown, 0, 0)));
   }
 }
 console.log('ok');
