@@ -580,8 +580,8 @@ export const SitesLayer = memo(function SitesLayer({
 
 /**
  * Detour caches: the hidden chest, overgrown with ivy, glowing in the cache's color (gold supplies, blue crystal,
- * pink gems; scripts/cut-ui-assets.mjs) labeled with the time it adds, and a dashed line from the
- * usual route to it. Collected caches turn grey, fade and show a check mark. Caches always draw,
+ * pink gems; scripts/cut-ui-assets.mjs) with the time it adds on a dark tag under it (cache-tag,
+ * scripts/generate-map-paint.mjs), and a dashed line from the usual route to it. Collected caches turn grey, fade and show a check mark. Caches always draw,
  * at every zoom, above the sites.
  */
 const CACHE_ICONS = {
@@ -589,7 +589,17 @@ const CACHE_ICONS = {
   'cache-crystal': require('@/assets/map/cache-crystal.png'),
   'cache-gem': require('@/assets/map/cache-gem.png'),
   'cache-collected': require('@/assets/map/cache-collected.png'),
+  'cache-tag': require('@/assets/map/cache-tag.png'),
 };
+/** The tag's size at zoom 15 and up; smaller zoomed out, with the chest. */
+const TAG_SCALE: [number, number][] = [
+  [11, 0.75],
+  [15, 1],
+];
+/** How far below the spot the tag starts, and its height, in dp (cache-tag is 64 × 22). */
+const TAG_GAP = 4;
+const TAG_H = 22;
+const TAG_TEXT = 12;
 
 export const DetoursLayer = memo(function DetoursLayer({
   data,
@@ -644,25 +654,40 @@ export const DetoursLayer = memo(function DetoursLayer({
           filter={['==', ['get', 'kind'], 'offer']}
           layout={{
             'icon-image': ['get', 'icon'],
-            // The chest sits on the spot; the label goes under it.
+            // The chest sits on the spot; its tag goes under it.
             'icon-anchor': 'bottom',
             'icon-offset': [0, 2],
             'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.5, 15, 0.8, 17, 1],
             'icon-allow-overlap': true,
             'icon-ignore-placement': true,
+          }}
+          paint={{ 'icon-opacity': ['case', ['get', 'collected'], 0.7, 1] }}
+        />
+        <Layer
+          type="symbol"
+          id="detours-tag"
+          filter={['==', ['get', 'kind'], 'offer']}
+          layout={{
+            // The tag hangs TAG_GAP under the spot, with the time centered on it: both scale
+            // together, so the text's offset (in ems of its size) stays in the tag's middle.
+            'icon-image': 'cache-tag',
+            'icon-anchor': 'top',
+            'icon-offset': [0, TAG_GAP],
+            'icon-size': ['interpolate', ['linear'], ['zoom'], ...TAG_SCALE.flat()],
+            'icon-allow-overlap': true,
+            'icon-ignore-placement': true,
             'text-field': ['get', 'label'],
             'text-font': ['Noto Sans Bold'],
-            'text-size': 13,
-            'text-anchor': 'top',
-            'text-offset': [0, 0.4],
+            'text-size': ['interpolate', ['linear'], ['zoom'], ...TAG_SCALE.flatMap(([z, k]) => [z, TAG_TEXT * k])],
+            'text-anchor': 'center',
+            'text-offset': [0, (TAG_GAP + TAG_H / 2) / TAG_TEXT],
             'text-allow-overlap': true,
             'text-ignore-placement': true,
           }}
           paint={{
             'icon-opacity': ['case', ['get', 'collected'], 0.7, 1],
-            'text-color': INK,
-            'text-halo-color': '#ffffff',
-            'text-halo-width': 2,
+            'text-color': '#F6E7C1',
+            'text-opacity': ['case', ['get', 'collected'], 0.8, 1],
           }}
         />
       </GeoJSONSource>
