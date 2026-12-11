@@ -109,7 +109,8 @@ and loot:
   Pikemen, Archers and Battlemages, 8 km/h for Knights, 12 km/h for Angels.
   The march back takes as long. 800 m takes 12 minutes each way.
 - **The fight.** On arrival, the army's Attack (each unit's Attack times how
-  many go) against the camp's Defense. Attack ≥ Defense wins. A trap is the
+  many go, Tier II units at their own Attack: [Tiers](kingdom.md#tiers))
+  against the camp's Defense. Attack ≥ Defense wins. A trap is the
   exception: see [Scenarios](#scenarios).
   - **A win** pays the loot (Treasury caps apply) and defeats the camp. Each
     unit sent loses 0.25 × (Defense ÷ Attack)² of its number, at least 3% and

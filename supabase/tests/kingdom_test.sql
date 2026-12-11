@@ -308,7 +308,7 @@ select is(
 select pg_temp.set_zone(pg_temp.u(10), 'Europe/Warsaw');
 select pg_temp.give(pg_temp.u(10), 5000, 100, 100);
 select is(pg_temp.recruit(pg_temp.u(10), 1, 1001, '2026-11-10 12:00 Europe/Warsaw') - 'unit',
-  '{"ok": false, "reason": "needs_building", "building": "barracks", "required": 1}'::jsonb,
+  '{"ok": false, "reason": "needs_building", "building": "barracks", "required": 1, "tier": 1}'::jsonb,
   'Pikemen need a Barracks');
 -- Wednesday.
 select is(pg_temp.outcome(pg_temp.build(pg_temp.u(10), 'barracks', 1, 1002, '2026-11-11 12:00 Europe/Warsaw')), 'ok',
@@ -317,7 +317,7 @@ select is(pg_temp.pool(pg_temp.u(10), '2026-11-11 12:00 Europe/Warsaw'),
   '{"available": 14, "thisWeek": 14, "lastWeek": 0}'::jsonb,
   'The week the Barracks is built, its 14 weekly recruits appear at once');
 select is(pg_temp.recruit(pg_temp.u(10), 10, 1003, '2026-11-11 13:00 Europe/Warsaw'),
-  '{"ok": true, "duplicate": false, "unit": "pikeman", "count": 10, "garrison": 10,
+  '{"ok": true, "duplicate": false, "unit": "pikeman", "tier": 1, "count": 10, "garrison": 10,
     "cost": {"gold": 600, "wood": 0, "stone": 0, "crystal": 0, "gems": 0}}'::jsonb,
   'Recruiting 10 Pikemen costs 600 gold');
 -- 7,500 gold, plus two days of tax, minus 850 for the Barracks, is 7,250.

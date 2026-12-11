@@ -96,7 +96,7 @@ expects, and lists every problem with its cell. Common causes:
 | **Buildings**, **Building Costs** | `buildings`: unlock level, max level, and every level's cost, construction XP, and Keep and Ruler requirements |
 | **Building Effects** | `buildings.<id>.levels[n].effects` |
 | **Mines**, **Building Costs** | `mines.types` |
-| **Units** | `units` (the recruitment calculator is ignored) |
+| **Units** | `units` (the recruitment calculator is ignored); its "Tier II unit" table and named cell `Tier2_Stats` give `units.<id>.tier2` |
 | **Spells** | `spells` |
 | **Trading** | `trading.levels` |
 | **Deeds**, one row per tier, and its named cell `Deed_Day_km` | `deeds.list` and `deeds.walkingDayKm` |

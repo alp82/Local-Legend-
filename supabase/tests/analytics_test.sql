@@ -282,7 +282,7 @@ select is(private.recruit(pg_temp.u(4), 'pikeman', 2, pg_temp.id(403), '2026-11-
 select private.recruit(pg_temp.u(4), 'pikeman', 2, pg_temp.id(403), '2026-11-17 12:01 Europe/Warsaw');
 select is(pg_temp.events(pg_temp.u(4), 'units_recruited'), 1, 'A retried recruitment records no second event');
 select is((select (game_day, props) from public.analytics_events where user_id = pg_temp.u(4) and event = 'units_recruited'),
-  ('2026-11-17'::date, '{"unit": "pikeman", "count": 2}'::jsonb), 'units_recruited has the unit, count, and game day');
+  ('2026-11-17'::date, '{"unit": "pikeman", "tier": 1, "count": 2}'::jsonb), 'units_recruited has the unit, tier, count, and game day');
 
 -- ---------------------------------------------------------------------------
 -- Surges (a05). Step 5 calls private.record_surge_result.

@@ -30,11 +30,11 @@ import {
 } from '@/lib/army';
 import type { Army, Camp, CampKind, LairPossibility, Loot, SendResult } from '@/lib/armyApi';
 import { RESOURCE_IDS } from '@/lib/kingdom';
-import { rules, type UnitId } from '@/lib/rules.generated';
+import { TROOP_IDS, type TroopId, troopName, troopStats } from '@/lib/troops';
 
 import { LOOT } from './cache-card';
 import { UI } from './theme';
-import { UNIT_THUMBS } from './unit-screen';
+import { troopArt } from './unit-art';
 
 // Every camp is a monster lair (UI Assets/Camp - Monster lair.png); on the map its size tells
 // the kinds apart.
@@ -76,7 +76,7 @@ export function CampCard({
   onClose: () => void;
 }) {
   const garrison = army.garrison ?? {};
-  const available = (Object.keys(rules.units) as UnitId[]).filter((u) => (garrison[u] ?? 0) > 0);
+  const available = TROOP_IDS.filter((u) => (garrison[u] ?? 0) > 0);
   const [units, setUnits] = useState<Units>({});
   const [message, setMessage] = useState<string | null>(null);
   const out = army.march && army.march.status !== 'home' ? army.march : null;
@@ -273,27 +273,27 @@ function PossibilityRow({ p, outcome }: { p: LairPossibility; outcome: LairPrevi
   );
 }
 
-/** One row per unit in the garrison: its picture, Attack, how many are home, and −, count, +, All. */
+/** One row per troop in the garrison (each unit's tiers apart): its picture, Attack, how many are home, and −, count, +, All. */
 export function UnitRows({ garrison, units, onChange }: { garrison: Units; units: Units; onChange: (next: (prev: Units) => Units) => void }) {
-  const available = (Object.keys(rules.units) as UnitId[]).filter((u) => (garrison[u] ?? 0) > 0);
-  const set = (u: UnitId, n: number) => onChange((s) => ({ ...s, [u]: Math.max(0, Math.min(garrison[u] ?? 0, n)) }));
+  const available = TROOP_IDS.filter((u) => (garrison[u] ?? 0) > 0);
+  const set = (u: TroopId, n: number) => onChange((s) => ({ ...s, [u]: Math.max(0, Math.min(garrison[u] ?? 0, n)) }));
   return (
     <>
       {available.map((u) => {
         const n = units[u] ?? 0;
         return (
           <View key={u} style={styles.unitRow}>
-            {UNIT_THUMBS[u] ? <Image source={UNIT_THUMBS[u]} style={styles.thumb} /> : <View style={styles.thumb} />}
+            <Image source={troopArt(u).thumb} style={styles.thumb} />
             <View style={styles.flex}>
-              <Text style={styles.unitName}>{rules.units[u].name}</Text>
-              <Text style={styles.unitNote}>{`⚔ ${rules.units[u].attack} each · ${garrison[u]} at home`}</Text>
+              <Text style={styles.unitName}>{troopName(u)}</Text>
+              <Text style={styles.unitNote}>{`⚔ ${troopStats(u).attack} each · ${garrison[u]} at home`}</Text>
             </View>
-            <Step label="−" a11y={`Fewer ${rules.units[u].name}`} onPress={() => set(u, n - 1)} />
-            <Text style={styles.count} accessibilityLabel={`${n} ${rules.units[u].name} to send`}>
+            <Step label="−" a11y={`Fewer ${troopName(u, 2)}`} onPress={() => set(u, n - 1)} />
+            <Text style={styles.count} accessibilityLabel={`${n} ${troopName(u, n)} to send`}>
               {n}
             </Text>
-            <Step label="+" a11y={`More ${rules.units[u].name}`} onPress={() => set(u, n + 1)} />
-            <Step label="All" a11y={`All ${rules.units[u].name}`} onPress={() => set(u, garrison[u] ?? 0)} wide />
+            <Step label="+" a11y={`More ${troopName(u, 2)}`} onPress={() => set(u, n + 1)} />
+            <Step label="All" a11y={`All ${troopName(u, 2)}`} onPress={() => set(u, garrison[u] ?? 0)} wide />
           </View>
         );
       })}

@@ -996,7 +996,7 @@ export type Database = {
       record_app_open: { Args: { p_open_id: string; p_time_zone?: string }; Returns: Json };
       remove_beacon: { Args: { p_id: number }; Returns: Json };
       recruit_units: {
-        Args: { p_count: number; p_request_id: string; p_unit: string };
+        Args: { p_count: number; p_request_id: string; p_tier?: number; p_unit: string };
         Returns: Json;
       };
       request_legend_map_tiles: { Args: { p_tiles: Json; p_visible?: number }; Returns: Json };
@@ -1012,6 +1012,7 @@ export type Database = {
         Returns: Json;
       };
       upgrade_mine: { Args: { p_level: number; p_request_id: string; p_site: string }; Returns: Json };
+      upgrade_units: { Args: { p_count: number; p_request_id: string; p_unit: string }; Returns: Json };
     };
     Enums: {
       [_ in never]: never;

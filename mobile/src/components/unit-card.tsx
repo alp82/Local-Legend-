@@ -1,23 +1,17 @@
 // A unit's card in the Army tab. Every unit gets the same frame, drawn in code: its picture (cut
-// by scripts/cut-unit-art.mjs) with how many you own in the corner, the name on a ribbon, the
-// type, Attack and Defense, and a footer line saying whether you can recruit it and, if not,
-// what unlocks it. Tapping the card opens the unit's screen (components/unit-screen.tsx).
+// by scripts/cut-unit-art.mjs) at the tier it recruits at, with how many you own in the corner and
+// the tier on a pip, the name on a ribbon, the type, that tier's Attack and Defense, and a footer
+// line saying whether you can recruit or upgrade it and, if not, what unlocks it. Tapping the card
+// opens the unit's screen (components/unit-screen.tsx). Once Tier II opens, the card repaints.
 
 import { Image, type ImageSourcePropType, StyleSheet, Text, View } from 'react-native';
 
-import { rules, type UnitId } from '@/lib/rules.generated';
+import type { UnitId } from '@/lib/rules.generated';
+import { type Tier, tierNumeral, troopId, troopName, troopStats } from '@/lib/troops';
 import { UNIT_INFO } from '@/lib/units';
 
 import { UI } from './theme';
-
-/** The unit's picture for its card. */
-const CARD_PICTURES: Partial<Record<UnitId, ImageSourcePropType>> = {
-  pikeman: require('@/assets/units/pikeman-card.jpg'),
-  archer: require('@/assets/units/archer-card.jpg'),
-  knight: require('@/assets/units/knight-card.jpg'),
-  battlemage: require('@/assets/units/battlemage-card.jpg'),
-  angel: require('@/assets/units/angel-card.jpg'),
-};
+import { unitArt } from './unit-art';
 /** The card pictures' shape (180 × 133). */
 const PICTURE_RATIO = 133 / 180;
 
@@ -38,10 +32,10 @@ export type CardFooter = { text: string; tone: 'ready' | 'idle' | 'locked'; read
 const CREAM = UI.cream;
 const GOLD = UI.goldText;
 
-export function UnitCard({ unit, owned, footer, width }: { unit: UnitId; owned: number; footer: CardFooter; width: number }) {
-  const u = rules.units[unit];
+export function UnitCard({ unit, tier, owned, footer, width }: { unit: UnitId; tier: Tier; owned: number; footer: CardFooter; width: number }) {
+  const u = { name: troopName(troopId(unit, tier)), ...troopStats(troopId(unit, tier)) };
   const info = UNIT_INFO[unit];
-  const picture = CARD_PICTURES[unit];
+  const picture = unitArt(unit, tier).card;
   const inner = width - 2 * (BORDER + PAD);
   const locked = footer.tone === 'locked';
   const ready = footer.tone === 'ready';
@@ -50,13 +44,12 @@ export function UnitCard({ unit, owned, footer, width }: { unit: UnitId; owned: 
     <View
       style={[styles.card, ready && styles.cardReady, locked && styles.cardLocked, { width }]}
       accessible
-      accessibilityLabel={`${u.name}, ${info.type}. Attack ${u.attack}, defense ${u.defense}. You own ${owned}. ${footer.text}.`}>
+      accessibilityLabel={`${u.name}, ${info.type}, tier ${tierNumeral(tier)}. Attack ${u.attack}, defense ${u.defense}. You own ${owned}. ${footer.text}.`}>
       <View style={[styles.picture, { width: inner, height: inner * PICTURE_RATIO }]}>
-        {picture ? (
-          <Image source={picture} style={[styles.fill, locked && styles.dimmed]} resizeMode="cover" />
-        ) : (
-          <Text style={{ fontSize: inner * 0.4 }}>{PLAIN_GLYPH[unit]}</Text>
-        )}
+        <Image source={picture} style={[styles.fill, locked && styles.dimmed]} resizeMode="cover" />
+        <View style={[styles.tierPip, tier === 2 && styles.tierPipTwo]}>
+          <Text style={styles.tierText}>{tierNumeral(tier)}</Text>
+        </View>
         {locked && (
           <View style={styles.lockVeil}>
             <View style={styles.lockBadge}>
@@ -171,6 +164,23 @@ const styles = StyleSheet.create({
     borderColor: UI.line,
   },
   ownedText: { color: CREAM, fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  // The tier, like the shield on the unit screen's frame.
+  tierPip: {
+    position: 'absolute',
+    right: 5,
+    top: 5,
+    minWidth: 26,
+    height: 22,
+    paddingHorizontal: 5,
+    borderRadius: 11,
+    backgroundColor: UI.panel,
+    borderWidth: 1,
+    borderColor: UI.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tierPipTwo: { borderColor: UI.gold, backgroundColor: UI.raised },
+  tierText: { color: GOLD, fontSize: 12, fontWeight: '800', letterSpacing: 0.5 },
   ribbon: {
     alignSelf: 'stretch',
     marginTop: 8,

@@ -3,7 +3,8 @@
 // every spend; the app previews costs from the rules and shows what the server
 // returns.
 // Server side: supabase/migrations/*_kingdom.sql (get_kingdom, build_building,
-// recruit_units) and *_mist_surge.sql (the surge in get_kingdom, set_rest).
+// recruit_units), *_mist_surge.sql (the surge in get_kingdom, set_rest) and
+// *_unit_tiers.sql (recruit_units' tier, upgrade_units).
 // docs/kingdom.md and docs/mist.md have the rules.
 
 import { randomUUID } from 'expo-crypto';
@@ -15,6 +16,7 @@ import type { BuildingId, Resources, UnitId } from './rules.generated';
 import type { Army } from './armyApi';
 import type { Scouts } from './scoutsApi';
 import type { Rest, Surge } from './surge';
+import type { Tier, Troops } from './troops';
 import { supabase, supabaseConfigError } from './supabase';
 
 /** The buildings on the kingdom screen, in screen order: every building in the rules. */
@@ -62,7 +64,8 @@ export type Kingdom = {
   nextBuildAt: string | null;
   /** Treasury storage caps, or null without a Treasury. */
   caps: { goldCap: number; woodCap: number; stoneCap: number } | null;
-  garrison: Partial<Record<UnitId, number>>;
+  /** Units at home, each tier on its own ('pikeman', 'pikeman-2'). A unit's id can be there with 0. */
+  garrison: Troops;
   /** This week's recruits per recruitable unit. */
   recruits: Partial<Record<RecruitableUnit, RecruitPool>>;
   /** When the next week's recruits appear (ISO time): Monday at 4 a.m. local. */
@@ -84,12 +87,27 @@ export type BuildResult = { building: PlotId; economy: Economy; kingdom: Kingdom
 
 export type RecruitFailure =
   | { reason: 'needs_building'; building: string; required: number }
+  | { reason: 'ruler_level'; required: number; current: number }
   | { reason: 'not_enough_recruits'; available: number }
   | { reason: 'not_enough'; count: number; missing: Partial<Resources> };
 
-export type RecruitResult = { unit: RecruitableUnit; economy: Economy; kingdom: Kingdom } & (
+/** `tier` is missing from recruitments made before tiers (a retry returns the first result). */
+export type RecruitResult = { unit: RecruitableUnit; tier?: Tier; economy: Economy; kingdom: Kingdom } & (
+  /** garrison: the units of this tier there now. */
   | { ok: true; duplicate: boolean; count: number; cost: Resources; garrison: number }
   | ({ ok: false } & RecruitFailure)
+);
+
+export type UpgradeFailure =
+  | { reason: 'needs_building'; building: string; required: number }
+  | { reason: 'ruler_level'; required: number; current: number }
+  | { reason: 'not_enough_units'; available: number }
+  | { reason: 'not_enough'; count: number; missing: Partial<Resources> };
+
+export type UpgradeResult = { unit: RecruitableUnit; economy: Economy; kingdom: Kingdom } & (
+  /** garrison: the unit's Tier II units there now. */
+  | { ok: true; duplicate: boolean; count: number; cost: Resources; garrison: number }
+  | ({ ok: false } & UpgradeFailure)
 );
 
 /** Loads the economy and the kingdom, after sending the device's time zone and paying any Keep tax due. */
@@ -119,17 +137,31 @@ export async function buildBuilding(building: PlotId, level: number): Promise<Bu
   });
 }
 
-/** Recruits `count` of `unit`, with one request id across retries like `buildBuilding`. */
-export async function recruitUnits(unit: RecruitableUnit, count: number): Promise<RecruitResult> {
+/**
+ * Recruits `count` of `unit` at `tier`, at that tier's price, with one request id across retries
+ * like `buildBuilding`. The server refuses Tier II until it's open.
+ */
+export async function recruitUnits(unit: RecruitableUnit, count: number, tier: Tier = 1): Promise<RecruitResult> {
   const requestId = randomUUID();
   return withRetries(async () => {
     const { data, error } = await client().rpc('recruit_units', {
       p_unit: unit,
       p_count: count,
       p_request_id: requestId,
+      p_tier: tier,
     });
     if (error) throw error;
     return data as RecruitResult;
+  });
+}
+
+/** Upgrades `count` Tier I units of `unit` at home to Tier II, for the difference in price, with one request id across retries. */
+export async function upgradeUnits(unit: RecruitableUnit, count: number): Promise<UpgradeResult> {
+  const requestId = randomUUID();
+  return withRetries(async () => {
+    const { data, error } = await client().rpc('upgrade_units', { p_unit: unit, p_count: count, p_request_id: requestId });
+    if (error) throw error;
+    return data as UpgradeResult;
   });
 }
 

@@ -4,7 +4,7 @@
 // with the settings the server sends. The server fights the real battle.
 
 import type { ArmyRules, Camp, CampKind, LairPossibility, LairScenario, March } from './armyApi';
-import { rules, type UnitId } from './rules.generated';
+import { troopName, type Troops, troopsTotal, unitOf, type TroopId } from './troops';
 
 export const CAMP_NAMES: Record<CampKind, string> = {
   raiders: 'Mist raiders',
@@ -93,11 +93,12 @@ export function campPlace(camp: Pick<Camp, 'name' | 'spotKind'>): string {
   return SPOT_PLACES[camp.spotKind ?? ''] ?? 'in the Mist';
 }
 
-export type Units = Partial<Record<UnitId, number>>;
+/** How many of each troop (each unit's tiers apart) go, fall or come home. */
+export type Units = Troops;
 
-/** The army's Attack: each unit's Attack times how many go. */
+/** The army's Attack: each troop's Attack (its tier's) times how many go. */
 export function attackOf(units: Units): number {
-  return (Object.keys(units) as UnitId[]).reduce((sum, u) => sum + (units[u] ?? 0) * rules.units[u].attack, 0);
+  return troopsTotal(units, (s) => s.attack);
 }
 
 export function unitCount(units: Units): number {
@@ -106,7 +107,7 @@ export function unitCount(units: Units): number {
 
 /** Minutes to march `distanceM` one way, at the slowest sent unit's speed; null with no units. */
 export function marchMinutes(units: Units, distanceM: number, army: ArmyRules): number | null {
-  const speeds = (Object.keys(units) as UnitId[]).filter((u) => (units[u] ?? 0) > 0).map((u) => army.unitSpeedKmh[u] ?? 4);
+  const speeds = (Object.keys(units) as TroopId[]).filter((u) => (units[u] ?? 0) > 0).map((u) => army.unitSpeedKmh[unitOf(u)] ?? 4);
   if (speeds.length === 0) return null;
   return Math.round(distanceM / ((Math.min(...speeds) * (1 + (army.speedBonus ?? 0)) * 1000) / 60));
 }
@@ -121,9 +122,9 @@ export function previewBattle(units: Units, defense: number, army: ArmyRules, le
     ? Math.min(army.winLossMax, Math.max(army.winLossMin, army.winLossScale * (defense / Math.max(attack, 1)) ** 2))
     : army.defeatLoss;
   const lost: Units = {};
-  for (const u of Object.keys(units) as UnitId[]) {
+  for (const u of Object.keys(units) as TroopId[]) {
     const n = units[u] ?? 0;
-    if (n > 0) lost[u] = army.neverLost.includes(u) ? 0 : Math.floor(n * lossShare);
+    if (n > 0) lost[u] = army.neverLost.includes(unitOf(u)) ? 0 : Math.floor(n * lossShare);
   }
   return { won, attack, lossShare, lost };
 }
@@ -139,7 +140,7 @@ export function previewLair(units: Units, possible: LairPossibility[], army: Arm
     if (p.scenario !== 'trap') return { ...previewBattle(units, p.defense, army, led), scenario: p.scenario, trap: false };
     const lossShare = army.trapLoss ?? 0.5;
     const lost: Units = {};
-    for (const u of Object.keys(units) as UnitId[]) {
+    for (const u of Object.keys(units) as TroopId[]) {
       const n = units[u] ?? 0;
       if (n > 0) lost[u] = Math.floor(n * lossShare);
     }
@@ -166,15 +167,11 @@ export function marchPhase(march: March, now: number): MarchPhase {
   return { status: 'returning', along: Math.max(0, 1 - (now - t1) / Math.max(1, t2 - t1)), until: march.returnAt };
 }
 
-/** "12 Pikemen and 5 Archers". */
+/** "12 Pikemen II and 5 Archers". */
 export function unitsText(units: Units): string {
-  const parts = (Object.keys(units) as UnitId[])
+  const parts = (Object.keys(units) as TroopId[])
     .filter((u) => (units[u] ?? 0) > 0)
-    .map((u) => {
-      const n = units[u] ?? 0;
-      const name = rules.units[u].name;
-      return `${n} ${n === 1 ? name : name.endsWith('man') ? `${name.slice(0, -3)}men` : `${name}s`}`;
-    });
+    .map((u) => `${units[u]} ${troopName(u, units[u])}`);
   if (parts.length <= 1) return parts[0] ?? 'no units';
   return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 }
@@ -249,9 +246,9 @@ export type ReclaimVerdict = { enough: boolean; attack: number; lost: Units };
 export function previewReclaimMarch(units: Units, required: number, army: ArmyRules): ReclaimVerdict {
   const attack = attackOf(units);
   const lost: Units = {};
-  for (const u of Object.keys(units) as UnitId[]) {
+  for (const u of Object.keys(units) as TroopId[]) {
     const n = units[u] ?? 0;
-    if (n > 0) lost[u] = army.neverLost.includes(u) ? 0 : Math.floor(n * army.reclaimLoss);
+    if (n > 0) lost[u] = army.neverLost.includes(unitOf(u)) ? 0 : Math.floor(n * army.reclaimLoss);
   }
   return { enough: attack > 0 && attack >= required, attack, lost };
 }

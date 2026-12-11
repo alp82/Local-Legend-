@@ -1,26 +1,29 @@
 // A unit's screen, on the painted template (UI Assets/Template - unit screen.png, 941 × 1672):
-// the portrait filling its gold frame with the unit's tier (I) on the frame's shield, the name with
-// the unit's crest beside it, the type, Attack and Defense, your garrison power from this
-// unit, its passive (or a joke) on the parchment, this week's recruits, a count stepper and Recruit.
+// the portrait filling its gold frame with the tier it recruits at (I, or II once its building and
+// the Ruler are high enough) on the frame's shield, the name with the unit's crest beside it, the
+// type, that tier's Attack and Defense, your garrison power from both tiers, its passive (or a joke)
+// on the parchment, this week's recruits, a count stepper and Recruit. Once Tier II is open and Tier I
+// units are home, the row beside the recruits switches the stepper and button to upgrading them.
 // Every slot is placed in the template's pixels. The template scales to the phone's width, or its
 // height on short screens; on a tall phone the extra height is shared out between its sections, by
 // stretching thin strips of the plain bands between them (scripts/cut-ui-assets.mjs), so the frame
 // always reaches the bottom.
 // It's a plain overlay (not a Modal), so it can open on top of a building's screen.
-// The one place units are recruited: their building's screen and the Army tab open it.
+// The one place units are recruited and upgraded: their building's screen and the Army tab open it.
 
 import { useState } from 'react';
 import { Image, type ImageSourcePropType, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { timeOf } from '@/lib/format';
-import { affordableUnits, formatResources, shortfall, unitCost } from '@/lib/kingdom';
+import { affordableUnits, affordableUpgrades, formatResources, shortfall, unitCost, upgradeCost } from '@/lib/kingdom';
 import type { KingdomState, RecruitableUnit } from '@/lib/kingdomApi';
 import { rules, type UnitId } from '@/lib/rules.generated';
-import { garrisonOf, isRecruitable, UNIT_INFO, unitPlural, unitStatus } from '@/lib/units';
+import { openTier, type Tier, tier2NeedsText, tierNumeral, troopId, troopName, troopStats } from '@/lib/troops';
+import { garrisonAt, isRecruitable, UNIT_INFO, unitStatus } from '@/lib/units';
 
 import { FONT, UI } from './theme';
-import { PLAIN_GLYPH } from './unit-card';
+import { unitArt } from './unit-art';
 
 const TEMPLATE = {
   /** Down to the closing ornament. */
@@ -49,34 +52,6 @@ const NAVY = UI.night;
 const INK = '#3D2B1F';
 const CREAM = UI.cream;
 const SERIF = FONT.title;
-const TIER = 'I';
-
-/**
- * Unit art cut from the paintings by scripts/cut-unit-art.mjs (portrait, thumb, card, crest). Tier 2
- * is cut too, as <unit>-2-*, for when the game has tiers.
- */
-export const UNIT_PORTRAITS: Partial<Record<UnitId, ImageSourcePropType>> = {
-  pikeman: require('@/assets/units/pikeman-portrait.jpg'),
-  archer: require('@/assets/units/archer-portrait.jpg'),
-  knight: require('@/assets/units/knight-portrait.jpg'),
-  battlemage: require('@/assets/units/battlemage-portrait.jpg'),
-  angel: require('@/assets/units/angel-portrait.jpg'),
-};
-/** The crest beside the name: the unit's weapon or mount on a shield. */
-const UNIT_CRESTS: Record<UnitId, ImageSourcePropType> = {
-  pikeman: require('@/assets/units/pikeman-crest.png'),
-  archer: require('@/assets/units/archer-crest.png'),
-  knight: require('@/assets/units/knight-crest.png'),
-  battlemage: require('@/assets/units/battlemage-crest.png'),
-  angel: require('@/assets/units/angel-crest.png'),
-};
-export const UNIT_THUMBS: Partial<Record<UnitId, ImageSourcePropType>> = {
-  pikeman: require('@/assets/units/pikeman-thumb.jpg'),
-  archer: require('@/assets/units/archer-thumb.jpg'),
-  knight: require('@/assets/units/knight-thumb.jpg'),
-  battlemage: require('@/assets/units/battlemage-thumb.jpg'),
-  angel: require('@/assets/units/angel-thumb.jpg'),
-};
 
 const ICONS = {
   swords: require('@/assets/ui/icon-swords.png'),
@@ -120,13 +95,16 @@ export function UnitScreen({
   state,
   busy,
   onRecruit,
+  onUpgrade,
   onClose,
 }: {
   unit: UnitId;
   state: KingdomState;
   busy: boolean;
-  /** Recruits and resolves with a line to show, or null on error. */
-  onRecruit: (unit: RecruitableUnit, count: number) => Promise<string | null>;
+  /** Recruits at a tier and resolves with a line to show, or null on error. */
+  onRecruit: (unit: RecruitableUnit, count: number, tier: Tier) => Promise<string | null>;
+  /** Upgrades Tier I units to Tier II and resolves with a line to show, or null on error. */
+  onUpgrade: (unit: RecruitableUnit, count: number) => Promise<string | null>;
   onClose: () => void;
 }) {
   const win = useWindowDimensions();
@@ -134,6 +112,7 @@ export function UnitScreen({
   const [size, setSize] = useState({ width: win.width, height: win.height });
   const [count, setCount] = useState(1);
   const [message, setMessage] = useState<string | null>(null);
+  const [wantUpgrade, setWantUpgrade] = useState(false);
 
   // Scale to the width, or to the height on short screens; the frame starts below the Back bar.
   const barH = insets.top + 52;
@@ -154,24 +133,49 @@ export function UnitScreen({
   const u = rules.units[unit];
   const info = UNIT_INFO[unit];
   const k = state.kingdom;
-  const owned = garrisonOf(unit, k);
+  // The tier new recruits arrive at, and its numbers and art.
+  const tier = openTier(unit, k.buildings, state.rulerLevel);
+  const stats = troopStats(troopId(unit, tier));
+  const art = unitArt(unit, tier);
+  const owned1 = garrisonAt(unit, 1, k);
+  const owned2 = garrisonAt(unit, 2, k);
   const status = unitStatus(unit, k);
   const ready = status.kind === 'ready' && isRecruitable(unit);
   const pool = isRecruitable(unit) ? (k.recruits[unit] ?? { lastWeek: 0, thisWeek: 0, available: 0 }) : null;
-  const canRecruit = ready && isRecruitable(unit) ? affordableUnits(unit, k, state.resources) : 0;
-  const n = Math.max(1, Math.min(count, Math.max(1, canRecruit)));
-  const blocked = busy || canRecruit < 1;
+  // Tier I units at home once Tier II is open: the row beside the recruits switches to upgrading them.
+  const upgradable = tier === 2 ? owned1 : 0;
+  const upgrading = wantUpgrade && upgradable > 0 && ready;
+  const canRecruit = ready && isRecruitable(unit) ? affordableUnits(unit, k, state.resources, tier) : 0;
+  const canUpgrade = ready ? affordableUpgrades(unit, k, state.resources, tier) : 0;
+  const most = upgrading ? canUpgrade : canRecruit;
+  const n = Math.max(1, Math.min(count, Math.max(1, most)));
+  const blocked = busy || most < 1;
+  const name = troopName(troopId(unit, tier));
 
   let why: string | null = null;
   if (status.kind === 'locked') why = `Build the ${status.building} (level ${status.level}) to recruit them.`;
-  else if (pool && pool.available < 1) why = `No recruits left this week. More arrive ${timeOf(k.nextRecruitsAt)}.`;
+  else if (upgrading) {
+    const missing = canUpgrade < 1 ? shortfall(state.resources, upgradeCost(unit, 1)) : null;
+    if (missing) why = `Missing ${formatResources(missing)} to upgrade one ${u.name}.`;
+  } else if (pool && pool.available < 1) why = `No recruits left this week. More arrive ${timeOf(k.nextRecruitsAt)}.`;
   else if (canRecruit < 1) {
-    const missing = shortfall(state.resources, unitCost(unit, 1));
-    if (missing) why = `Missing ${formatResources(missing)} to recruit one ${u.name}.`;
+    const missing = shortfall(state.resources, unitCost(unit, 1, tier));
+    if (missing) why = `Missing ${formatResources(missing)} to recruit one ${name}.`;
   }
+  // While Tier I recruits, what Tier II needs.
+  const next = ready ? tier2NeedsText(unit, k.buildings, state.rulerLevel) : null;
 
-  const portrait = UNIT_PORTRAITS[unit];
-  const cost = unitCost(unit, n);
+  const cost = upgrading ? upgradeCost(unit, n) : unitCost(unit, n, tier);
+  const power = owned1 * u.power + owned2 * u.tier2.power;
+  const powerSub =
+    owned1 > 0 && owned2 > 0
+      ? `${fmt.format(owned2)} II × ${u.tier2.power} + ${fmt.format(owned1)} I × ${u.power}`
+      : `${fmt.format(owned1 + owned2)} ${troopName(troopId(unit, owned2 > 0 ? 2 : 1), owned1 + owned2)} × ${owned2 > 0 ? u.tier2.power : u.power}`;
+  const switchMode = (up: boolean) => {
+    setWantUpgrade(up);
+    setCount(1);
+    setMessage(null);
+  };
 
   return (
     <View
@@ -197,41 +201,27 @@ export function UnitScreen({
           />
         ))}
 
-      {portrait ? (
-        <Image source={portrait} style={at(SLOTS.portrait)} resizeMode="cover" />
-      ) : (
-        <View style={[at(SLOTS.portrait), styles.center]}>
-          <Text style={{ fontSize: f(150) }}>{PLAIN_GLYPH[unit]}</Text>
-          <Text style={[styles.soon, { fontSize: f(26) }]}>Portrait coming soon</Text>
-        </View>
-      )}
+      <Image source={art.portrait} style={at(SLOTS.portrait)} resizeMode="cover" />
       <Image source={TEMPLATE.frame} style={at(SLOTS.frame)} />
 
       {/* The tier on the portrait's shield, like a rank; the unit's crest beside its name. */}
-      <View style={[at(SLOTS.portraitShield), styles.center, { paddingBottom: 6 * s }]} accessible accessibilityLabel={`Tier ${TIER}`}>
-        <Text style={[styles.tier, { fontSize: f(40) }]}>{TIER}</Text>
+      <View style={[at(SLOTS.portraitShield), styles.center, { paddingBottom: 6 * s }]} accessible accessibilityLabel={`Tier ${tierNumeral(tier)}`}>
+        <Text style={[styles.tier, { fontSize: f(tier === 2 ? 34 : 40) }]}>{tierNumeral(tier)}</Text>
       </View>
-      <Image source={UNIT_CRESTS[unit]} style={at(SLOTS.crest)} accessible accessibilityLabel={`${info.type} crest`} />
+      <Image source={art.crest} style={at(SLOTS.crest)} accessible accessibilityLabel={`${info.type} crest`} />
 
       <View style={[at(SLOTS.name), styles.left]} accessibilityRole="header">
-        <Text style={[styles.name, { fontSize: f(Math.min(58, (58 * 8) / Math.max(8, u.name.length))) }]} numberOfLines={1} adjustsFontSizeToFit>
-          {u.name}
+        <Text style={[styles.name, { fontSize: f(Math.min(58, (58 * 8) / Math.max(8, name.length))) }]} numberOfLines={1} adjustsFontSizeToFit>
+          {name}
         </Text>
       </View>
       <View style={[at(SLOTS.ribbon), styles.center]}>
         <Text style={[styles.ribbon, { fontSize: f(30) }]}>{info.type.toUpperCase()}</Text>
       </View>
 
-      <Stat box={at(SLOTS.left)} icon={ICONS.swords} label="Attack" value={String(u.attack)} s={s} />
-      <Stat box={at(SLOTS.right)} icon={ICONS.shield} label="Defense" value={String(u.defense)} s={s} />
-      <Stat
-        box={at(SLOTS.wide)}
-        icon={ICONS.castle}
-        label="Garrison power"
-        value={fmt.format(owned * u.power)}
-        sub={`${fmt.format(owned)} ${owned === 1 ? u.name : unitPlural(unit)} × ${u.power}`}
-        s={s}
-      />
+      <Stat box={at(SLOTS.left)} icon={ICONS.swords} label="Attack" value={String(stats.attack)} s={s} />
+      <Stat box={at(SLOTS.right)} icon={ICONS.shield} label="Defense" value={String(stats.defense)} s={s} />
+      <Stat box={at(SLOTS.wide)} icon={ICONS.castle} label="Garrison power" value={fmt.format(power)} sub={powerSub} s={s} />
 
       {/* One line on the parchment: the passive if the unit has one, its joke otherwise. */}
       <View style={[at(SLOTS.parchment), styles.center, { paddingHorizontal: 34 * s }]}>
@@ -248,24 +238,42 @@ export function UnitScreen({
       <View style={[at(SLOTS.rowL), styles.row, { paddingLeft: 86 * s, paddingRight: 16 * s }]}>
         <Image source={ICONS.calendar} style={[styles.rowIcon, { left: 18 * s, width: 56 * s, height: 56 * s }]} />
         <Text style={[styles.rowText, { fontSize: f(28) }]} numberOfLines={2}>
-          {pool ? `${pool.available} ready to recruit this week` : `${u.recruitsPerWeek} a week, once it can be recruited`}
+          {upgrading
+            ? `${owned1} ${troopName(unit, owned1)} at home · ${formatResources(upgradeCost(unit, 1))} each to upgrade`
+            : pool
+              ? `${pool.available} ready to recruit this week${upgradable > 0 ? `, more ${timeOf(k.nextRecruitsAt)}` : ''}`
+              : `${u.recruitsPerWeek} a week, once it can be recruited`}
         </Text>
       </View>
-      <View style={[at(SLOTS.rowR), styles.row, { paddingLeft: 70 * s, paddingRight: 12 * s }]}>
-        <Image source={ICONS.hourglass} style={[styles.rowIcon, { left: 18 * s, width: 44 * s, height: 50 * s }]} />
-        <Text style={[styles.rowText, { fontSize: f(26) }]} numberOfLines={2}>{`More ${timeOf(k.nextRecruitsAt)}`}</Text>
-      </View>
+      {upgradable > 0 && ready ? (
+        // Switches between recruiting and upgrading the Tier I units at home.
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={upgrading ? 'Recruit instead' : `Upgrade ${upgradable} ${troopName(unit, upgradable)} to Tier II`}
+          onPress={() => switchMode(!upgrading)}
+          style={({ pressed }) => [at(SLOTS.rowR), styles.row, styles.toggle, { paddingLeft: 70 * s, paddingRight: 12 * s, borderRadius: 16 * s }, pressed && styles.pressed]}>
+          <Text style={[styles.toggleIcon, { left: 22 * s, fontSize: f(40) }]}>{upgrading ? '‹' : '⬆'}</Text>
+          <Text style={[styles.toggleText, { fontSize: f(26) }]} numberOfLines={2}>
+            {upgrading ? 'Recruit instead' : `Upgrade ${upgradable} to Tier II`}
+          </Text>
+        </Pressable>
+      ) : (
+        <View style={[at(SLOTS.rowR), styles.row, { paddingLeft: 70 * s, paddingRight: 12 * s }]}>
+          <Image source={ICONS.hourglass} style={[styles.rowIcon, { left: 18 * s, width: 44 * s, height: 50 * s }]} />
+          <Text style={[styles.rowText, { fontSize: f(26) }]} numberOfLines={2}>{`More ${timeOf(k.nextRecruitsAt)}`}</Text>
+        </View>
+      )}
 
       {ready ? (
         <>
           <StepButton box={at(SLOTS.minus)} label="−" a11y="Fewer" s={s} onPress={() => setCount(Math.max(1, n - 1))} />
           <View style={[at(SLOTS.count), styles.center]}>
-            <Text style={[styles.count, { fontSize: f(52) }]} accessibilityLabel={`${n} to recruit`}>
+            <Text style={[styles.count, { fontSize: f(52) }]} accessibilityLabel={`${n} to ${upgrading ? 'upgrade' : 'recruit'}`}>
               {n}
             </Text>
           </View>
-          <StepButton box={at(SLOTS.plus)} label="+" a11y="More" s={s} onPress={() => setCount(Math.min(Math.max(1, canRecruit), n + 1))} />
-          <StepButton box={at(SLOTS.max)} label="MAX" a11y="As many as you can" s={s} onPress={() => setCount(Math.max(1, canRecruit))} />
+          <StepButton box={at(SLOTS.plus)} label="+" a11y="More" s={s} onPress={() => setCount(Math.min(Math.max(1, most), n + 1))} />
+          <StepButton box={at(SLOTS.max)} label="MAX" a11y="As many as you can" s={s} onPress={() => setCount(Math.max(1, most))} />
         </>
       ) : (
         <View style={[at(SLOTS.stepper), styles.center, styles.cover]}>
@@ -277,19 +285,23 @@ export function UnitScreen({
         accessibilityRole="button"
         accessibilityState={{ disabled: !ready || blocked }}
         disabled={!ready || blocked}
-        onPress={async () => setMessage(isRecruitable(unit) ? await onRecruit(unit, n) : null)}
+        onPress={async () => {
+          if (!isRecruitable(unit)) return;
+          setMessage(upgrading ? await onUpgrade(unit, n) : await onRecruit(unit, n, tier));
+          setCount(1);
+        }}
         style={({ pressed }) => [at(SLOTS.button), styles.center, styles.buttonRow, { gap: 14 * s }, pressed && styles.pressed]}>
         {(!ready || blocked) && <View style={[StyleSheet.absoluteFill, styles.buttonOff, { borderRadius: 18 * s }]} />}
         <Image source={ICONS.coins} style={{ width: 64 * s, height: 64 * s, opacity: ready && !blocked ? 1 : 0.5 }} />
         <Text style={[styles.buttonText, { fontSize: f(44) }, (!ready || blocked) && styles.buttonTextOff]}>
-          {ready ? `Recruit ${n} · ${formatResources(cost)}` : 'Recruit'}
+          {ready ? `${upgrading ? 'Upgrade' : 'Recruit'} ${n} · ${formatResources(cost)}` : 'Recruit'}
         </Text>
       </Pressable>
 
       <View style={[at(SLOTS.below), styles.center]}>
-        {(message ?? (ready ? why : null)) && (
+        {(message ?? (ready ? (why ?? next) : null)) && (
           <Text style={[styles.message, { fontSize: f(26) }]} accessibilityLiveRegion="polite" numberOfLines={2}>
-            {message ?? why}
+            {message ?? why ?? next}
           </Text>
         )}
       </View>
@@ -343,7 +355,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   rowIcon: { position: 'absolute' },
   pressed: { opacity: 0.7 },
-  soon: { color: UI.muted, fontWeight: '700', marginTop: 6 },
   name: {
     color: CREAM,
     fontWeight: '800',
@@ -368,6 +379,9 @@ const styles = StyleSheet.create({
   bold: { fontWeight: '800' },
   joke: { color: '#6B4E32', fontStyle: 'italic', textAlign: 'center' },
   rowText: { color: UI.text, fontWeight: '600', flexShrink: 1 },
+  toggle: { backgroundColor: 'rgba(232,178,58,0.16)', borderWidth: 1, borderColor: UI.goldLine },
+  toggleIcon: { position: 'absolute', color: UI.goldText, fontWeight: '800' },
+  toggleText: { color: UI.goldText, fontWeight: '800', flexShrink: 1 },
   count: { color: CREAM, fontWeight: '800', fontVariant: ['tabular-nums'] },
   step: { color: UI.cream, fontWeight: '800' },
   cover: { backgroundColor: UI.night, paddingHorizontal: 16 },

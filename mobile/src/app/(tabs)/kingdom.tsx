@@ -13,8 +13,9 @@ import { GameHud } from '@/components/game-hud';
 import { BUILDING_ART, KingdomScene } from '@/components/kingdom-scene';
 import { UI } from '@/components/theme';
 import { DIRECTION_NAMES, reportLine, ScoutReportPopup, ScoutReportView, ScoutSend } from '@/components/scouts';
+import { unitArt } from '@/components/unit-art';
 import { PLAIN_GLYPH } from '@/components/unit-card';
-import { UNIT_THUMBS, UnitScreen } from '@/components/unit-screen';
+import { UnitScreen } from '@/components/unit-screen';
 import { useKingdom } from '@/hooks/use-kingdom';
 import { useNews } from '@/hooks/use-news';
 import { usePowers } from '@/hooks/use-powers';
@@ -25,6 +26,7 @@ import {
   buildBuilding,
   recruitUnits,
   setRest,
+  upgradeUnits,
   type BuildResult,
   type KingdomState,
   type RecruitableUnit,
@@ -33,7 +35,8 @@ import { BUILDING_BLURBS, isPlot, SCENE, SPOTS, spotState, type SpotState } from
 import { refusalText, SPELL_ORDER, SPELL_WHERE, spellRow, TRADES, tradeRow } from '@/lib/powers';
 import { castSpell, type Powers, removeBeacon, trade, type TradeKind } from '@/lib/powersApi';
 import { type BuildingId, type Resources, rules, type SpellId, type UnitId } from '@/lib/rules.generated';
-import { garrisonOf, isRecruitable, recruitOutcome, unitPlural, unitStatus } from '@/lib/units';
+import { openTier, type Tier, troopId, troopName, troopStats } from '@/lib/troops';
+import { garrisonAt, garrisonOf, isRecruitable, recruitOutcome, unitPlural, unitStatus, upgradeOutcome } from '@/lib/units';
 import { type Direction, type ScoutMission, type Scouts, sendScout } from '@/lib/scoutsApi';
 import { isThisWeeksResult, surgeSummary, type Surge } from '@/lib/surge';
 
@@ -232,7 +235,7 @@ function tomorrowText(powers: Powers | null): string {
 const WALLS_GATE = require('@/assets/kingdom/walls-gate.png');
 
 /** What a combat building does at `level` and at `nextLvl`. A building not built yet previews level 1. */
-function combatStats(building: BuildingId, level: number, nextLvl: number | null): CombatStat[] {
+function combatStats(building: BuildingId, level: number, nextLvl: number | null, rulerLevel: number): CombatStat[] {
   const preview = nextLvl ?? (level === 0 ? 1 : null);
   // The Stable and the Mage Guild also do something besides training units.
   const extra: CombatStat[] = [];
@@ -253,7 +256,14 @@ function combatStats(building: BuildingId, level: number, nextLvl: number | null
         now: String(weeklyRecruits(u, level)),
         next: nextLvl ? String(weeklyRecruits(u, nextLvl)) : null,
       }));
-    return [...trained, ...extra];
+    // The level that opens a unit's Tier II says so (it also needs the Ruler level).
+    const tiers = units
+      .filter((u) => nextLvl !== null && level < rules.units[u].tier2.buildingLevel && nextLvl >= rules.units[u].tier2.buildingLevel)
+      .map((u) => {
+        const ruler = rules.units[u].tier2.rulerLevel;
+        return { label: `${unitPlural(u)} recruit at`, now: 'Tier I', next: rulerLevel >= ruler ? 'Tier II' : `Tier II, Ruler ${ruler}` };
+      });
+    return [...trained, ...tiers, ...extra];
   }
   if (building === 'walls') {
     const def = (l: number) => (l > 0 ? fmt.format(rules.buildings.walls.levels[l - 1].effects.defense) : '0');
@@ -360,23 +370,26 @@ function scoutRows(scouts: Scouts, onSend: () => void, onReport: (m: ScoutMissio
   ];
 }
 
-/** The rows under Upgrade: the units a building trains, each opening its own screen. */
-function unitRows(building: BuildingId, kingdom: KingdomState['kingdom'], onOpen: (unit: UnitId) => void): CombatRow[] {
+/** The rows under Upgrade: the units a building trains, at the tier they recruit at, each opening its own screen. */
+function unitRows(building: BuildingId, kingdom: KingdomState['kingdom'], rulerLevel: number, onOpen: (unit: UnitId) => void): CombatRow[] {
   return unitsTrainedAt(building).map((id) => {
     const status = unitStatus(id, kingdom);
     const available = isRecruitable(id) ? (kingdom.recruits[id]?.available ?? 0) : 0;
+    const tier: Tier = openTier(id, kingdom.buildings, rulerLevel);
+    const stats = troopStats(troopId(id, tier));
+    const upgradable = tier === 2 ? garrisonAt(id, 1, kingdom) : 0;
     return {
       key: id,
-      title: rules.units[id].name,
-      thumb: UNIT_THUMBS[id] ?? null,
+      title: troopName(troopId(id, tier)),
+      thumb: unitArt(id, tier).thumb,
       glyph: PLAIN_GLYPH[id],
       pills: [
-        { icon: SCREEN_ICONS.swords, text: `Attack ${rules.units[id].attack}` },
-        { icon: SCREEN_ICONS.shield, text: `Defense ${rules.units[id].defense}` },
+        { icon: SCREEN_ICONS.swords, text: `Attack ${stats.attack}` },
+        { icon: SCREEN_ICONS.shield, text: `Defense ${stats.defense}` },
       ],
       note: `${garrisonOf(id, kingdom)} owned · ${
         status.kind === 'ready' ? `${available} ready to recruit` : `${status.building} level ${status.level} needed`
-      }`,
+      }${upgradable > 0 ? ` · ${upgradable} to upgrade` : ''}`,
       ready: status.kind === 'ready',
       onPress: () => onOpen(id),
     };
@@ -394,6 +407,7 @@ function KingdomBuildingCard({
   onClose,
   onBuild,
   onRecruit,
+  onUpgrade,
   onScout,
   onMist,
   scoutBack,
@@ -406,7 +420,8 @@ function KingdomBuildingCard({
   busy: boolean;
   onClose: () => void;
   onBuild: (level: number) => void;
-  onRecruit: (unit: RecruitableUnit, count: number) => Promise<string | null>;
+  onRecruit: (unit: RecruitableUnit, count: number, tier: Tier) => Promise<string | null>;
+  onUpgrade: (unit: RecruitableUnit, count: number) => Promise<string | null>;
   onScout: (direction: Direction) => Promise<string | null>;
   onMist: () => void;
   /** A scout just back, to show on the Watchtower's screen. */
@@ -464,7 +479,7 @@ function KingdomBuildingCard({
         ]
       : building === 'watchtower' && state.scouts && level > 0
         ? scoutRows(state.scouts, () => setScoutOpen(true), setReport)
-        : [...unitRows(building, state.kingdom, setUnit), ...(powerRowsFor?.(level) ?? [])];
+        : [...unitRows(building, state.kingdom, state.rulerLevel, setUnit), ...(powerRowsFor?.(level) ?? [])];
   const rowsTitle =
     building === 'tradingPost' && level > 0
       ? 'TRADES'
@@ -485,7 +500,7 @@ function KingdomBuildingCard({
       levelTo={levelTo}
       art={building === 'walls' ? WALLS_GATE : BUILDING_ART[building]?.[artTier(Math.max(1, next?.level ?? level), def.maxLevel)]}
       icon={COMBAT[building]}
-      stats={combatStats(building, level, next?.level ?? null)}
+      stats={combatStats(building, level, next?.level ?? null, state.rulerLevel)}
       cost={cost}
       balances={state.resources}
       xp={xp}
@@ -496,7 +511,7 @@ function KingdomBuildingCard({
       rows={rows}
       overlay={
         unit ? (
-          <UnitScreen unit={unit} state={state} busy={busy} onRecruit={onRecruit} onClose={() => setUnit(null)} />
+          <UnitScreen unit={unit} state={state} busy={busy} onRecruit={onRecruit} onUpgrade={onUpgrade} onClose={() => setUnit(null)} />
         ) : scoutOpen && state.scouts ? (
           <ScoutSend
             scouts={state.scouts}
@@ -583,9 +598,14 @@ export default function KingdomScreen() {
     if (r.ok) setOpen(null);
   }
 
-  async function recruit(unit: RecruitableUnit, count: number): Promise<string | null> {
-    const r = await run(() => recruitUnits(unit, count));
+  async function recruit(unit: RecruitableUnit, count: number, tier: Tier): Promise<string | null> {
+    const r = await run(() => recruitUnits(unit, count, tier));
     return r ? recruitOutcome(r) : null;
+  }
+
+  async function upgrade(unit: RecruitableUnit, count: number): Promise<string | null> {
+    const r = await run(() => upgradeUnits(unit, count));
+    return r ? upgradeOutcome(r) : null;
   }
 
   /** Sends a scout, then reloads the kingdom (gold, and the scout out). A line on failure, null once sent. */
@@ -745,6 +765,7 @@ export default function KingdomScreen() {
           onClose={() => setOpen(null)}
           onBuild={(level) => build(open, level)}
           onRecruit={recruit}
+          onUpgrade={upgrade}
           onScout={scout}
           onMist={() => setOpen('mist')}
           scoutBack={open === 'watchtower' ? scoutBack : null}

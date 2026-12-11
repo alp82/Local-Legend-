@@ -1,10 +1,11 @@
 // What each unit's card says. Numbers come from the rules (lib/rules.generated.ts); the type,
 // the passive and the joke come from the design document (section 11). The server recruits the
-// units in RECRUITABLE_UNITS (lib/kingdomApi.ts): all of them.
+// units in RECRUITABLE_UNITS (lib/kingdomApi.ts): all of them, at Tier I or II (lib/troops.ts).
 
 import { formatResources } from './kingdom';
-import { type Kingdom, RECRUITABLE_UNITS, type RecruitableUnit, type RecruitResult } from './kingdomApi';
+import { type Kingdom, RECRUITABLE_UNITS, type RecruitableUnit, type RecruitResult, type UpgradeResult } from './kingdomApi';
 import { rules, type UnitId } from './rules.generated';
+import { type Tier, troopId, troopName } from './troops';
 
 export type UnitInfo = {
   /** Shown on the card's gold plaque. */
@@ -55,13 +56,35 @@ export function unitPlural(unit: UnitId): string {
 
 /** One line for a recruit call's result. */
 export function recruitOutcome(r: RecruitResult): string {
-  const units = unitPlural(r.unit);
-  if (r.ok) return `${r.count} ${units} recruited. You now have ${r.garrison}.`;
+  const troop = troopId(r.unit, r.tier ?? 1);
+  const units = troopName(troop, 2);
+  if (r.ok) return `${r.count} ${troopName(troop, r.count)} recruited. You now have ${r.garrison}.`;
   switch (r.reason) {
-    case 'needs_building':
-      return `Build the ${rules.buildings[rules.units[r.unit].building].name} to recruit ${units}.`;
+    case 'needs_building': {
+      const building = rules.buildings[rules.units[r.unit].building].name;
+      return r.required <= 1 ? `Build the ${building} to recruit ${units}.` : `${units} need the ${building} at level ${r.required}.`;
+    }
+    case 'ruler_level':
+      return `${units} need Ruler level ${r.required}.`;
     case 'not_enough_recruits':
       return `Only ${r.available} recruits are available this week.`;
+    case 'not_enough':
+      return `Missing ${formatResources(r.missing)}.`;
+  }
+}
+
+/** One line for an upgrade call's result. */
+export function upgradeOutcome(r: UpgradeResult): string {
+  if (r.ok) return `${r.count} ${troopName(r.unit, r.count)} upgraded to Tier II. You now have ${r.garrison} ${troopName(troopId(r.unit, 2), r.garrison)}.`;
+  switch (r.reason) {
+    case 'needs_building':
+      return `Tier II needs the ${rules.buildings[rules.units[r.unit].building].name} at level ${r.required}.`;
+    case 'ruler_level':
+      return `Tier II needs Ruler level ${r.required}.`;
+    case 'not_enough_units':
+      return r.available === 0
+        ? `No ${troopName(r.unit, 2)} are home to upgrade.`
+        : `Only ${r.available} ${troopName(r.unit, r.available)} ${r.available === 1 ? 'is' : 'are'} home to upgrade.`;
     case 'not_enough':
       return `Missing ${formatResources(r.missing)}.`;
   }
@@ -80,7 +103,12 @@ export function unitStatus(unit: UnitId, kingdom: Kingdom): UnitStatus {
   return have >= u.buildingLevel ? { kind: 'ready' } : { kind: 'locked', building, level: u.buildingLevel };
 }
 
-/** How many of a unit the player owns. */
+/** How many of a unit the player has at home, both tiers. */
 export function garrisonOf(unit: UnitId, kingdom: Kingdom): number {
-  return (kingdom.garrison as Partial<Record<UnitId, number>>)[unit] ?? 0;
+  return garrisonAt(unit, 1, kingdom) + garrisonAt(unit, 2, kingdom);
+}
+
+/** How many of a unit at one tier the player has at home. */
+export function garrisonAt(unit: UnitId, tier: Tier, kingdom: Kingdom): number {
+  return kingdom.garrison[troopId(unit, tier)] ?? 0;
 }
