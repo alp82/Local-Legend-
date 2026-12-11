@@ -1,5 +1,5 @@
 // A unit's card in the Army tab. Every unit gets the same frame, drawn in code: its picture (cut
-// by scripts/cut-ui-assets.mjs) with how many you own in the corner, the name on a ribbon, the
+// by scripts/cut-unit-art.mjs) with how many you own in the corner, the name on a ribbon, the
 // type, Attack and Defense, and a footer line saying whether you can recruit it and, if not,
 // what unlocks it. Tapping the card opens the unit's screen (components/unit-screen.tsx).
 

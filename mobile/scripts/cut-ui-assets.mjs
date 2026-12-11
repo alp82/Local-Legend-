@@ -8,14 +8,12 @@
 // Buildings and mines keep their painted scale: every look of a building is resized by the
 // same factor, so a level-3 building is as much bigger as the artist drew it.
 // Which source file becomes which game element, and why, is in docs/art.md.
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { mkdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 
-import { blank, circleMask, cover, crop, cutNavy, cutWhite, dim, fadeBottom, featherEllipse, inEllipse, inPolygon, over, paint, readPng, resize, square, trim, writePng } from './png.mjs';
+import { root, source, write, writePicture } from './art-io.mjs';
+import { blank, circleMask, cover, crop, cutNavy, cutWhite, dim, fadeBottom, featherEllipse, inEllipse, inPolygon, over, paint, resize, square, trim } from './png.mjs';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const art = join(root, '..', 'UI Assets');
 const MOCKUP = 'Inside castle view - with building.png';
 const UNIT_EXAMPLE = 'Example - unit screen.png';
 const BUILDING_EXAMPLE = 'Example - building screen.png';
@@ -46,8 +44,7 @@ const ICONS = {
   'icon-calendar': [UNIT_EXAMPLE, 32, (i) => square(trim(cutNavy(crop(i, 146, 826, 52, 54))))],
   'icon-hourglass': [UNIT_EXAMPLE, 32, (i) => square(trim(cutNavy(crop(i, 700, 826, 46, 54))))],
   'icon-coins': [UNIT_EXAMPLE, 32, (i) => square(trim(cutNavy(crop(i, 366, 1112, 80, 70))))],
-  // The map screen's HUD: the walk button's shoe, and the stat chips' footsteps, flag and Mist orb.
-  'icon-shoe': [MAP_EXAMPLE, 40, (i) => square(trim(cutNavy(crop(i, 50, 1365, 115, 85))))],
+  // The map screen's stat chips: footsteps, flag and Mist orb.
   'icon-steps': [MAP_EXAMPLE, 24, (i) => square(trim(cutNavy(crop(i, 60, 300, 50, 48))))],
   'icon-flag': [MAP_EXAMPLE, 24, (i) => square(trim(cutNavy(crop(i, 385, 300, 46, 46))))],
   'icon-mist': [MAP_EXAMPLE, 24, (i) => circleMask(crop(i, 705, 302, 48, 48))],
@@ -117,45 +114,6 @@ const SCENES = {
  */
 const SCENE_SCALE = { kingdom: 0.5, map: 1 };
 
-function write(dir, name, image, w1, h1) {
-  for (const scale of [1, 2, 3]) {
-    const suffix = scale === 1 ? '' : `@${scale}x`;
-    writeFileSync(join(dir, `${name}${suffix}.png`), writePng(resize(image, w1 * scale, h1 * scale)));
-  }
-}
-
-// Opaque pictures (the unit art over its backdrop) are far smaller as JPEG. Node has no JPEG
-// encoder, so this uses jimp-compact, which Expo's tooling already installs (it's in
-// package-lock.json). Without node_modules it falls back to PNG.
-let Jimp = null;
-try {
-  const m = await import('jimp-compact');
-  Jimp = m.default ?? m;
-} catch {
-  console.warn('jimp-compact not found (run npm install in mobile/): writing unit pictures as PNG.');
-}
-
-/** Like `write`, but JPEG when jimp-compact is there. Returns the extension written. */
-async function writePicture(dir, name, image, w1, h1, quality = 84) {
-  if (!Jimp) {
-    write(dir, name, image, w1, h1);
-    return 'png';
-  }
-  for (const scale of [1, 2, 3]) {
-    const suffix = scale === 1 ? '' : `@${scale}x`;
-    const px = resize(image, w1 * scale, h1 * scale);
-    const jpg = await new Jimp({ data: px.data, width: px.width, height: px.height }).quality(quality).getBufferAsync(Jimp.MIME_JPEG);
-    writeFileSync(join(dir, `${name}${suffix}.jpg`), jpg);
-  }
-  return 'jpg';
-}
-
-const sources = new Map();
-function source(file) {
-  if (!sources.has(file)) sources.set(file, readPng(readFileSync(join(art, file))));
-  return sources.get(file);
-}
-
 const uiDir = join(root, 'assets', 'ui');
 rmSync(uiDir, { recursive: true, force: true });
 mkdirSync(uiDir, { recursive: true });
@@ -219,78 +177,6 @@ function placeOn(img, w, h, ox, oy) {
   console.log('map/cache-{common,crystal,gem,collected}: 50 × 50 dp, map/cache-chest(-collected): 164 × 164 dp');
 }
 
-// Unit emblems for the shield beside a unit's name on its screen: gold heraldry, drawn here as
-// there are no paintings of them. Three pikes (Pikeman), a bow and arrow (Archer), a horseshoe
-// (Knight), a flame (Battlemage) and the dawn sun (Angel). Each is a set of shapes in a 96 × 120
-// px box, filled with a gold gradient over a dark outline.
-{
-  const W = 96;
-  const H = 120;
-  const OUTLINE = [74, 46, 12];
-  const gold = (x, y) => {
-    const t = y / H;
-    return [Math.round(255 - 30 * t), Math.round(226 - 80 * t), Math.round(140 - 95 * t)];
-  };
-  const union = (...fs) => (x, y) => fs.some((f) => f(x, y));
-  const rect = (x0, y0, x1, y1) => (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
-  const ring = (cx, cy, r0, r1) => (x, y) => {
-    const d = Math.hypot(x - cx, y - cy);
-    return d >= r0 && d <= r1;
-  };
-  /** A line from a to b, `w` px thick. */
-  const line = ([ax, ay], [bx, by], w) => (x, y) => {
-    const dx = bx - ax;
-    const dy = by - ay;
-    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
-    return Math.hypot(x - ax - t * dx, y - ay - t * dy) <= w / 2;
-  };
-  const pike = (cx, top) => union(inPolygon([[cx, top], [cx + 7, top + 16], [cx, top + 26], [cx - 7, top + 16]]), rect(cx - 2.5, top + 22, cx + 2.5, 114), rect(cx - 7, top + 27, cx + 7, top + 31));
-  const EMBLEMS = {
-    pikeman: union(pike(48, 4), pike(26, 16), pike(70, 16)),
-    archer: union(
-      (x, y) => ring(100, 60, 76, 84)(x, y) && x < 42,
-      line([40, 8], [40, 112], 2.5),
-      line([14, 60], [84, 60], 4),
-      inPolygon([[94, 60], [80, 51], [80, 69]]),
-      inPolygon([[14, 60], [6, 50], [20, 56]]),
-      inPolygon([[14, 60], [6, 70], [20, 64]]),
-    ),
-    knight: (x, y) => ring(48, 58, 22, 40)(x, y) && !(y > 70 && Math.abs(x - 48) < 22) && !(y > 92),
-    battlemage: union(
-      inPolygon([[48, 6], [62, 34], [74, 58], [76, 80], [66, 104], [48, 112], [30, 104], [20, 80], [24, 58], [36, 42], [40, 26]]),
-    ),
-    angel: union(
-      inEllipse(48, 60, 20, 20),
-      ...Array.from({ length: 12 }, (_, k) => {
-        const a = (k * Math.PI) / 6;
-        const r0 = 24;
-        const r1 = k % 2 ? 38 : 46;
-        const w = 0.16;
-        return inPolygon([
-          [48 + r0 * Math.cos(a - w), 60 + r0 * Math.sin(a - w)],
-          [48 + r1 * Math.cos(a), 60 + r1 * Math.sin(a)],
-          [48 + r0 * Math.cos(a + w), 60 + r0 * Math.sin(a + w)],
-        ]);
-      }),
-    ),
-  };
-  // Details in the outline color, drawn over the gold: the horseshoe's nail holes, the flame's heart.
-  const DETAILS = {
-    knight: union(...[160, 205, 250, 290, 335, 20].map((deg) => inEllipse(48 + 31 * Math.cos((deg * Math.PI) / 180), 58 + 31 * Math.sin((deg * Math.PI) / 180), 2.6, 2.6))),
-    battlemage: inPolygon([[48, 52], [58, 74], [60, 90], [48, 102], [36, 90], [38, 74]]),
-  };
-  const dir = join(root, 'assets', 'units');
-  for (const [unit, shape] of Object.entries(EMBLEMS)) {
-    const img = blank(W, H);
-    const around = (x, y) => shape(x, y) || [[3, 0], [-3, 0], [0, 3], [0, -3], [2, 2], [-2, 2], [2, -2], [-2, -2]].some(([dx, dy]) => shape(x + dx, y + dy));
-    paint(img, around, () => OUTLINE);
-    paint(img, shape, gold);
-    if (DETAILS[unit]) paint(img, DETAILS[unit], unit === 'battlemage' ? () => [255, 244, 200] : () => OUTLINE);
-    write(dir, `${unit}-emblem`, img, 32, 40);
-  }
-  console.log('units/*-emblem: 32 × 40 dp');
-}
-
 // Mist camps (docs/camps.md): the monster lair (UI Assets/Camp - Monster lair.png), a cave under
 // a horned skull. On the map the bigger the camp, the bigger the lair: raiders 42 dp, a warband
 // 50 dp, a stronghold 58 dp. A defeated camp is the same lair in grey. The camp card shows it at
@@ -338,50 +224,6 @@ const LAIR_MONSTERS = {
   console.log('map/march-army: 40 × 40 dp');
 }
 
-
-// Unit art (UI Assets/Unit - *.png, 1086 × 1448 with transparent backgrounds), cut three ways so
-// every unit looks the same everywhere: each crop of the figure stands over the sky and castles
-// of the kingdom painting, dimmed so the figure stands out.
-//   portrait: the unit screen's gold frame, above its laurels (the bottom fades into its navy);
-//   thumb: the square in a building's "Trained here" rows;
-//   card: the Army tab's card for a unit without a painted card.
-// Boxes are [x, y, w, h] in the unit's image, chosen to frame head to waist (portrait, card) or
-// head and shoulders (thumb).
-const UNIT_ART = {
-  pikeman: { file: 'Unit - Pikeman.png', portrait: [60, 0, 980, 1107], thumb: [250, 80, 580, 580], card: [0, 0, 1086, 804] },
-  archer: { file: 'Unit - Archer.png', portrait: [150, 0, 840, 949], thumb: [290, 0, 400, 400], card: [60, 0, 980, 725] },
-  battlemage: { file: 'Unit - Battlemage.png', portrait: [110, 0, 890, 1006], thumb: [340, 10, 400, 400], card: [80, 0, 960, 711] },
-  knight: { file: 'Unit - Knight.png', portrait: [40, 0, 1020, 1152], thumb: [300, 30, 400, 400], card: [0, 0, 1086, 804] },
-  angel: { file: 'Unit - Angel.png', portrait: [20, 0, 1040, 1175], thumb: [360, 100, 440, 440], card: [0, 40, 1086, 804] },
-};
-/** Sizes in dp at 1x: the portrait fills the frame's art area above the laurels (322 × 364 template px). */
-const UNIT_SIZES = { portrait: [161, 182], thumb: [74, 74], card: [180, 133] };
-const PANEL_NAVY = [10, 29, 58];
-const CARD_BRIGHTNESS = 1.12;
-{
-  const sky = source('Inside castle view - clean.png');
-  const backdrop = crop(sky, 0, 0, 941, 520);
-  const dir = join(root, 'assets', 'units');
-  mkdirSync(dir, { recursive: true });
-  for (const [unit, def] of Object.entries(UNIT_ART)) {
-    const figure = source(def.file);
-    for (const [kind, [w1, h1]] of Object.entries(UNIT_SIZES)) {
-      const [x, y, w, h] = def[kind];
-      const W3 = w1 * 3;
-      const H3 = h1 * 3;
-      let image = over(dim(cover(backdrop, W3, H3), 0.78), cover(crop(figure, x, y, w, h), W3, H3));
-      if (kind === 'portrait') image = fadeBottom(image, PANEL_NAVY, 0.16);
-      // The Army tab's cards sit small on dark navy, so their pictures are 12% brighter.
-      if (kind === 'card') {
-        const lit = Buffer.from(image.data);
-        for (let i = 0; i < lit.length; i += 4) for (let c = 0; c < 3; c++) lit[i + c] = Math.min(255, Math.round(lit[i + c] * CARD_BRIGHTNESS));
-        image = { ...image, data: lit };
-      }
-      await writePicture(dir, `${unit}-${kind}`, image, w1, h1);
-    }
-    console.log(`units/${unit}: portrait, thumb, card`);
-  }
-}
 
 // Heroes (UI Assets/Hero - *.png, 1086 × 1448 with transparent backgrounds): the Ruler the
 // player picks (docs/heroes.md). Each over the same dimmed sky as the units:
@@ -524,24 +366,14 @@ const HERO_ART = {
 // The unit screen's template (UI Assets/Template - unit screen.png, 941 × 1672) down to its closing
 // ornament (the plain navy under it is left out), and 3-row strips of the plain bands between its
 // sections (template rows 866, 1012, 1158 and 1404), which the app stretches to share out a tall
-// phone's extra height. Plus the portrait frame's two cut top corners, clear inside the frame,
-// drawn over the portrait so it never shows past them.
+// phone's extra height. The portrait's frame comes from
+// cut-unit-art.mjs.
 {
   const template = source('Template - unit screen.png');
   const dir = join(root, 'assets', 'kingdom', 'screens');
   await writePicture(dir, 'unit-screen', crop(template, 0, 0, 941, 1536), 314, 512);
   for (const y of [866, 1012, 1158, 1404]) await writePicture(dir, `unit-screen-gap-${y}`, crop(template, 0, y, 941, 3), 314, 1);
-  // inside(x, y) > 0 inside the frame's opening, in template pixels; the corners are cut 29 px.
-  const corner = (x0, inside) => {
-    const c = crop(template, x0, 222, 51, 51);
-    for (let y = 0; y < 51; y++) {
-      for (let x = 0; x < 51; x++) c.data[(y * 51 + x) * 4 + 3] = Math.round(255 * Math.min(1, Math.max(0, 0.5 - inside(x0 + x, 222 + y))));
-    }
-    return c;
-  };
-  write(dir, 'unit-frame-tl', corner(56, (x, y) => Math.min(x - 71, y - 236, (x - 71 + y - 236 - 29) / Math.SQRT2)), 17, 17);
-  write(dir, 'unit-frame-tr', corner(355, (x, y) => Math.min(391 - x, y - 236, (391 - x + y - 236 - 28) / Math.SQRT2)), 17, 17);
-  console.log('kingdom/screens/unit-screen, unit-screen-gap-*, unit-frame-{tl,tr}');
+  console.log('kingdom/screens/unit-screen, unit-screen-gap-*');
 }
 
 for (const [folder, list] of Object.entries(SCENES)) {

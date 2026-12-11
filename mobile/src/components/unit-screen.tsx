@@ -1,6 +1,6 @@
 // A unit's screen, on the painted template (UI Assets/Template - unit screen.png, 941 × 1672):
-// the portrait in its gold frame with the unit's tier (I) on the frame's shield, the name with the
-// unit's emblem on the crest beside it, the type, Attack and Defense, your garrison power from this
+// the portrait filling its gold frame with the unit's tier (I) on the frame's shield, the name with
+// the unit's crest beside it, the type, Attack and Defense, your garrison power from this
 // unit, its passive (or a joke) on the parchment, this week's recruits, a count stepper and Recruit.
 // Every slot is placed in the template's pixels. The template scales to the phone's width, or its
 // height on short screens; on a tall phone the extra height is shared out between its sections, by
@@ -25,8 +25,8 @@ import { PLAIN_GLYPH } from './unit-card';
 const TEMPLATE = {
   /** Down to the closing ornament. */
   screen: require('@/assets/kingdom/screens/unit-screen.jpg'),
-  cornerL: require('@/assets/kingdom/screens/unit-frame-tl.png'),
-  cornerR: require('@/assets/kingdom/screens/unit-frame-tr.png'),
+  /** The portrait's frame with its laurels and shield, clear inside, drawn over the portrait. */
+  frame: require('@/assets/kingdom/screens/unit-frame.png'),
 };
 const W = 941;
 const H = 1536;
@@ -51,7 +51,10 @@ const CREAM = UI.cream;
 const SERIF = FONT.title;
 const TIER = 'I';
 
-/** Unit art cut from UI Assets/Unit - *.png by scripts/cut-ui-assets.mjs (portrait, thumb, card). */
+/**
+ * Unit art cut from the paintings by scripts/cut-unit-art.mjs (portrait, thumb, card, crest). Tier 2
+ * is cut too, as <unit>-2-*, for when the game has tiers.
+ */
 export const UNIT_PORTRAITS: Partial<Record<UnitId, ImageSourcePropType>> = {
   pikeman: require('@/assets/units/pikeman-portrait.jpg'),
   archer: require('@/assets/units/archer-portrait.jpg'),
@@ -59,13 +62,13 @@ export const UNIT_PORTRAITS: Partial<Record<UnitId, ImageSourcePropType>> = {
   battlemage: require('@/assets/units/battlemage-portrait.jpg'),
   angel: require('@/assets/units/angel-portrait.jpg'),
 };
-/** Gold heraldry for the crest beside the name, drawn by scripts/cut-ui-assets.mjs. */
-const UNIT_EMBLEMS: Record<UnitId, ImageSourcePropType> = {
-  pikeman: require('@/assets/units/pikeman-emblem.png'),
-  archer: require('@/assets/units/archer-emblem.png'),
-  knight: require('@/assets/units/knight-emblem.png'),
-  battlemage: require('@/assets/units/battlemage-emblem.png'),
-  angel: require('@/assets/units/angel-emblem.png'),
+/** The crest beside the name: the unit's weapon or mount on a shield. */
+const UNIT_CRESTS: Record<UnitId, ImageSourcePropType> = {
+  pikeman: require('@/assets/units/pikeman-crest.png'),
+  archer: require('@/assets/units/archer-crest.png'),
+  knight: require('@/assets/units/knight-crest.png'),
+  battlemage: require('@/assets/units/battlemage-crest.png'),
+  angel: require('@/assets/units/angel-crest.png'),
 };
 export const UNIT_THUMBS: Partial<Record<UnitId, ImageSourcePropType>> = {
   pikeman: require('@/assets/units/pikeman-thumb.jpg'),
@@ -86,18 +89,18 @@ const ICONS = {
 
 type Box = { x: number; y: number; w: number; h: number };
 const SLOTS = {
-  // The frame's opening above its laurels; its cut top corners are drawn over the portrait.
-  portrait: { x: 71, y: 236, w: 320, h: 364 },
-  cornerL: { x: 56, y: 222, w: 51, h: 51 },
-  cornerR: { x: 355, y: 222, w: 51, h: 51 },
-  // The shield on the frame's laurels, and the one beside the name.
+  // The frame's whole opening, and the frame over it.
+  portrait: { x: 71, y: 236, w: 320, h: 416 },
+  frame: { x: 56, y: 222, w: 351, h: 474 },
+  // The shield on the frame's laurels, and the crest over the template's plain one by the name.
   portraitShield: { x: 198, y: 620, w: 68, h: 58 },
-  crest: { x: 786, y: 214, w: 74, h: 90 },
-  name: { x: 430, y: 228, w: 340, h: 74 },
+  crest: { x: 769, y: 197, w: 108, h: 129.6 },
+  name: { x: 430, y: 228, w: 330, h: 74 },
   ribbon: { x: 446, y: 355, w: 238, h: 48 },
-  left: { x: 432, y: 437, w: 212, h: 90 },
-  right: { x: 662, y: 437, w: 220, h: 90 },
-  wide: { x: 432, y: 562, w: 450, h: 86 },
+  // Exactly the template's boxes; Stat keeps its own margins inside them.
+  left: { x: 427, y: 433, w: 221, h: 98 },
+  right: { x: 659, y: 433, w: 227, h: 98 },
+  wide: { x: 427, y: 559, w: 459, h: 92 },
   parchment: { x: 82, y: 712, w: 780, h: 126 },
   rowL: { x: 64, y: 890, w: 450, h: 106 },
   rowR: { x: 548, y: 906, w: 314, h: 76 },
@@ -202,16 +205,13 @@ export function UnitScreen({
           <Text style={[styles.soon, { fontSize: f(26) }]}>Portrait coming soon</Text>
         </View>
       )}
-      <Image source={TEMPLATE.cornerL} style={at(SLOTS.cornerL)} />
-      <Image source={TEMPLATE.cornerR} style={at(SLOTS.cornerR)} />
+      <Image source={TEMPLATE.frame} style={at(SLOTS.frame)} />
 
-      {/* The tier on the portrait's shield, like a rank; the unit's emblem on the crest beside its name. */}
+      {/* The tier on the portrait's shield, like a rank; the unit's crest beside its name. */}
       <View style={[at(SLOTS.portraitShield), styles.center, { paddingBottom: 6 * s }]} accessible accessibilityLabel={`Tier ${TIER}`}>
         <Text style={[styles.tier, { fontSize: f(40) }]}>{TIER}</Text>
       </View>
-      <View style={[at(SLOTS.crest), styles.center, { paddingBottom: 10 * s }]} accessible accessibilityLabel={`${info.type} emblem`}>
-        <Image source={UNIT_EMBLEMS[unit]} style={{ width: 56 * s, height: 70 * s }} />
-      </View>
+      <Image source={UNIT_CRESTS[unit]} style={at(SLOTS.crest)} accessible accessibilityLabel={`${info.type} crest`} />
 
       <View style={[at(SLOTS.name), styles.left]} accessibilityRole="header">
         <Text style={[styles.name, { fontSize: f(Math.min(58, (58 * 8) / Math.max(8, u.name.length))) }]} numberOfLines={1} adjustsFontSizeToFit>
@@ -306,18 +306,21 @@ export function UnitScreen({
   );
 }
 
-/** A stat box: icon, label, and the value with an optional breakdown after it. */
+/**
+ * A stat box: icon, label, and the value with an optional breakdown after it, centered in the
+ * painted box. The box can't grow, so its text doesn't follow the phone's text size.
+ */
 function Stat({ box, icon, label, value, sub, s }: { box: object; icon: ImageSourcePropType; label: string; value: string; sub?: string; s: number }) {
   return (
-    <View style={[box, styles.row, { paddingLeft: 78 * s, paddingRight: 12 * s }]} accessible accessibilityLabel={`${label}: ${value}${sub ? `, ${sub}` : ''}`}>
-      <Image source={icon} style={[styles.rowIcon, { left: 14 * s, width: 54 * s, height: 54 * s }]} />
+    <View style={[box, styles.row, { paddingLeft: 86 * s, paddingRight: 18 * s }]} accessible accessibilityLabel={`${label}: ${value}${sub ? `, ${sub}` : ''}`}>
+      <Image source={icon} style={[styles.rowIcon, { left: 22 * s, width: 52 * s, height: 52 * s }]} />
       <View style={styles.flex}>
-        <Text style={[styles.statLabel, { fontSize: Math.max(8, 22 * s) }]} numberOfLines={1}>
+        <Text allowFontScaling={false} style={[styles.statLabel, { fontSize: 21 * s, lineHeight: 27 * s }]} numberOfLines={1}>
           {label.toUpperCase()}
         </Text>
-        <Text style={[styles.statValue, { fontSize: Math.max(10, 36 * s) }]} numberOfLines={1}>
+        <Text allowFontScaling={false} style={[styles.statValue, { fontSize: 36 * s, lineHeight: 42 * s }]} numberOfLines={1}>
           {value}
-          {sub ? <Text style={[styles.statNote, { fontSize: Math.max(8, 22 * s) }]}>{`   ${sub}`}</Text> : null}
+          {sub ? <Text style={[styles.statNote, { fontSize: 23 * s }]}>{`   ${sub}`}</Text> : null}
         </Text>
       </View>
     </View>
@@ -358,8 +361,8 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 1 },
   },
   ribbon: { color: INK, fontWeight: '800', letterSpacing: 2 },
-  statLabel: { color: UI.goldText, fontWeight: '800', letterSpacing: 1 },
-  statValue: { color: CREAM, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  statLabel: { color: UI.goldText, fontWeight: '800', letterSpacing: 0.6, includeFontPadding: false },
+  statValue: { color: CREAM, fontWeight: '800', includeFontPadding: false, fontVariant: ['tabular-nums'] },
   statNote: { color: UI.muted, fontWeight: '600' },
   passive: { color: INK, textAlign: 'center' },
   bold: { fontWeight: '800' },
