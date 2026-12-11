@@ -6,6 +6,8 @@
 //   assets/map/<mine>-glow.png       the front half of that ring, for a mine's base
 //   assets/map/camp-<kind>-glow.png  red light at the front of a monster lair's base
 //   assets/map/<mine>-flag.png       a flag with the mine's resource, for a captured mine
+//   assets/map/cache-tag.png         the dark pill with a gold rim under a detour chest, behind
+//     the time it adds ("+5 min")
 // Each glow and flag is drawn on the canvas of the art it goes with, grown by a margin, so the
 // map can draw it with the same size and anchor as the art (see GLOW_PAD in map-layers.tsx).
 // Built-in modules only. Run from mobile/:
@@ -360,5 +362,30 @@ for (const [kind, dp] of Object.entries({ raiders: 42, warband: 50, stronghold: 
     const bg = draw(shown.width, shown.height, (x, y) => [...TEXTURES['land-meadow']((x % TEX) / TEX, (y % TEX) / TEX)]);
     writeFileSync(join(root, '..', '.preview', `camp-${kind}.png`), writePng(overAt(bg, shown, 0, 0)));
   }
+}
+// The tag under a detour chest: a dark brown pill with a gold rim, CACHE_TAG dp, at 1x, 2x and 3x
+// (map-layers.tsx draws the time over it).
+const CACHE_TAG = { w: 64, h: 22 };
+for (const scale of [1, 2, 3]) {
+  const w = CACHE_TAG.w * scale;
+  const h = CACHE_TAG.h * scale;
+  const r = h / 2;
+  const rim = 1.6 * scale;
+  const tag = draw(w, h, (x, y) => {
+    const px = x + 0.5;
+    const py = y + 0.5;
+    // Distance outside the pill's edge (negative inside).
+    const cx = Math.max(r, Math.min(w - r, px));
+    const d = Math.hypot(px - cx, py - r) - (r - 0.5);
+    const cover = clamp01(0.5 - d);
+    if (!cover) return [0, 0, 0, 0];
+    const t = py / h;
+    const fill = mix([78, 57, 38], [40, 28, 19], t);
+    const gold = mix([255, 226, 140], [184, 137, 46], t);
+    const k = smoothstep(-rim - 0.8, -rim + 0.4, d);
+    return [...mix(fill, gold, k), cover];
+  });
+  const suffix = scale === 1 ? '' : `@${scale}x`;
+  writeFileSync(join(mapDir, `cache-tag${suffix}.png`), writePng(tag));
 }
 console.log('ok');

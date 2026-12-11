@@ -7,6 +7,7 @@ change a file in `UI Assets/`, run it from `mobile/`:
 ```bash
 node scripts/cut-ui-assets.mjs
 node scripts/cut-unit-art.mjs   # the units, see "Unit art"
+node scripts/cut-lair-art.mjs   # the lair card and battle report, see "The lair screens"
 ```
 
 Only art the code uses ships in the app. Unused files in `mobile/assets/` cost nothing on phones.
@@ -41,6 +42,8 @@ code and the design document stay consistent.
 | Inside castle view (both mockups) | The reference for the interface style | `ui/tab-*`, `ui/ruler-portrait` | Tab bar, top bar |
 | Example - map screen | **The map screen's look**: the top bar, the stat chips and the walk bar; the chips' footsteps, flag and Mist orb are cut from it | `ui/icon-steps`, `ui/icon-flag`, `ui/icon-mist` | Map screen |
 | Example - deed earned | **The "Deed earned" card**: its laurel branch, ribbon (lettering painted out) and banners-and-mountains backdrop, each recolored for bronze, silver and gold by `scripts/generate-deed-art.mjs`, which also draws the light rays, glow, sparkle and gold leaf | `deeds/*` | Deeds screen |
+| Example - lair card | **The lair card**: the lair in its mountains between two torches (the close button painted out), the steel Defense shield and the VS shield | `lair/card-hero`, `lair/icon-defense`, `lair/icon-vs` | Camp card, battle report |
+| Example - lair victory | **The battle report**: the lair in golden light under the green "Victory!" ribbon and its laurels (the red plate under it and the close button painted out), the chest on its gold, the green swords and the XP star | `lair/victory-hero`, `lair/chest`, `lair/icon-attack`, `lair/icon-xp` | Battle report |
 | Profile - background | **The Ruler screen's backdrop**: the castle, waterfalls and bridge, the hero standing on the stone terrace, low enough to clear a phone's camera | `heroes/*-banner` | Ruler screen |
 
 Tiers: buildings have 3 looks but up to 10 levels. `artTier` in `mobile/src/lib/kingdom.ts`
@@ -291,6 +294,29 @@ Trading Post at Ruler level 5, earlier than the design document's 7, so both com
 building can't be a higher level than the Keep, so Knights come at about Ruler 7 and Battlemages
 at about Ruler 13.
 
+### The lair screens
+
+The camp card (`components/camp-card.tsx`) follows `Example - lair card.png` and the battle
+report (`components/march-report.tsx`) follows `Example - lair victory.png`, as directions rather
+than rules; what the concepts crossed out in black ink is left out (no close buttons: tap outside
+the card, or Back). `scripts/cut-lair-art.mjs` cuts their art into `assets/lair/`, fading each
+picture's edges into the cards' navy; the pieces both screens share (the name plate with pointed
+ends, gold-lined section titles, the Attack-against-Defense panel with the VS shield, the frame) are
+in `components/lair-ui.tsx`.
+
+- **The camp card**: the painting, the lair's name on a maroon plate, where it is and how far,
+  the monsters in large gold-ringed portraits, the Defense, what it could hide, and the army
+  picker in boxed rows. Once units are picked the panel turns green when they'd win (red when not)
+  and says the outlook, then March out.
+- **The battle report** moves like the "Deed earned" card, with its light, sparkles and gold
+  leaf. On a win the card springs in inside a breathing gold glow, the painting lands with a
+  flash over the ribbon, light turns over the lair and sparkles twinkle around it, the words rise,
+  the spoils pop in one by one above the chest, gold drifts down the card, and a gleam sweeps
+  across Claim Spoils. A small badge says how it went: Clean Victory (no one fell), Hard-won
+  Victory, or that the player led the charge. A defeat or a trap shows the plain painting dimmed,
+  under a maroon plate, in a red glow; reclaimed land has no lair, so its green plate opens the
+  card. With Reduce Motion on, it all stands still.
+
 ### Detour caches
 
 A detour offer shows on the map as a treasure chest half buried in a mound of grass and earth
@@ -298,7 +324,8 @@ A detour offer shows on the map as a treasure chest half buried in a mound of gr
 own, so the script traces the open chest from Treasury 3, sinks its base into a drawn mound, and
 adds a glow and a few spilled riches in the cache's color: gold coins for a supply cache, blue
 crystals for a crystal vein, pink gems for a gem cache. A collected cache turns grey, fades and
-shows a check mark. The chest is small in its painting (about 110 px), so a dedicated chest
+shows a check mark. Under each chest, a dark brown tag with a gold rim (`map/cache-tag`, drawn by
+`scripts/generate-map-paint.mjs`) shows the minutes it adds, "+5 min". The chest is small in its painting (about 110 px), so a dedicated chest
 painting, saved as `UI Assets/Cache - chest.png`, would make it sharper.
 
 Tapping one opens the cache card (`mobile/src/components/cache-card.tsx`): the chest bobbing
