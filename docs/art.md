@@ -228,10 +228,12 @@ hold however many rows there are (and at least to the bottom of the screen, so t
 reaches it), and the frame's bottom. Behind it is the template's own navy, so there's no seam.
 
 **Unit screen** (`Template - unit screen.png`, `mobile/src/components/unit-screen.tsx`): the
-portrait filling its gold frame with the tier (I) on the frame's shield, the name with the unit's
+portrait filling its gold frame with the tier (I or II) on the frame's shield, the name with the unit's
 crest beside it, the type on the gold ribbon, Attack and Defense, the garrison
 power the unit gives you, its passive on the parchment (or its joke, for a unit without one), this
 week's recruits and when more arrive, a −/count/+/MAX stepper, and Recruit with its gold cost.
+Once Tier II is open and Tier I units are home, a switch under the stepper turns it to upgrading
+them, with the price difference on the button.
 Back sits above the frame. The template scales to the phone's width (or height, on short
 screens); a tall phone's extra height is shared out between its sections by stretching thin
 strips of the plain bands between them, so the frame always reaches the bottom. The portrait
@@ -257,8 +259,10 @@ castles from the kingdom painting, so every unit looks alike everywhere:
   crossed pikes, a bow, the warhorse, the burning staff and the horn (tier 2: the halberd, the
   gilded bow, the armored horse, the caged flame and the star staff).
 
-The game has no unit tiers yet, so the app only uses tier 1. The design document has them: the
-dwelling's level is the tier, and Tier II gives 1.5 times both stats.
+`mobile/src/components/unit-art.ts` picks a unit's pictures by tier (`unitArt(unit, tier)`,
+`troopArt(troop)`). The app shows a unit at the tier it recruits at: Tier II once the building and
+Ruler levels open it ([The kingdom](kingdom.md#tiers)). Lists of an army's units (sending a
+march) show each tier with its own picture.
 
 The crop boxes are in `UNITS` in the script. The fifth unit line is the Angels, trained at the
 Dawn Gate, as in the design document. The economy sheet called them Dragons (Dragon Roost) until
@@ -269,8 +273,9 @@ the Angel art arrived; migration `20261201032900_angels.sql` renames any saved r
 Every unit's Army tab card uses the same frame, drawn in code
 (`mobile/src/components/unit-card.tsx`): its picture with how many you own in the corner, the
 name on a ribbon, the type, Attack and Defense, and a footer line: how many are ready to recruit,
-or what unlocks the unit ("🔒 Needs Archery Range", "🔒 Stable Lv 3 · soon"). Attack and Defense
-are the design document's Tier I stats, from the Units sheet; Power, which counts in surges, isn't
+or what unlocks the unit ("🔒 Needs Archery Range", "🔒 Stable Lv 3 · soon"), and how many can be
+upgraded. Attack and Defense are the stats of the tier the unit recruits at, from the Units sheet,
+with the tier on a pip in the corner; Power, which counts in surges, isn't
 on the card. The painted `UI Assets/Unit card - Pikeman.png` isn't used: every unit looks the
 same.
 

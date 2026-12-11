@@ -36,7 +36,7 @@ import { HERO_ART } from '@/components/hero-art';
 import { HeroPicker } from '@/components/hero-picker';
 import { BUILDING_ART } from '@/components/kingdom-scene';
 import { FONT, RADIUS, UI } from '@/components/theme';
-import { UNIT_THUMBS } from '@/components/unit-screen';
+import { unitArt } from '@/components/unit-art';
 import { useDeeds } from '@/hooks/use-deeds';
 import { useKingdom } from '@/hooks/use-kingdom';
 import { useRuler } from '@/hooks/use-ruler';
@@ -88,7 +88,7 @@ const area = (m2: number) => `${(m2 / 1e6).toFixed(m2 < 1e7 ? 1 : 0)} km²`;
 const dateText = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
 
 function unlockArt(art: UnlockArt): ImageSourcePropType {
-  if (art.kind === 'unit') return UNIT_THUMBS[art.id] ?? ICONS.swords;
+  if (art.kind === 'unit') return unitArt(art.id, art.tier ?? 1).thumb;
   if (art.kind === 'building') return BUILDING_ART[art.id]?.[1] ?? ICONS.castle;
   if (art.kind === 'mines') return ICONS.mine;
   return ICONS.hammer;

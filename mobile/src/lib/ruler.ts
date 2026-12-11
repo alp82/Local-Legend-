@@ -1,14 +1,16 @@
 // What the Ruler screen says about the levels ahead: which Ruler level unlocks what, read from the
 // rules. A building opens at its unlock level; a higher building level waits for the Keep, which
 // waits for the Ruler (rules.buildings.*.levels[].requiredRulerLevel), so units trained above
-// level 1 come later than their building.
+// level 1 come later than their building. A unit's Tier II comes at its own Ruler level, or later
+// when its building level needs a higher one.
 
 import type { WeekGoals } from './economyApi';
 import { unitPlural } from './units';
 import { type BuildingId, rules, type UnitId } from './rules.generated';
+import type { Tier } from './troops';
 
 /** What the Ruler screen pictures an unlock with. */
-export type UnlockArt = { kind: 'unit'; id: UnitId } | { kind: 'building'; id: BuildingId } | { kind: 'mines' } | { kind: 'builder' };
+export type UnlockArt = { kind: 'unit'; id: UnitId; tier?: Tier } | { kind: 'building'; id: BuildingId } | { kind: 'mines' } | { kind: 'builder' };
 
 export type UnlockItem = {
   /** "Knights", "Keep Lv 4". */
@@ -49,6 +51,12 @@ export function unlockLadder(): Unlock[] {
         note: `${rules.buildings[u.building].name} Lv ${u.buildingLevel}`,
         art: { kind: 'unit', id },
       });
+    const b = rules.buildings[u.building].levels[u.tier2.buildingLevel - 1];
+    add(Math.max(u.tier2.rulerLevel, b.requiredRulerLevel, rules.buildings[u.building].unlockRulerLevel), {
+      name: `${unitPlural(id)} II`,
+      note: `${rules.buildings[u.building].name} Lv ${u.tier2.buildingLevel}`,
+      art: { kind: 'unit', id, tier: 2 },
+    });
   }
   for (const id of Object.keys(rules.buildings) as BuildingId[]) {
     const b = rules.buildings[id];

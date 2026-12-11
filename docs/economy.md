@@ -22,7 +22,7 @@ down).
 
 Every change is also written to `public.economy_ledger`, so a balance always
 equals the sum of its ledger rows. The ledger records the reason (`start`,
-`keep_tax`, `walk`, `terrain`, `build`, `recruit`, `detour`, `surge`, `camp`,
+`keep_tax`, `walk`, `terrain`, `build`, `recruit`, `upgrade`, `detour`, `surge`, `camp`,
 `scout`, `mine`, `mine_output`, `goal`, `tickets`, `trade`, `spell`, or `deed`)
 and the batch, session, day, area, request, offer, surge week, site, weekly
 goal, or deed tier that caused it.

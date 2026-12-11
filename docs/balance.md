@@ -124,6 +124,17 @@ week 17; the remaining buildings will spend it. With every building and unit
 of the design document (and the same rules), the detour-taker holds 25 of 26
 surges and nobody loses gold to caps.
 
+**Unit Tier II** (December 2026, [Tiers](kingdom.md#tiers)) came after this
+pass. In the six-week model, a player who upgrades the Keep reaches Barracks 2
+and Ruler 5 in week 2, then recruits Pikemen II (80 gold, power 9) and
+upgrades the rest: garrison defense rises by about 5 to 15% by week 6, and the
+twelve runs hold 43 of 72 surges instead of 37. A player who keeps the Keep at
+level 1 can't build Barracks 2, so nothing changes for them. Explorers still
+break through from week 3, as their frontier, not their garrison, sets the
+strength. Surge strength doesn't follow the garrison, so later tiers (Knights
+II at Ruler 17, Angels II at 27) make surges easier for the players who reach
+them; the Keep draw is the lever if that proves too much.
+
 ## Levers for the next pass
 
 If play shows a part is off, these are the single values to change:

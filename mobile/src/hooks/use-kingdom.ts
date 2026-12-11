@@ -2,7 +2,7 @@ import { useNavigation } from 'expo-router';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { fetchKingdom, type BuildResult, type KingdomState, type RecruitResult } from '@/lib/kingdomApi';
+import { fetchKingdom, type BuildResult, type KingdomState, type RecruitResult, type UpgradeResult } from '@/lib/kingdomApi';
 import { supabaseConfigError } from '@/lib/supabase';
 
 function message(error: unknown) {
@@ -32,8 +32,8 @@ export function useKingdom() {
     );
   }
 
-  /** Runs a build or recruit call and applies the economy and kingdom it returns. Resolves with the result, or null on error. */
-  async function run<R extends BuildResult | RecruitResult>(call: () => Promise<R>): Promise<R | null> {
+  /** Runs a build, recruit or upgrade call and applies the economy and kingdom it returns. Resolves with the result, or null on error. */
+  async function run<R extends BuildResult | RecruitResult | UpgradeResult>(call: () => Promise<R>): Promise<R | null> {
     setBusy(true);
     try {
       const r = await call();

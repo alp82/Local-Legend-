@@ -1,7 +1,7 @@
 // The Army tab: your unit cards, and your garrison's power against this Sunday's surge. Each
-// card's footer says whether you can recruit the unit and, if not, what unlocks it. Tapping a card
-// opens the unit's screen with recruiting (components/unit-screen.tsx), the same view its
-// building opens.
+// card shows the tier the unit recruits at, and its footer says whether you can recruit or upgrade
+// the unit and, if not, what unlocks it. Tapping a card opens the unit's screen with recruiting and
+// upgrading (components/unit-screen.tsx), the same view its building opens.
 
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -13,21 +13,24 @@ import { type CardFooter, UnitCard } from '@/components/unit-card';
 import { UnitScreen } from '@/components/unit-screen';
 import { useKingdom } from '@/hooks/use-kingdom';
 import { unitCount, unitsText } from '@/lib/army';
-import { type KingdomState, recruitUnits } from '@/lib/kingdomApi';
-import { rules, type UnitId } from '@/lib/rules.generated';
-import { garrisonOf, isRecruitable, recruitOutcome, unitStatus } from '@/lib/units';
+import { type KingdomState, recruitUnits, upgradeUnits } from '@/lib/kingdomApi';
+import type { UnitId } from '@/lib/rules.generated';
+import { openTier, type Tier, troopsTotal } from '@/lib/troops';
+import { garrisonAt, garrisonOf, isRecruitable, recruitOutcome, unitStatus, upgradeOutcome } from '@/lib/units';
 
 // Weakest to strongest, the order they unlock in: Pikeman, Archer, Knight, Battlemage, Angel.
 const UNITS: UnitId[] = ['pikeman', 'archer', 'knight', 'battlemage', 'angel'];
 
-/** The card's footer: recruits ready this week, or what unlocks the unit. */
-function footerFor(unit: UnitId, kingdom: KingdomState['kingdom']): CardFooter {
+/** The card's footer: recruits ready this week and Tier I units to upgrade, or what unlocks the unit. */
+function footerFor(unit: UnitId, tier: Tier, kingdom: KingdomState['kingdom']): CardFooter {
   const status = unitStatus(unit, kingdom);
   if (status.kind === 'locked') return { text: `Needs ${status.building}${status.level > 1 ? ` Lv ${status.level}` : ''}`, tone: 'locked' };
   const available = isRecruitable(unit) ? (kingdom.recruits[unit]?.available ?? 0) : 0;
-  return available > 0
-    ? { text: `Recruit ${available} now`, tone: 'ready', ready: available }
-    : { text: 'None left this week', tone: 'idle' };
+  const upgradable = tier === 2 ? garrisonAt(unit, 1, kingdom) : 0;
+  if (available > 0) {
+    return { text: upgradable > 0 ? `Recruit ${available} · upgrade ${upgradable}` : `Recruit ${available} now`, tone: 'ready', ready: available };
+  }
+  return upgradable > 0 ? { text: `Upgrade ${upgradable} to Tier II`, tone: 'ready' } : { text: 'None left this week', tone: 'idle' };
 }
 
 export default function ArmyScreen() {
@@ -46,7 +49,7 @@ export default function ArmyScreen() {
   }
 
   const k = state.kingdom;
-  const power = UNITS.reduce((sum, id) => sum + garrisonOf(id, k) * rules.units[id].power, 0);
+  const power = troopsTotal(k.garrison, (s) => s.power);
   const next = state.surge.next;
 
   return (
@@ -67,16 +70,19 @@ export default function ArmyScreen() {
         </View>
 
         <View style={styles.grid}>
-          {UNITS.map((id) => (
-            <Pressable
-              key={id}
-              accessibilityRole="button"
-              accessibilityHint="Opens the unit"
-              onPress={() => setOpen(id)}
-              style={({ pressed }) => [pressed && styles.pressed]}>
-              <UnitCard unit={id} owned={garrisonOf(id, k)} footer={footerFor(id, k)} width={cardW} />
-            </Pressable>
-          ))}
+          {UNITS.map((id) => {
+            const tier = openTier(id, k.buildings, state.rulerLevel);
+            return (
+              <Pressable
+                key={id}
+                accessibilityRole="button"
+                accessibilityHint="Opens the unit"
+                onPress={() => setOpen(id)}
+                style={({ pressed }) => [pressed && styles.pressed]}>
+                <UnitCard unit={id} tier={tier} owned={garrisonOf(id, k)} footer={footerFor(id, tier, k)} width={cardW} />
+              </Pressable>
+            );
+          })}
         </View>
       </ScrollView>
 
@@ -85,9 +91,13 @@ export default function ArmyScreen() {
           unit={open}
           state={state}
           busy={busy}
-          onRecruit={async (unit, count) => {
-            const r = await run(() => recruitUnits(unit, count));
+          onRecruit={async (unit, count, tier) => {
+            const r = await run(() => recruitUnits(unit, count, tier));
             return r ? recruitOutcome(r) : null;
+          }}
+          onUpgrade={async (unit, count) => {
+            const r = await run(() => upgradeUnits(unit, count));
+            return r ? upgradeOutcome(r) : null;
           }}
           onClose={() => setOpen(null)}
         />

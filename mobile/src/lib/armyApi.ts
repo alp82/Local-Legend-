@@ -14,6 +14,7 @@ import type { Economy } from './economyApi';
 import { client, type Kingdom, withRetries } from './kingdomApi';
 import { ensureSession } from './playerState';
 import type { Resources, UnitId } from './rules.generated';
+import type { TroopId, Troops } from './troops';
 
 export type CampKind = 'raiders' | 'warband' | 'stronghold';
 
@@ -64,7 +65,7 @@ export type BattleResult = {
   defense: number | null;
   led: boolean;
   lossShare: number;
-  lost: Partial<Record<UnitId, number>>;
+  lost: Troops;
   loot: Loot | null;
   /** A reclaim: the cells it reclaimed. */
   cells?: number;
@@ -81,7 +82,7 @@ export type March = {
   target: { lat: number; lng: number } | null;
   /** A reclaim's cells. */
   cells: number;
-  units: Partial<Record<UnitId, number>>;
+  units: Troops;
   attack: number;
   departedAt: string;
   arriveAt: string;
@@ -121,15 +122,15 @@ export type Army = {
   /** The latest march, home or not, or null before the first. */
   march: March | null;
   /** Units on the march right now. */
-  away: Partial<Record<UnitId, number>>;
+  away: Troops;
   rules: ArmyRules;
   /** The garrison at home (get_army and send_army only). */
-  garrison?: Partial<Record<UnitId, number>>;
+  garrison?: Troops;
 };
 
 export type SendFailure =
   | { reason: 'no_camp' | 'camp_defeated' | 'army_away' | 'no_units' | 'no_home' | 'nothing_to_reclaim' }
-  | { reason: 'not_enough_units'; unit: UnitId; available: number }
+  | { reason: 'not_enough_units'; unit: TroopId; available: number }
   | { reason: 'too_weak'; required: number; attack: number };
 
 /** What reclaiming the land around a spot would take. */
@@ -161,7 +162,7 @@ export async function fetchArmy(): Promise<Army> {
 }
 
 /** Sends `units` against `camp`, with one request id across retries like `buildBuilding`. */
-export async function sendArmy(camp: number, units: Partial<Record<UnitId, number>>): Promise<SendResult> {
+export async function sendArmy(camp: number, units: Troops): Promise<SendResult> {
   const requestId = randomUUID();
   return withRetries(async () => {
     const { data, error } = await client().rpc('send_army', { p_camp: camp, p_units: units, p_request_id: requestId });
@@ -179,7 +180,7 @@ export async function previewReclaim(lat: number, lng: number): Promise<ReclaimP
 }
 
 /** Sends `units` to reclaim the land around a spot, with one request id across retries. */
-export async function sendReclaim(lat: number, lng: number, units: Partial<Record<UnitId, number>>): Promise<SendResult> {
+export async function sendReclaim(lat: number, lng: number, units: Troops): Promise<SendResult> {
   const requestId = randomUUID();
   return withRetries(async () => {
     const { data, error } = await client().rpc('send_reclaim', { p_lat: lat, p_lng: lng, p_units: units, p_request_id: requestId });

@@ -179,6 +179,50 @@ The garrison defends against the weekly Mist surge, which costs it 5% when it
 holds and 20% (Pikemen 10%) when it breaks through. See
 [The weekly Mist surge](mist.md).
 
+### Tiers
+
+Each unit has a Tier II, 1.5 times its Attack and Defense (the Units sheet's
+`Tier2_Stats`) for about 1.35 times the gold. It opens when the unit's
+building **and** the Ruler reach the levels in the sheet's "Tier II unit"
+table:
+
+| Tier II | Building level | Ruler level | Cost | Attack | Defense | Upgrade from Tier I |
+| ------- | -------------- | ----------- | ---- | ------ | ------- | ------------------- |
+| Pikemen II | Barracks 2 | 5 | 80 gold | 3 | 9 | 20 gold |
+| Archers II | Archery Range 2 | 11 | 200 gold | 21 | 5 | 50 gold |
+| Knights II | Stable 4 | 17 | 550 gold | 66 | 60 | 150 gold |
+| Battlemages II | Mage Guild 5 | 23 | 950 gold, 1 crystal | 75 | 18 | 250 gold |
+| Angels II | Dawn Gate 2 | 27 | 4,000 gold, 3 gems | 390 | 390 | 1,000 gold, 1 gem |
+
+- **New recruits** arrive as Tier II once it's open, at the Tier II price.
+  Tier II recruits come from the same weekly pool: the +25% a building level
+  still grows it.
+- **Units already owned** stay Tier I until the player pays the difference
+  (the upgrade column, Tier II cost minus Tier I cost; the generator checks
+  it). Only units at home can be upgraded, not ones out on a march.
+- The tiers are counted apart, under a **troop id**: the unit's id for Tier I
+  (`pikeman`) and the id with `-2` for Tier II (`pikeman-2`). Garrisons,
+  marches, battle losses and surge losses all use troop ids.
+  `private.troop(id)` gives a troop's rules: its tier, Attack, Defense, power
+  and cost. A unit's speed and passives (Archers are never lost, Pikemen stand
+  firm in surges) are the same at both tiers.
+- `recruit_units(p_unit, p_count, p_request_id, p_tier default 1)`
+  recruits at the tier asked for. An app from before tiers sends no tier, so
+  it recruits Tier I at the price it shows; Tier I plus the upgrade costs what
+  Tier II does, so this gives nothing away. Tier II fails with
+  `needs_building` or `ruler_level` until it's open.
+- `upgrade_units(p_unit, p_count, p_request_id)` upgrades `p_count` Tier I
+  units at home. It fails with `needs_building`, `ruler_level`,
+  `not_enough_units` (with `available`) or `not_enough` (with
+  `missing`). It's recorded in `kingdom_actions` (kind `upgrade`) and the
+  ledger (reason `upgrade`), and retries with the same request id are
+  duplicates.
+
+The app shows the tier a unit recruits at: the unit screen, its card on the
+Army tab and the building's "Trained here" row show Tier II stats and art once
+it's open. While Tier I units are home, the unit screen switches between
+recruiting and upgrading them (`mobile/src/lib/troops.ts`).
+
 ## Treasury caps
 
 Without a Treasury, nothing is capped. Once a player has one, gold, wood, and
@@ -217,7 +261,8 @@ one place:
 | At most 1,000 units per request (an input guard, not a game rule). | `private.kingdom_settings` |
 | The Dawn Gate's `angelsPerWeek` replaces the usual growth for Angels. | `private.weekly_recruits` |
 | The Grail Wonder's gold a day and harvest bonus. | `private.grail_settings` |
+| A unit's speed and passives are the same at both tiers. | `private.troop` |
 
-`build_building` and `recruit_units` resolve a due Mist surge before they
+`build_building`, `recruit_units` and `upgrade_units` resolve a due Mist surge before they
 run, so a construction or recruitment just after Monday 4 a.m. can't change
 the surge that closed the week.

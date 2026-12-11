@@ -122,6 +122,21 @@ export interface Mine {
   levels: MineLevel[];
 }
 
+export interface UnitTier2 {
+  /** Recruits arrive as Tier II, and Tier I units can be upgraded, from this level of the unit's building... */
+  buildingLevel: number;
+  /** ...and this Ruler level. Both are needed. */
+  rulerLevel: number;
+  /** What a Tier II recruit costs. */
+  cost: Resources;
+  /** What upgrading one Tier I unit costs: the difference between the two tiers. */
+  upgradeCost: Resources;
+  power: number;
+  attack: number;
+  defense: number;
+}
+
+/** A unit's own numbers are Tier I; `tier2` has Tier II's. */
 export interface Unit {
   id: UnitId;
   name: string;
@@ -136,6 +151,7 @@ export interface Unit {
   /** Shown on the unit's card and screen (the design document's Tier I stats). */
   attack: number;
   defense: number;
+  tier2: UnitTier2;
 }
 
 export interface Spell {
@@ -2174,7 +2190,28 @@ export const rules: Rules = {
       },
       "power": 6,
       "attack": 2,
-      "defense": 6
+      "defense": 6,
+      "tier2": {
+        "buildingLevel": 2,
+        "rulerLevel": 5,
+        "cost": {
+          "gold": 80,
+          "wood": 0,
+          "stone": 0,
+          "crystal": 0,
+          "gems": 0
+        },
+        "upgradeCost": {
+          "gold": 20,
+          "wood": 0,
+          "stone": 0,
+          "crystal": 0,
+          "gems": 0
+        },
+        "power": 9,
+        "attack": 3,
+        "defense": 9
+      }
     },
     "archer": {
       "id": "archer",
@@ -2191,7 +2228,28 @@ export const rules: Rules = {
       },
       "power": 3,
       "attack": 14,
-      "defense": 3
+      "defense": 3,
+      "tier2": {
+        "buildingLevel": 2,
+        "rulerLevel": 11,
+        "cost": {
+          "gold": 200,
+          "wood": 0,
+          "stone": 0,
+          "crystal": 0,
+          "gems": 0
+        },
+        "upgradeCost": {
+          "gold": 50,
+          "wood": 0,
+          "stone": 0,
+          "crystal": 0,
+          "gems": 0
+        },
+        "power": 5,
+        "attack": 21,
+        "defense": 5
+      }
     },
     "knight": {
       "id": "knight",
@@ -2208,7 +2266,28 @@ export const rules: Rules = {
       },
       "power": 40,
       "attack": 44,
-      "defense": 40
+      "defense": 40,
+      "tier2": {
+        "buildingLevel": 4,
+        "rulerLevel": 17,
+        "cost": {
+          "gold": 550,
+          "wood": 0,
+          "stone": 0,
+          "crystal": 0,
+          "gems": 0
+        },
+        "upgradeCost": {
+          "gold": 150,
+          "wood": 0,
+          "stone": 0,
+          "crystal": 0,
+          "gems": 0
+        },
+        "power": 60,
+        "attack": 66,
+        "defense": 60
+      }
     },
     "battlemage": {
       "id": "battlemage",
@@ -2225,7 +2304,28 @@ export const rules: Rules = {
       },
       "power": 12,
       "attack": 50,
-      "defense": 12
+      "defense": 12,
+      "tier2": {
+        "buildingLevel": 5,
+        "rulerLevel": 23,
+        "cost": {
+          "gold": 950,
+          "wood": 0,
+          "stone": 0,
+          "crystal": 1,
+          "gems": 0
+        },
+        "upgradeCost": {
+          "gold": 250,
+          "wood": 0,
+          "stone": 0,
+          "crystal": 0,
+          "gems": 0
+        },
+        "power": 18,
+        "attack": 75,
+        "defense": 18
+      }
     },
     "angel": {
       "id": "angel",
@@ -2242,7 +2342,28 @@ export const rules: Rules = {
       },
       "power": 260,
       "attack": 260,
-      "defense": 260
+      "defense": 260,
+      "tier2": {
+        "buildingLevel": 2,
+        "rulerLevel": 27,
+        "cost": {
+          "gold": 4000,
+          "wood": 0,
+          "stone": 0,
+          "crystal": 0,
+          "gems": 3
+        },
+        "upgradeCost": {
+          "gold": 1000,
+          "wood": 0,
+          "stone": 0,
+          "crystal": 0,
+          "gems": 1
+        },
+        "power": 390,
+        "attack": 390,
+        "defense": 390
+      }
     }
   },
   "recruitment": {

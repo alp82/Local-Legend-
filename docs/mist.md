@@ -61,7 +61,7 @@ The surge holds when defense is at least the strength.
 | Strength per frontier km | Sheet (`Mist_Per_km`). The design document says 20; the user chose the sheet's value | 10 |
 | Faded frontier | Sheet (`Faded_Mult`, `Faded_Days`) | Counts twice after 30 days without a visit |
 | Walls defense | Sheet (**Building Effects**) | 500 at level 1, about ×1.5 a level |
-| Garrison power | Sheet (**Units**: `power`, equal to each unit's Defense) | 6 per Pikeman, 3 per Archer, 40 per Knight, 12 per Battlemage, 260 per Angel |
+| Garrison power | Sheet (**Units**: `power`, equal to each unit's Defense) | 6 per Pikeman, 3 per Archer, 40 per Knight, 12 per Battlemage, 260 per Angel; Tier II 1.5 times that (9, 5, 60, 18, 390), see [Tiers](kingdom.md#tiers) |
 | Watchtower bonus | Sheet (**Building Effects**) | 0 for now: the Watchtower can't be built yet |
 
 Frontier km are counted like new ground in walking pay: each cell's ground
@@ -72,7 +72,7 @@ area divided by the 60 m claim strip.
 | Result | When | What happens |
 | ------ | ---- | ------------ |
 | Held | Defense ≥ strength | +500 gold (Treasury caps apply), +1 trade ticket, +150 Ruler XP. The garrison loses 5% (rounded down). |
-| Broke through | Defense < strength | The Mist takes `min(5%, 10% × (strength − defense) ÷ strength)` of the frontier cells (rounded down). The garrison loses 20%, Pikemen 10% (rounded down). |
+| Broke through | Defense < strength | The Mist takes `min(5%, 10% × (strength − defense) ÷ strength)` of the frontier cells (rounded down). The garrison loses 20%, Pikemen (both tiers) 10% (rounded down). |
 | Partly held | Broke through, but defense ≥ half the strength | Everything a breakthrough does, plus +75 Ruler XP. |
 | Rested | Sunday is a rest day | Nothing. No event is recorded. |
 | Not yet | Before the player's first surge | Nothing. No event is recorded. |

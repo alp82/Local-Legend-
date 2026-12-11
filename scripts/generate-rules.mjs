@@ -267,7 +267,7 @@ const INPUTS_IN_TABLES = [
   'Beacon_Radius_Base', 'Beacon_Radius_Step', 'TP_Tickets_Base',
   'Trade_Improve', 'Trade_Cap_Crystal', 'Trade_Cap_Gems', 'Rate_Buy3Crystal', 'Rate_BuyGem',
   'Rate_Swap_In', 'Rate_Swap_Out', 'Rate_SellMat', 'Rate_SellCrystal', 'Rate_SellGem',
-  'XP_Build_Base', 'XP_Build_Per_Level', 'XP_L2', 'XP_L3', 'XP_L4', 'XP_L5', 'XP_Step',
+  'Tier2_Stats', 'XP_Build_Base', 'XP_Build_Per_Level', 'XP_L2', 'XP_L3', 'XP_L4', 'XP_L5', 'XP_Step',
 ];
 const INPUTS_MODEL_ONLY = [
   'Share_Route_BuiltUp', 'Share_Route_Park', 'Share_Route_Water',
@@ -553,6 +553,37 @@ function buildRules(wb, sourceName) {
     };
   }
   for (const [name, id] of Object.entries(UNIT_IDS)) if (!units[id]) fail(`Units: "${name}" is missing.`);
+
+  // Tier II: the second table on Units, one row per unit.
+  const tier2Rows = table(wb, 'Units', 'Tier II unit', [
+    'Tier II unit', 'At building level', 'At Ruler level', 'Gold', 'Crystal', 'Gems', 'Power', 'Attack', 'Defense',
+    'Upgrade: gold', 'Upgrade: crystal', 'Upgrade: gems',
+  ]);
+  for (const u of tier2Rows) {
+    const id = idFor(UNIT_IDS, u['Tier II unit'], 'unit', u, 'Tier II unit');
+    const unit = units[id];
+    if (!unit) continue;
+    const at = (header, min = 0) => num(u, header, { int: true, min });
+    const tier2 = {
+      buildingLevel: at('At building level', unit.buildingLevel),
+      rulerLevel: at('At Ruler level', 1),
+      cost: { gold: at('Gold'), wood: 0, stone: 0, crystal: at('Crystal'), gems: at('Gems') },
+      upgradeCost: { gold: at('Upgrade: gold'), wood: 0, stone: 0, crystal: at('Upgrade: crystal'), gems: at('Upgrade: gems') },
+      power: num(u, 'Power'),
+      attack: at('Attack', unit.attack),
+      defense: at('Defense', unit.defense),
+    };
+    if (tier2.buildingLevel > buildings[unit.building]?.maxLevel) {
+      fail(`${where(u, 'At building level')}: ${unit.name} Tier II needs ${buildings[unit.building].name} level ${tier2.buildingLevel}, above its max level.`);
+    }
+    for (const res of RESOURCES) {
+      if (tier2.upgradeCost[res] !== tier2.cost[res] - unit.cost[res]) {
+        fail(`Units: ${unit.name}'s upgrade should cost ${tier2.cost[res] - unit.cost[res]} ${res}, the difference between the tiers, but is ${tier2.upgradeCost[res]}. Recalculate the workbook.`);
+      }
+    }
+    unit.tier2 = tier2;
+  }
+  for (const u of Object.values(units)) if (!u.tier2) fail(`Units: ${u.name} has no row in the Tier II table.`);
 
   // Spells.
   const spellRows = table(wb, 'Spells', 'Mage Guild level', ['Mage Guild level', 'Spell', 'Crystal', 'Gems', 'Limit', 'Effect']);
@@ -912,6 +943,21 @@ export interface Mine {
   levels: MineLevel[];
 }
 
+export interface UnitTier2 {
+  /** Recruits arrive as Tier II, and Tier I units can be upgraded, from this level of the unit's building... */
+  buildingLevel: number;
+  /** ...and this Ruler level. Both are needed. */
+  rulerLevel: number;
+  /** What a Tier II recruit costs. */
+  cost: Resources;
+  /** What upgrading one Tier I unit costs: the difference between the two tiers. */
+  upgradeCost: Resources;
+  power: number;
+  attack: number;
+  defense: number;
+}
+
+/** A unit's own numbers are Tier I; \`tier2\` has Tier II's. */
 export interface Unit {
   id: UnitId;
   name: string;
@@ -926,6 +972,7 @@ export interface Unit {
   /** Shown on the unit's card and screen (the design document's Tier I stats). */
   attack: number;
   defense: number;
+  tier2: UnitTier2;
 }
 
 export interface Spell {

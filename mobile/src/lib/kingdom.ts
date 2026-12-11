@@ -1,11 +1,13 @@
 // Previews for the kingdom screen: the next level of a building, what blocks
-// it, and what recruiting costs. The server applies the same rules
-// (private.build and private.recruit in supabase/migrations/*_kingdom.sql) and
-// has the last word; these only decide what the buttons say.
+// it, and what recruiting and upgrading units cost. The server applies the same
+// rules (private.build and private.recruit in supabase/migrations/*_kingdom.sql,
+// private.upgrade_units in *_unit_tiers.sql) and has the last word; these only
+// decide what the buttons say.
 
 import { heroCost, type HeroId } from './heroes';
 import type { Kingdom, PlotId, RecruitableUnit } from './kingdomApi';
 import { type BuildingId, rules, type Level, type ResourceId, type Resources, type UnitId } from './rules.generated';
+import { type Tier, troopId, troopStats } from './troops';
 
 export const RESOURCE_IDS: ResourceId[] = ['gold', 'wood', 'stone', 'crystal', 'gems'];
 
@@ -71,10 +73,25 @@ export function shortfall(balances: Resources, cost: Resources): Partial<Resourc
   return Object.keys(missing).length > 0 ? missing : null;
 }
 
-/** The cost of `count` of a unit. */
-export function unitCost(unit: UnitId, count: number): Resources {
-  const each = rules.units[unit].cost;
+function times(each: Resources, count: number): Resources {
   return Object.fromEntries(RESOURCE_IDS.map((id) => [id, each[id] * count])) as Resources;
+}
+
+/** The cost of `count` of a unit at `tier`. */
+export function unitCost(unit: UnitId, count: number, tier: Tier = 1): Resources {
+  return times(troopStats(troopId(unit, tier)).cost, count);
+}
+
+/** The cost of upgrading `count` of a unit from Tier I to Tier II: the difference in price. */
+export function upgradeCost(unit: UnitId, count: number): Resources {
+  return times(rules.units[unit].tier2.upgradeCost, count);
+}
+
+/** How many `each` the balances pay for. */
+function affordable(each: Resources, balances: Resources, most: number): number {
+  let n = most;
+  for (const id of RESOURCE_IDS) if (each[id] > 0) n = Math.min(n, Math.floor(balances[id] / each[id]));
+  return Math.max(0, n);
 }
 
 /** The level of the building that trains `unit`. */
@@ -82,16 +99,16 @@ function trainingLevel(unit: UnitId, kingdom: Kingdom): number {
   return (kingdom.buildings as Partial<Record<BuildingId, number>>)[rules.units[unit].building] ?? 0;
 }
 
-/** How many of a unit the player can recruit now: the recruits available, limited by gold and other costs. */
-export function affordableUnits(unit: RecruitableUnit, kingdom: Kingdom, balances: Resources): number {
-  const u = rules.units[unit];
-  if (trainingLevel(unit, kingdom) < u.buildingLevel) return 0;
-  let n = kingdom.recruits[unit]?.available ?? 0;
-  for (const id of RESOURCE_IDS) {
-    const each = u.cost[id];
-    if (each > 0) n = Math.min(n, Math.floor(balances[id] / each));
-  }
-  return Math.max(0, n);
+/** How many of a unit the player can recruit now at `tier`: the recruits available, limited by gold and other costs. */
+export function affordableUnits(unit: RecruitableUnit, kingdom: Kingdom, balances: Resources, tier: Tier = 1): number {
+  if (trainingLevel(unit, kingdom) < rules.units[unit].buildingLevel) return 0;
+  return affordable(unitCost(unit, 1, tier), balances, kingdom.recruits[unit]?.available ?? 0);
+}
+
+/** How many Tier I units of `unit` at home the player can upgrade now, by what they cost; 0 before Tier II is open. */
+export function affordableUpgrades(unit: UnitId, kingdom: Kingdom, balances: Resources, tier: Tier): number {
+  if (tier !== 2) return 0;
+  return affordable(upgradeCost(unit, 1), balances, kingdom.garrison[unit] ?? 0);
 }
 
 /**

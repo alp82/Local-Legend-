@@ -17,7 +17,8 @@ There's no third-party analytics service or SDK.
 | `detour_offered` | A detour offer is made, on app open or by the scheduled job. | `generate_detour_offers` | Offer id | `offerId`, `slot`, `band`, `addedMin`, `spotKind`, `rewardKind` |
 | `detour_collected` | A walk collects a detour offer. | `claim_settled` | Offer id | `offerId`, `slot`, `band`, `addedMin`, `rewardKind`, `reward`, `xp` |
 | `building_built` | A construction succeeds. | `build_building` | Request id | `building`, `level` |
-| `units_recruited` | A recruitment succeeds. | `recruit_units` | Request id | `unit`, `count` |
+| `units_recruited` | A recruitment succeeds. | `recruit_units` | Request id | `unit`, `tier`, `count` |
+| `units_upgraded` | Units are upgraded to Tier II. | `upgrade_units` | Request id | `unit`, `count` |
 | `surge_result` | The weekly Mist surge holds or breaks through for a player. | `private.resolve_surge`, through `private.record_surge_result` | Surge week | See [Surge results](#surge-results) |
 
 "Walks captured" are counted from `walk_batch`: the number of distinct

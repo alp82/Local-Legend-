@@ -5,7 +5,7 @@
 -- Run with: npx supabase test db
 begin;
 
-select plan(25);
+select plan(26);
 
 insert into auth.users (id, aud, role, is_anonymous)
 select ('e2000000-0000-0000-0000-0000000000' || lpad(i::text, 2, '0'))::uuid, 'authenticated', 'authenticated', true
@@ -184,6 +184,10 @@ select is(pg_temp.outcome(pg_temp.send(pg_temp.u(1), pg_temp.cell(pg_temp.base(0
   'no_units', 'An army needs units');
 select is(pg_temp.send(pg_temp.u(1), pg_temp.cell(pg_temp.base(0, 0), 5, 5), '{"pikeman": 10}', 2, pg_temp.t()) - 'ok',
   '{"reason": "too_weak", "required": 33, "attack": 20}'::jsonb, '10 Pikemen (20 Attack) are too weak for 11 cells');
+select pg_temp.troops(pg_temp.u(1), 'pikeman-2', 10);
+select is(pg_temp.send(pg_temp.u(1), pg_temp.cell(pg_temp.base(0, 0), 5, 5), '{"pikeman-2": 10}', 2, pg_temp.t()) - 'ok',
+  '{"reason": "too_weak", "required": 33, "attack": 30}'::jsonb, 'Tier II Pikemen bring their own Attack (30)');
+delete from public.player_garrison where user_id = pg_temp.u(1) and unit = 'pikeman-2';
 select is(pg_temp.outcome(pg_temp.send(pg_temp.u(1), pg_temp.base(0, 2000), '{"pikeman": 10}', 3, pg_temp.t())),
   'nothing_to_reclaim', 'Nothing to reclaim out in open Mist');
 select throws_ok($$select private.send_reclaim(pg_temp.u(1), null, 19.9, '{"pikeman": 1}', pg_temp.r(4), pg_temp.t())$$,
