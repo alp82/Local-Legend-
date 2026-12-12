@@ -24,6 +24,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   useWindowDimensions,
   View,
@@ -41,6 +42,7 @@ import { useDeeds } from '@/hooks/use-deeds';
 import { useKingdom } from '@/hooks/use-kingdom';
 import { useRuler } from '@/hooks/use-ruler';
 import { deedCounts, type DeedView, deedViews } from '@/lib/deeds';
+import { hapticsOn, playSound, setHapticsOn, setSoundOn, soundOn, tap } from '@/lib/feedback';
 import { acres } from '@/lib/format';
 import { HEROES, type HeroId, rulerTitle } from '@/lib/heroes';
 import { PLOTS } from '@/lib/kingdomApi';
@@ -418,6 +420,8 @@ export default function RulerScreen() {
             </View>
           </View>
         )}
+
+        <FeelCard />
       </ScrollView>
       {back}
       <Modal visible={editing !== null} animationType="slide" onRequestClose={() => setEditing(null)}>
@@ -425,6 +429,46 @@ export default function RulerScreen() {
           <HeroPicker current={me} startWith={editing.startWith} onDone={() => setEditing(null)} onCancel={() => setEditing(null)} />
         )}
       </Modal>
+    </View>
+  );
+}
+
+/** Sounds and vibration for the reward moments, each on or off (lib/feedback.ts). */
+function FeelCard() {
+  const [sound, setSound] = useState(soundOn);
+  const [haptics, setHaptics] = useState(hapticsOn);
+  return (
+    <View style={styles.card}>
+      <Title text="Sound & Feel" />
+      <View style={styles.feelRow}>
+        <Text style={styles.body}>Sounds for chests, battles and deeds</Text>
+        <Switch
+          accessibilityLabel="Sounds"
+          value={sound}
+          onValueChange={(on) => {
+            setSoundOn(on);
+            setSound(on);
+            if (on) playSound('chestGold');
+          }}
+          trackColor={{ true: UI.gold, false: UI.raised }}
+          thumbColor={UI.cream}
+        />
+      </View>
+      <View style={styles.feelRow}>
+        <Text style={styles.body}>Vibration</Text>
+        <Switch
+          accessibilityLabel="Vibration"
+          value={haptics}
+          onValueChange={(on) => {
+            setHapticsOn(on);
+            setHaptics(on);
+            if (on) tap();
+          }}
+          trackColor={{ true: UI.gold, false: UI.raised }}
+          thumbColor={UI.cream}
+        />
+      </View>
+      <Text style={styles.note}>Sounds play alongside your own music and stay quiet when your phone is on silent.</Text>
     </View>
   );
 }
@@ -621,6 +665,7 @@ const styles = StyleSheet.create({
   titleOverArt: { textShadowColor: 'rgba(0,0,0,0.9)', textShadowRadius: 5, textShadowOffset: { width: 0, height: 1 } },
   body: { color: UI.text, fontSize: 13, fontWeight: '600', lineHeight: 18 },
   note: { color: UI.muted, fontSize: 12, fontWeight: '600' },
+  feelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44 },
 
   track: { height: 10, borderRadius: 5, borderWidth: 1.5, borderColor: UI.line, backgroundColor: UI.well, overflow: 'hidden' },
   trackThin: { height: 8, borderWidth: 1 },

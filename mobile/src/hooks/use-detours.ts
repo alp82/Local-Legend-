@@ -5,6 +5,7 @@ import { AppState } from 'react-native';
 
 import { onQueueEvent } from '@/lib/db';
 import { fetchDetours, type Detours } from '@/lib/detoursApi';
+import { celebrate } from '@/lib/feedback';
 import { supabaseConfigError } from '@/lib/supabase';
 
 /** Wait before asking again for spot areas that were still loading. */
@@ -45,11 +46,17 @@ export function useDetours(enabled: boolean) {
   const [detours, setDetours] = useState<Detours | null>(null);
   const [error, setError] = useState<string | null>(supabaseConfigError);
   const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const loaded = useRef<Detours | null>(null);
 
   async function load(retry = 0) {
     if (supabaseConfigError || !enabled) return;
     try {
       const d = await fetchDetours(await lastPosition());
+      // A chest a walk just opened (open when last loaded, collected now): its sound and buzz.
+      const before = loaded.current;
+      const opened = before ? d.offers.find((o) => o.collectedAt && before.offers.some((p) => p.id === o.id && !p.collectedAt)) : undefined;
+      if (opened) celebrate('chest', opened.rewardKind);
+      loaded.current = d;
       setDetours(d);
       setError(null);
       // Areas still loading, or within reach and not loaded yet: the day's empty offer

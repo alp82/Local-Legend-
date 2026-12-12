@@ -29,6 +29,7 @@ import {
 import { CAMP_NAMES, campPlace, LAIR_SCENARIOS, unitCount, unitsText } from '@/lib/army';
 import type { Camp, March } from '@/lib/armyApi';
 import { twinkleAt } from '@/lib/deeds';
+import { celebrate } from '@/lib/feedback';
 import { RESOURCE_IDS } from '@/lib/kingdom';
 
 import { LOOT } from './cache-card';
@@ -107,6 +108,11 @@ export function MarchReport({ march, camp, onClose }: { march: March; camp: Camp
   const [still, setStill] = useState(false);
   const r = march.result;
   const won = !!r?.won;
+
+  // A fanfare for a win, a low horn for a loss or a trap, as the report opens.
+  useEffect(() => {
+    if (r) celebrate(won ? 'victory' : 'defeat');
+  }, [march.id, won]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     let cancelled = false;

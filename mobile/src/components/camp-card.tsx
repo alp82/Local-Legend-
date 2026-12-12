@@ -29,6 +29,7 @@ import {
   unitsText,
 } from '@/lib/army';
 import type { Army, Camp, CampKind, Loot, SendResult } from '@/lib/armyApi';
+import { tap } from '@/lib/feedback';
 import { RESOURCE_IDS } from '@/lib/kingdom';
 import { TROOP_IDS, type TroopId, troopName, troopStats } from '@/lib/troops';
 
@@ -189,6 +190,7 @@ export function CampCard({
                   accessibilityState={{ disabled: !canSend }}
                   disabled={!canSend}
                   onPress={async () => {
+                    tap();
                     const r = await onSend(units);
                     if (!r) return;
                     if (r.ok) onClose();
