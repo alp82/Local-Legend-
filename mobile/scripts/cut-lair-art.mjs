@@ -1,10 +1,11 @@
-// Cuts the lair screens' art (docs/art.md, "Lair screens") from the two concepts in UI Assets/,
-// 941 × 1672, into assets/lair/. Run from mobile/ after changing them:
+// Cuts the lair and chest screens' art (docs/art.md, "Lair screens") from the three concepts in
+// UI Assets/, 941 × 1672, into assets/lair/. Run from mobile/ after changing them:
 //   node scripts/cut-lair-art.mjs
 //   card-hero: the lair in its mountains, the top of a camp's card (components/camp-card.tsx);
 //   victory-hero: the lair in golden light under the green "Victory!" ribbon and its laurels,
 //     the top of a won battle's report (components/march-report.tsx);
 //   chest: the open treasure chest on its gold, above Claim Spoils;
+//   chest-hero: the hidden chest overgrown with ivy, the top of a cache's card (components/cache-card.tsx);
 //   icon-attack, icon-defense, icon-vs, icon-xp: green swords, a steel shield, the VS shield and
 //     the XP star.
 // The concepts' crossed-out parts (a close button, a second ribbon) are painted over here.
@@ -19,6 +20,7 @@ mkdirSync(dir, { recursive: true });
 
 const CARD = 'Example - lair card.png';
 const VICTORY = 'Example - lair victory.png';
+const CHEST = 'Example - chest card.png';
 /** Concept pixels per dp: the concepts' cards are about 850 px across a 360 dp card. */
 const PX_PER_DP = 2.35;
 const dp = (px) => Math.round(px / PX_PER_DP);
@@ -77,6 +79,25 @@ function navyOver(img, [x0, y0, w, h], soft) {
   return out;
 }
 
+/**
+ * Paints over a round button: each row inside the circle takes the color just left of it, with a
+ * little noise so the patch has the background's grain, feathered in at the circle's edge.
+ */
+function unbutton(img, cx, cy, r) {
+  const out = { ...img, data: Buffer.from(img.data) };
+  for (let y = Math.floor(cy - r - 4); y <= cy + r + 4; y++) {
+    const left = (y * img.width + Math.floor(cx - r - 8)) * 4;
+    for (let x = Math.floor(cx - r - 4); x <= cx + r + 4; x++) {
+      const k = clamp01((r + 4 - Math.hypot(x - cx, y - cy)) / 5);
+      if (!k) continue;
+      const o = (y * img.width + x) * 4;
+      const grain = ((x * 7 + y * 13) % 5) - 2;
+      for (let c = 0; c < 3; c++) out.data[o + c] = Math.round(img.data[o + c] * (1 - k) + (img.data[left + c] + grain) * k);
+    }
+  }
+  return out;
+}
+
 /** Fades the picture into the navy over the given px at each edge: [top, right, bottom, left]. */
 function fadeEdges(img, [top, right, bottom, left]) {
   const out = { ...img, data: Buffer.from(img.data) };
@@ -119,6 +140,13 @@ function fadeEdges(img, [top, right, bottom, left]) {
   await writePicture(dir, 'chest', chest, dp(842), dp(178), 86);
 }
 
+// The chest card's top: the overgrown chest, inside the frame, without the close button.
+{
+  const c = unbutton(source(CHEST), 821, 281, 40);
+  const hero = fadeEdges(crop(c, 76, 238, 790, 344), [18, 40, 70, 40]);
+  await writePicture(dir, 'chest-hero', hero, dp(790), dp(344), 88);
+}
+
 const ICONS = {
   'icon-attack': [VICTORY, 156, 666, 74, 78],
   'icon-defense': [VICTORY, 596, 660, 78, 90],
@@ -129,4 +157,4 @@ for (const [name, [file, x, y, w, h]] of Object.entries(ICONS)) {
   const icon = square(trim(cutNavy(crop(source(file), x, y, w, h))));
   write(dir, name, icon, dp(icon.width), dp(icon.width));
 }
-console.log('lair/card-hero, victory-hero, chest, icon-*');
+console.log('lair/card-hero, victory-hero, chest, chest-hero, icon-*');

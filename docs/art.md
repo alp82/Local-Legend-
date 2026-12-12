@@ -7,7 +7,8 @@ change a file in `UI Assets/`, run it from `mobile/`:
 ```bash
 node scripts/cut-ui-assets.mjs
 node scripts/cut-unit-art.mjs   # the units, see "Unit art"
-node scripts/cut-lair-art.mjs   # the lair card and battle report, see "The lair screens"
+node scripts/cut-lair-art.mjs   # the lair card, battle report and chest card, see "The lair screens"
+node scripts/generate-kingdom-sky.mjs   # the sky above the kingdom scene (after changing scene.jpg)
 ```
 
 Only art the code uses ships in the app. Unused files in `mobile/assets/` cost nothing on phones.
@@ -19,7 +20,7 @@ code and the design document stay consistent.
 
 | File in UI Assets | In the game | App file | Used now |
 | --- | --- | --- | --- |
-| Inside castle view - clean | **The kingdom scene**, with a spot for every building | `kingdom/scene.jpg` | Kingdom screen |
+| Inside castle view - clean | **The kingdom scene**, with a spot for every building, and the sky painted on above it (`scripts/generate-kingdom-sky.mjs`: the painting's top rows carried up into deeper blue with soft clouds), shown where the scene sits below the top bar | `kingdom/scene.jpg`, `kingdom/sky.jpg` | Kingdom screen |
 | Castle 1–3 | **Keep**, looks for levels 1–4, 5–7 and 8–10. The scene paints the Keep on its hill, so this art shows in the Keep's sheet | `kingdom/keep-*` | Keep's sheet |
 | Barracks 1–3 | **Barracks** (Pikemen) | `kingdom/barracks-*` | Kingdom scene |
 | Treasury 1–3 | **Treasury** (storage caps, Ruler 1) | `kingdom/treasury-*` | Kingdom scene |
@@ -43,6 +44,7 @@ code and the design document stay consistent.
 | Example - map screen | **The map screen's look**: the top bar, the stat chips and the walk bar; the chips' footsteps, flag and Mist orb are cut from it | `ui/icon-steps`, `ui/icon-flag`, `ui/icon-mist` | Map screen |
 | Example - deed earned | **The "Deed earned" card**: its laurel branch, ribbon (lettering painted out) and banners-and-mountains backdrop, each recolored for bronze, silver and gold by `scripts/generate-deed-art.mjs`, which also draws the light rays, glow, sparkle and gold leaf | `deeds/*` | Deeds screen |
 | Example - lair card | **The lair card**: the lair in its mountains between two torches (the close button painted out), the steel Defense shield and the VS shield | `lair/card-hero`, `lair/icon-defense`, `lair/icon-vs` | Camp card, battle report |
+| Example - chest card | **The chest card**: the chest overgrown with ivy in golden light (the close button painted out) | `lair/chest-hero` | Cache card |
 | Example - lair victory | **The battle report**: the lair in golden light under the green "Victory!" ribbon and its laurels (the red plate under it and the close button painted out), the chest on its gold, the green swords and the XP star | `lair/victory-hero`, `lair/chest`, `lair/icon-attack`, `lair/icon-xp` | Battle report |
 | Profile - background | **The Ruler screen's backdrop**: the castle, waterfalls and bridge, the hero standing on the stone terrace, low enough to clear a phone's camera | `heroes/*-banner` | Ruler screen |
 
@@ -256,8 +258,10 @@ castles from the kingdom painting, so every unit looks alike everywhere:
 - **card** (wider): the picture on the unit's Army tab card, 12% brighter, as the card sits small
   on dark navy;
 - **crest**: the shield beside the unit's name, with its weapon or mount cut from its painting:
-  crossed pikes, a bow, the warhorse, the burning staff and the horn (tier 2: the halberd, the
-  gilded bow, the armored horse, the caged flame and the star staff).
+  crossed pikes, a bow, the warhorse and the burning staff (tier 2: the halberd, the gilded bow,
+  the armored horse and the caged flame). The Angel's is drawn instead, as divine power: a gold
+  eight-pointed star with a shining heart, white wings rising from it, a halo and rays of light
+  (tier 2: more rays, longer wings and a second star behind the first).
 
 `mobile/src/components/unit-art.ts` picks a unit's pictures by tier (`unitArt(unit, tier)`,
 `troopArt(troop)`). The app shows a unit at the tier it recruits at: Tier II once the building and
@@ -298,16 +302,18 @@ at about Ruler 13.
 
 The camp card (`components/camp-card.tsx`) follows `Example - lair card.png` and the battle
 report (`components/march-report.tsx`) follows `Example - lair victory.png`, as directions rather
-than rules; what the concepts crossed out in black ink is left out (no close buttons: tap outside
-the card, or Back). `scripts/cut-lair-art.mjs` cuts their art into `assets/lair/`, fading each
-picture's edges into the cards' navy; the pieces both screens share (the name plate with pointed
-ends, gold-lined section titles, the Attack-against-Defense panel with the VS shield, the frame) are
-in `components/lair-ui.tsx`.
+than rules; what the concepts crossed out in black ink is left out. `scripts/cut-lair-art.mjs`
+cuts their art into `assets/lair/`, fading each picture's edges into the cards' navy; the pieces
+the screens share (the name plate with pointed ends, gold-lined section titles, the ✕ in a gold
+ring, the Attack-against-Defense panel with the VS shield, the frame) are in
+`components/lair-ui.tsx`.
 
-- **The camp card**: the painting, the lair's name on a maroon plate, where it is and how far,
-  the monsters in large gold-ringed portraits, the Defense, what it could hide, and the army
-  picker in boxed rows. Once units are picked the panel turns green when they'd win (red when not)
-  and says the outlook, then March out.
+- **The camp card**: the painting with a ✕ to close it, the lair's name on a maroon plate, where
+  it is and how far, the monsters in large gold-ringed portraits, the Defense, and the army picker
+  in boxed rows. What a lair could hide stays under the hood: the guesses only widen the Defense
+  range ("34–85") and shape the odds, and once a Watchtower sees the truth the card names it with
+  its spoils. Once units are picked the panel turns green when they'd win (red when not) and says
+  the odds ("Good odds of victory"), then March out.
 - **The battle report** moves like the "Deed earned" card, with its light, sparkles and gold
   leaf. On a win the card springs in inside a breathing gold glow, the painting lands with a
   flash over the ribbon, light turns over the lair and sparkles twinkle around it, the words rise,
@@ -328,10 +334,14 @@ shows a check mark. Under each chest, a dark brown tag with a gold rim (`map/cac
 `scripts/generate-map-paint.mjs`) shows the minutes it adds, "+5 min". The chest is small in its painting (about 110 px), so a dedicated chest
 painting, saved as `UI Assets/Cache - chest.png`, would make it sharper.
 
-Tapping one opens the cache card (`mobile/src/components/cache-card.tsx`): the chest bobbing
-in its glow, the kind of cache on a plate, where it is and the minutes it adds, what's inside as
-large resource tiles with the XP, and how to collect it (walk within 30 m before the day ends),
-or that it's collected.
+Tapping one opens the cache card (`mobile/src/components/cache-card.tsx`), after
+`Example - chest card.png` and in the lair cards' style: the overgrown chest painting with a ✕,
+the chest's name on a navy plate (Hidden, Crystal or Jeweled Chest), where it is and the minutes it
+adds, a line of lore, what's inside as gold-rimmed tiles with the XP, a blue "Walk within 30 m to
+open" button (it closes the card) over the time it lasts until, and the Lure when the Mage Guild
+can cast it. It springs in inside a glow of the cache's color, light breathes over the chest's
+seam, sparkles twinkle and motes drift up, the rewards pop in and a gleam sweeps the button; Reduce
+Motion keeps it still. Once collected the painting dims and the card says it's in the treasury.
 
 ### The Ruler screen
 

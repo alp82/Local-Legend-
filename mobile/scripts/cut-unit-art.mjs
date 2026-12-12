@@ -331,6 +331,81 @@ function strungBow(img, half, [up, back]) {
   return [string, layer(img, { ...half, to, turn }), arrow];
 }
 
+/**
+ * The Angel's crest: divine power rather than a part of its painting. A burst of light behind a
+ * gold eight-pointed star with a shining heart, white wings spread from it, and a halo above.
+ * Tier II gets more rays, longer wings and a second star behind the first.
+ */
+function divine(tier) {
+  const [W, H] = CREST;
+  const c = [150, 178];
+  // The light: soft rays and a glow, drawn without a shadow.
+  const light = blank(W, H);
+  const rays = tier === 2 ? 16 : 12;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const dx = x + 0.5 - c[0];
+      const dy = y + 0.5 - c[1];
+      const r = Math.hypot(dx, dy);
+      const ray = Math.pow(Math.max(0, Math.cos(Math.atan2(dy, dx) * rays / 2)), 6);
+      const a = clamp01(ray * (1 - smoothstep(30, 150, r)) * 0.85 + (1 - smoothstep(0, 95, r)) * 0.55);
+      if (a > 0) light.data.set([255, 240, 190, Math.round(255 * a)], (y * W + x) * 4);
+    }
+  }
+  light.noShadow = true;
+
+  // Wings: fanned feathers, a darker gold edge under a white-to-gold body.
+  const wings = blank(W, H);
+  const feathers = tier === 2 ? 7 : 6;
+  const reach = tier === 2 ? 1.15 : 1;
+  for (const side of [-1, 1]) {
+    for (let k = feathers - 1; k >= 0; k--) {
+      const t = k / (feathers - 1);
+      // Rising wings: the upper feathers longest, their tips up and out.
+      const angle = ((4 + t * 66) * Math.PI) / 180;
+      const len = (74 + t * 42) * reach;
+      const wid = 12 + t * 2;
+      const root = [c[0] + side * (30 - t * 8), c[1] + 14 - t * 30];
+      const dir = [side * Math.cos(angle), -Math.sin(angle)];
+      const nrm = [-dir[1], dir[0]];
+      const at = (u, v) => [root[0] + dir[0] * u + nrm[0] * v, root[1] + dir[1] * u + nrm[1] * v];
+      const feather = (grow) => inPolygon([at(-4, 0), at(len * 0.2, wid + grow), at(len * 0.7, wid * 0.9 + grow), at(len + grow, 0), at(len * 0.7, -wid * 0.6 - grow), at(len * 0.2, -wid * 0.8 - grow)]);
+      paint(wings, feather(2.5), () => [168, 120, 40]);
+      paint(wings, feather(0), (x, y) => {
+        const u = ((x - root[0]) * dir[0] + (y - root[1]) * dir[1]) / len;
+        return mix([255, 252, 240], [236, 206, 128], clamp01(u * 1.1));
+      });
+    }
+  }
+
+  // The halo above the star.
+  const halo = blank(W, H);
+  const ring = (rx, ry) => (x, y) => ((x - c[0]) / rx) ** 2 + ((y - 92) / ry) ** 2 <= 1;
+  paint(halo, (x, y) => ring(50, 15)(x, y) && !ring(40, 9)(x, y), (x, y) => mix([255, 236, 150], [196, 132, 36], clamp01((y - 80) / 24)));
+
+  // The star: long points up, down and to the sides, short ones between; each point a lit and a
+  // shaded facet, and a white-gold heart.
+  const star = blank(W, H);
+  const drawStar = (scale, turn, dimmer) => {
+    for (let i = 0; i < 8; i++) {
+      const a = ((i * 45 + turn) * Math.PI) / 180;
+      const long = i % 2 === 0;
+      const r = (long ? 76 : 44) * scale;
+      const tip = [c[0] + Math.sin(a) * r, c[1] - Math.cos(a) * r];
+      for (const side of [-1, 1]) {
+        const b = a + (side * 22.5 * Math.PI) / 180;
+        const base = [c[0] + Math.sin(b) * 21 * scale, c[1] - Math.cos(b) * 21 * scale];
+        const lit = side < 0 ? [255, 234, 150] : [196, 128, 30];
+        paint(star, inPolygon([c, base, tip]), () => lit.map((v) => v * dimmer));
+      }
+    }
+  };
+  if (tier === 2) drawStar(0.8, 22.5, 0.8);
+  drawStar(1, 0, 1);
+  paint(star, (x, y) => Math.hypot(x - c[0], y - c[1]) < 15, (x, y) => mix([255, 255, 245], [255, 214, 110], Math.hypot(x - c[0], y - c[1]) / 15));
+  return [light, wings, halo, star];
+}
+
 const pike = { from: [832, 420], to: [150, 236], tilt: 8.3, scale: 0.46, wide: 1.2, bright: 1.45, keep: (x, y) => along([893, 0], [800, 640], y < 300 ? 90 : 34)(x, y) && y < 520 };
 const CRESTS = {
   pikeman: () => [
@@ -340,16 +415,16 @@ const CRESTS = {
   archer: () => strungBow(figures.archer, { from: [803, 509], tilt: 12.6, scale: 0.29, wide: 1.7, mirror: 78, keep: inPolygon([[880, 0], [990, 0], [990, 240], [900, 450], [826, 450], [835, 330], [905, 230], [885, 70]]) }, [124, 6]),
   knight: () => [layer(figures.knight, { from: [840, 450], to: [150, 180], scale: 0.52, keep: inPolygon([[560, 1448], [700, 440], [778, 345], [862, 300], [884, 256], [904, 258], [932, 290], [955, 274], [968, 290], [1000, 340], [1086, 480], [1086, 700], [900, 1000]]) })],
   battlemage: () => [layer(figures.battlemage, { from: [880, 150], to: [150, 165], scale: 0.78, keep: (x, y) => x > 770 && y < 350 })],
-  angel: () => [layer(figures.angel, { from: [960, 120], to: [150, 150], scale: 0.7 })],
+  angel: () => divine(1),
   'pikeman-2': () => [layer(figures['pikeman-2'], { from: [940, 170], to: [150, 170], scale: 0.72, turn: -12, bright: 1.25 })],
   'archer-2': () => strungBow(figures['archer-2'], { from: [775, 560], tilt: 24, scale: 0.27, wide: 1.5, mirror: 75, keep: inPolygon([[905, 0], [1060, 0], [1060, 240], [900, 530], [820, 530], [825, 400], [900, 250], [905, 70]]) }, [124, 6]),
   'knight-2': () => [layer(figures['knight-2'], { from: [850, 470], to: [150, 180], scale: 0.52, keep: inPolygon([[560, 1448], [700, 470], [790, 380], [870, 330], [902, 293], [925, 284], [1010, 290], [1086, 480], [1086, 700], [900, 1000]]) })],
   'battlemage-2': () => [layer(figures['battlemage-2'], { from: [890, 150], to: [150, 165], scale: 0.74, keep: (x, y) => x > 740 && y < 360 })],
-  'angel-2': () => [layer(figures['angel-2'], { from: [853, 190], to: [150, 168], scale: 0.8, keep: (x, y) => Math.hypot(x - 853, y - 167) < 91 || inPolygon([[853, 10], [885, 80], [820, 80]])(x, y) || inPolygon([[996, 168], [925, 140], [925, 196]])(x, y) || inPolygon([[712, 168], [780, 140], [780, 196]])(x, y) || (y > 230 && inPolygon([[800, 260], [840, 225], [866, 225], [906, 260], [872, 310], [869, 520], [837, 520], [836, 310]])(x, y)) })],
+  'angel-2': () => divine(2),
 };
 for (const [unit, layers] of Object.entries(CRESTS)) {
   let image = shield.field;
-  for (const l of layers()) image = over(over(image, inField(shadowOf(l))), inField(l));
+  for (const l of layers()) image = l.noShadow ? over(image, inField(l)) : over(over(image, inField(shadowOf(l))), inField(l));
   write(dir, `${unit}-crest`, over(image, shield.rim), ...CREST_DP);
 }
 console.log(`units/*-crest: ${CREST_DP.join(' × ')} dp`);

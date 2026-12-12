@@ -1,10 +1,10 @@
-// The pieces the lair screens share (camp-card.tsx and march-report.tsx), after the concepts in
-// UI Assets/Example - lair card.png and Example - lair victory.png: their art (cut by
-// scripts/cut-lair-art.mjs), the name plate, section titles between gold lines, and the panel
-// that sets your Attack against the lair's Defense.
+// The pieces the lair and chest screens share (camp-card.tsx, march-report.tsx, cache-card.tsx),
+// after the concepts in UI Assets/Example - lair card.png, Example - lair victory.png and Example -
+// chest card.png: their art (cut by scripts/cut-lair-art.mjs), the name plate, section titles
+// between gold lines, the close button, and the panel that sets your Attack against the lair's Defense.
 
 import type { ReactNode } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { FONT, UI } from './theme';
 
@@ -110,6 +110,20 @@ export function Versus({
       </View>
       {children}
     </View>
+  );
+}
+
+/** The ✕ in a gold ring at the card's top right, over its painting. */
+export function CloseButton({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Close"
+      onPress={onPress}
+      hitSlop={8}
+      style={({ pressed }) => [styles.close, pressed && styles.closePressed]}>
+      <Text style={styles.closeText}>✕</Text>
+    </Pressable>
   );
 }
 
@@ -250,4 +264,20 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(232,196,106,0.4)',
   },
   corner: { position: 'absolute', width: 8, height: 8, backgroundColor: UI.gold, transform: [{ rotate: '45deg' }] },
+  close: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 2,
+    borderColor: '#E8C46A',
+    backgroundColor: 'rgba(15,34,54,0.82)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 2,
+  },
+  closePressed: { opacity: 0.75, transform: [{ scale: 0.94 }] },
+  closeText: { color: UI.cream, fontSize: 18, fontWeight: '800', marginTop: -1 },
 });

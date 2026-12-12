@@ -85,7 +85,7 @@ describe('offerDistance', () => {
 
 describe('cachePlace', () => {
   it('says where the cache is and how far, capitalized', () => {
-    expect(cachePlace(offer({ name: 'Smok Wawelski', offRouteM: 80.6 }), 'routes')).toBe('At Smok Wawelski, 81 m off your usual route');
-    expect(cachePlace(offer({ name: null, spotKind: 'path', offRouteM: 80.6 }), null)).toBe('On a footway, 81 m away');
+    expect(cachePlace(offer({ name: 'Smok Wawelski', offRouteM: 80.6 }), 'routes')).toBe('At Smok Wawelski · 81 m off your usual route');
+    expect(cachePlace(offer({ name: null, spotKind: 'path', offRouteM: 80.6 }), null)).toBe('On a footway · 81 m away');
   });
 });
