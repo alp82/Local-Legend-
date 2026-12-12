@@ -25,6 +25,7 @@ import {
   totalText,
 } from '@/lib/deeds';
 import type { ClaimDeedResult } from '@/lib/deedsApi';
+import { tap } from '@/lib/feedback';
 
 type Claimed = Extract<ClaimDeedResult, { ok: true }>;
 
@@ -42,6 +43,7 @@ export default function DeedsScreen() {
   async function onClaim(v: DeedView) {
     if (!v.claimable) return;
     setNotice(null);
+    tap();
     const r = await claim(v.deed.id, v.claimable.tier);
     if (r?.ok) setWon(r);
     else if (r) setNotice(`${v.deed.name}: not yet. ${progressText(v.deed.counts, r.progress, r.target)}.`);

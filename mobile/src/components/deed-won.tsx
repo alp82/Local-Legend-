@@ -29,6 +29,7 @@ import {
 
 import type { ClaimDeedResult } from '@/lib/deedsApi';
 import { TIER_NAMES, twinkleAt } from '@/lib/deeds';
+import { celebrate } from '@/lib/feedback';
 import { RESOURCE_IDS } from '@/lib/kingdom';
 import { type DeedTierId, rules } from '@/lib/rules.generated';
 
@@ -132,6 +133,11 @@ export function DeedWonCard({ result, onClose }: { result: Claimed; onClose: () 
   const fall = useValue();
   const gleam = useValue();
   const [still, setStill] = useState(false);
+
+  // The fanfare as the card opens: the Ruler level's when the deed brought one.
+  useEffect(() => {
+    celebrate(result.levelUp ? 'levelUp' : 'deed');
+  }, [result.levelUp]);
 
   useEffect(() => {
     let cancelled = false;

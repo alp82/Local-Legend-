@@ -20,6 +20,7 @@ import { useKingdom } from '@/hooks/use-kingdom';
 import { useNews } from '@/hooks/use-news';
 import { usePowers } from '@/hooks/use-powers';
 import { offerTitle, rewardText } from '@/lib/detours';
+import { celebrate, tap } from '@/lib/feedback';
 import { timeOf } from '@/lib/format';
 import { artTier, constructionsReady, formatResources, nextLevel, type Blocker, weeklyRecruits } from '@/lib/kingdom';
 import {
@@ -597,8 +598,10 @@ export default function KingdomScreen() {
   async function build(building: BuildingId, level: number) {
     if (!isPlot(building)) return;
     setNotice(null);
+    tap();
     const r = await run(() => buildBuilding(building, level));
     if (!r) return;
+    if (r.ok) celebrate(r.levelUp ? 'levelUp' : 'build');
     setNotice(buildOutcome(r));
     // Close on success so the new building appears in the scene.
     if (r.ok) setOpen(null);

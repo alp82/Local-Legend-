@@ -10,6 +10,7 @@ import { formatResources } from '@/lib/kingdom';
 import { MINE_BLURBS, mineCard } from '@/lib/mines';
 import { fetchMine, type MineInfo, upgradeMine, type UpgradeMineResult } from '@/lib/minesApi';
 import type { MineId, Resources } from '@/lib/rules.generated';
+import { celebrate, tap } from '@/lib/feedback';
 import { timeOf } from '@/lib/format';
 
 import { BuildingCard } from './building-card';
@@ -92,8 +93,10 @@ export function MineCard({
 
   async function upgrade(level: number) {
     setBusy(true);
+    tap();
     try {
       const r = await upgradeMine(siteId, level);
+      if (r.ok) celebrate(r.levelUp ? 'levelUp' : 'build');
       setInfo(r.mineState);
       onEconomy(r.economy);
       setMessage(upgradeOutcome(r, card.name));
