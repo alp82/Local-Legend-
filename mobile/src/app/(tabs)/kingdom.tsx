@@ -5,7 +5,7 @@
 // bar give the day's construction and the Mist's forecast, which opens the weekly Mist surge.
 
 import { type ReactNode, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, type ImageSourcePropType, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, type ImageSourcePropType, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { type CombatRow, CombatBuildingScreen, type CombatStat, SCREEN_ICONS } from '@/components/combat-building-screen';
@@ -40,8 +40,14 @@ import { garrisonAt, garrisonOf, isRecruitable, recruitOutcome, unitPlural, unit
 import { type Direction, type ScoutMission, type Scouts, sendScout } from '@/lib/scoutsApi';
 import { isThisWeeksResult, surgeSummary, type Surge } from '@/lib/surge';
 
-/** The painting's sky, shown above it when the scene is pushed down to clear the top bar. */
-const SKY = '#9ebeea';
+/**
+ * The sky above the painting, shown where the scene is pushed down to clear the top bar: painted
+ * on from the scene's top edge (scripts/generate-kingdom-sky.mjs), SKY_HEIGHT scene pixels tall,
+ * over the color of its top in case the screen is taller still.
+ */
+const SKY = '#5c8cd6';
+const SKY_IMAGE = require('@/assets/kingdom/sky.jpg');
+const SKY_HEIGHT = 520;
 /** Scene pixels of sky above the Keep's flag: the top bar may cover this much. */
 const SKY_ABOVE_KEEP = 160;
 
@@ -721,6 +727,11 @@ export default function KingdomScreen() {
   return (
     <View style={[styles.screen, styles.sky]}>
       <ScrollView bounces={false} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: sceneOffset }}>
+        <Image
+          source={SKY_IMAGE}
+          style={{ position: 'absolute', left: 0, top: sceneOffset - SKY_HEIGHT * (width / SCENE.width), width, height: SKY_HEIGHT * (width / SCENE.width) }}
+          accessibilityIgnoresInvertColors
+        />
         <KingdomScene states={states} onSpotPress={setOpen} />
       </ScrollView>
 

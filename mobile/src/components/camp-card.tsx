@@ -1,11 +1,11 @@
 // The card for a Mist camp tapped on the map, after UI Assets/Example - lair card.png: the lair in
-// its mountains with its name on a plate, where it is and how far, who
-// lives there (the bigger the camp, the more monsters), what it could hide (an ordinary lair, a
-// hoard, a trap...: four guesses without a Watchtower, the truth from level 5) with the Defense
-// and spoils of each, and the army picker: how many of each unit to send, their Attack against
-// each possibility, the expected outcome and losses (lib/army.ts, the server's own formulas), and
-// how long the march takes. The server checks everything again and fights the real battle on
-// arrival. Tap outside the card to close it.
+// its mountains with its name on a plate, where it is and how far, who lives there (the bigger the
+// camp, the more monsters), its Defense, and the army picker: how many of each unit to send, their
+// Attack against it, the expected outcome and losses (lib/army.ts, the server's own formulas), and
+// how long the march takes. What a lair could hide (an ordinary lair, a hoard, a trap...) stays
+// under the hood: the guesses only widen the Defense range and shape the odds, until a Watchtower
+// of level 5 sees the truth, which the card then names with its spoils. The server checks
+// everything again and fights the real battle on arrival. Close with ✕ or by tapping outside.
 
 import { useState } from 'react';
 import { Image, type ImageSourcePropType, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -16,7 +16,6 @@ import {
   CAMP_MONSTERS,
   CAMP_NAMES,
   campPlace,
-  clearSightLevel,
   defenseRange,
   LAIR_SCENARIOS,
   lairPossibilities,
@@ -29,12 +28,12 @@ import {
   type Units,
   unitsText,
 } from '@/lib/army';
-import type { Army, Camp, CampKind, LairPossibility, Loot, SendResult } from '@/lib/armyApi';
+import type { Army, Camp, CampKind, Loot, SendResult } from '@/lib/armyApi';
 import { RESOURCE_IDS } from '@/lib/kingdom';
 import { TROOP_IDS, type TroopId, troopName, troopStats } from '@/lib/troops';
 
 import { LOOT } from './cache-card';
-import { CARD_HERO_RATIO, CardFrame, LAIR_ART, lairStyles, NamePlate, RuledLine, SectionTitle, Versus } from './lair-ui';
+import { CARD_HERO_RATIO, CardFrame, CloseButton, LAIR_ART, lairStyles, NamePlate, RuledLine, SectionTitle, Versus } from './lair-ui';
 import { FONT, UI } from './theme';
 import { troopArt } from './unit-art';
 
@@ -93,7 +92,6 @@ export function CampCard({
   const canSend = !camp.defeated && !out && sending && !busy;
   const beaten = outlook.filter((o) => !o.trap);
   const safe = beaten.length > 0 && beaten.every((o) => o.won);
-  const clear = clearSightLevel(army.rules);
   const [lo, hi] = defenseRange(possible);
   const defense = lo === hi ? fmt.format(lo) : `${fmt.format(lo)}–${fmt.format(hi)}`;
   const outcome = sending ? (known ? outcomeText(outlook[0], ledOutlook[0]) : outlookText(outlook, ledOutlook)) : null;
@@ -118,6 +116,7 @@ export function CampCard({
                 accessibilityIgnoresInvertColors
               />
               {camp.defeated && <Image source={DEFEATED_ART[camp.kind]} style={styles.defeatedLair} />}
+              <CloseButton onPress={onClose} />
             </View>
             <NamePlate text={CAMP_NAMES[camp.kind]} />
             <RuledLine>{`${campPlace(camp).replace(/^./, (c) => c.toUpperCase())} · ${(camp.distanceM / 1000).toFixed(1)} km from home`}</RuledLine>
@@ -151,22 +150,11 @@ export function CampCard({
               <Text style={styles.defenseValue}>{defense}</Text>
             </View>
 
-            {known ? (
+            {/* What an unseen lair could hide stays under the hood: it shapes the Defense range and the odds, not a list. */}
+            {known && (
               <>
                 <SectionTitle text={camp.defeated && !trapped ? 'YOU TOOK' : 'SPOILS'} />
                 <LootTiles loot={known.loot} />
-              </>
-            ) : (
-              <>
-                <SectionTitle text="WHAT COULD BE HERE" />
-                {possible.map((p, i) => (
-                  <PossibilityRow key={p.scenario} p={p} outcome={sending ? outlook[i] : null} />
-                ))}
-                <Text style={styles.tip}>
-                  {(army.rules.watchtower ?? 0) === 0
-                    ? `Your scouts can only guess. Build a Watchtower to narrow it down${clear ? `: from level ${clear} it shows exactly what’s here.` : '.'}`
-                    : `A higher Watchtower narrows it down${clear ? `: from level ${clear} it shows exactly what’s here.` : '.'}`}
-                </Text>
               </>
             )}
 
@@ -230,13 +218,15 @@ function outcomeText(o: LairPreview, led: LairPreview): string {
   return unitCount(o.lost) === 0 ? 'Defeat, for no loot. Archers come home safe.' : `Defeat. About ${unitsText(o.lost)} would fall, for no loot.`;
 }
 
-/** The odds while the lair could hide several things: "Wins against 3 of 4. If it's a trap, ..." */
+/** The odds while the lair could hide several things, without naming them: "Good odds of victory. If it's a trap, ..." */
 function outlookText(outlook: LairPreview[], led: LairPreview[]): string {
-  const wins = outlook.filter((o) => o.won).length;
-  const ledWins = led.filter((o) => o.won).length;
+  const share = (o: LairPreview[]) => o.filter((x) => x.won).length / o.length;
+  const odds = share(outlook);
+  const parts = [
+    odds === 1 ? 'Victory, whatever waits inside.' : odds >= 0.5 ? 'Good odds of victory.' : odds > 0 ? 'Risky: it could go either way.' : 'Poor odds: the lair is likely too strong.',
+  ];
   const trap = outlook.find((o) => o.trap);
-  const parts = [`Wins against ${wins} of the ${outlook.length}.`];
-  if (ledWins > wins) parts.push(`Lead the charge: ${ledWins} of ${outlook.length}.`);
+  if (share(led) > odds) parts.push('Leading the charge improves your odds.');
   if (trap && unitCount(trap.lost) > 0) parts.push(`If it’s a trap, about ${unitsText(trap.lost)} would fall.`);
   return parts.join(' ');
 }
@@ -257,29 +247,6 @@ function LootTiles({ loot }: { loot: Loot }) {
         <Text style={styles.star}>★</Text>
         <Text style={styles.amount}>{`+${fmt.format(loot.xp)}`}</Text>
       </View>
-    </View>
-  );
-}
-
-/** One thing the lair could hide: its name and line, Defense, gold and XP, and how the chosen army would fare. */
-function PossibilityRow({ p, outcome }: { p: LairPossibility; outcome: LairPreview | null }) {
-  const s = LAIR_SCENARIOS[p.scenario];
-  const mark = outcome ? (outcome.won ? '✓' : '✗') : null;
-  const spoils = p.loot.gold > 0 || p.loot.xp > 0 ? `${fmt.format(p.loot.gold)} gold · ★ ${fmt.format(p.loot.xp)}` : 'no spoils';
-  return (
-    <View
-      style={[styles.possibility, p.scenario === 'trap' && styles.possibilityTrap]}
-      accessible
-      accessibilityLabel={`${s.name}: ${s.line} Defense ${p.defense}, ${spoils}.${mark ? (outcome!.won ? ' Your army would win.' : ' Your army would not win.') : ''}`}>
-      <View style={styles.flex}>
-        <Text style={styles.possibilityName}>{s.name}</Text>
-        <Text style={styles.possibilityLine}>{s.line}</Text>
-      </View>
-      <View style={styles.possibilityStats}>
-        <Text style={styles.possibilityDefense}>{p.scenario === 'trap' ? '⚠ trap' : `🛡 ${fmt.format(p.defense)}`}</Text>
-        <Text style={styles.possibilitySpoils}>{spoils}</Text>
-      </View>
-      {mark && <Text style={[styles.mark, { color: outcome!.won ? GREEN : UI.ember }]}>{mark}</Text>}
     </View>
   );
 }
@@ -348,26 +315,6 @@ const styles = StyleSheet.create({
   verdictLabel: { color: UI.gold, fontSize: 11, fontWeight: '800', letterSpacing: 2 },
   verdictName: { color: CREAM, fontFamily: FONT.title, fontSize: 20, fontWeight: '800', marginTop: 2 },
   verdictLine: { color: UI.muted, fontSize: 12, textAlign: 'center', marginTop: 2 },
-  possibility: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginTop: 6,
-    marginHorizontal: 14,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: UI.line,
-    backgroundColor: UI.well,
-  },
-  possibilityTrap: { borderColor: 'rgba(255,138,117,0.55)' },
-  possibilityName: { color: CREAM, fontFamily: FONT.title, fontSize: 15, fontWeight: '800' },
-  possibilityLine: { color: UI.muted, fontSize: 11, marginTop: 1 },
-  possibilityStats: { alignItems: 'flex-end' },
-  possibilityDefense: { color: CREAM, fontSize: 14, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  possibilitySpoils: { color: UI.muted, fontSize: 11, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  mark: { fontSize: 18, fontWeight: '800', width: 18, textAlign: 'center' },
   nothing: { color: UI.muted, fontSize: 13, fontWeight: '700', textAlign: 'center', marginTop: 6 },
   monsters: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 16, marginTop: 10, paddingHorizontal: 12 },
   monster: { width: 92, alignItems: 'center' },

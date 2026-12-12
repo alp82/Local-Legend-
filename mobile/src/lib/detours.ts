@@ -75,10 +75,10 @@ export function offerDistance(offer: Pick<DetourOffer, 'offRouteM'>, source: Det
   return source ? `${meters} ${MEASURED_FROM[source]}` : `${meters} away`;
 }
 
-/** The cache card's line on where it is: "At Smok Wawelski, 81 m off your usual route". */
+/** The cache card's line on where it is: "At Smok Wawelski · 81 m off your usual route". */
 export function cachePlace(offer: Pick<DetourOffer, 'name' | 'spotKind' | 'spotSubtype' | 'offRouteM'>, source: Detours['source']): string {
   const place = offerPlace(offer);
-  return `${place.charAt(0).toUpperCase()}${place.slice(1)}, ${offerDistance(offer, source)}`;
+  return `${place.charAt(0).toUpperCase()}${place.slice(1)} · ${offerDistance(offer, source)}`;
 }
 
 /**

@@ -7,6 +7,7 @@
 
 import { useMemo } from 'react';
 import {
+  Alert,
   Image,
   LayoutAnimation,
   PanResponder,
@@ -23,6 +24,7 @@ import { CAMP_NAMES, campPlace, defenseText, lairPossibilities } from '@/lib/arm
 import { offerLabel, offerPlace, offerTitle, REWARD_COLORS } from '@/lib/detours';
 import type { DetourOffer } from '@/lib/detoursApi';
 import type { Economy, WeekGoals } from '@/lib/economyApi';
+import { acres, pitches } from '@/lib/format';
 
 import { FONT, RADIUS, UI } from './theme';
 
@@ -38,12 +40,13 @@ function km(value: number) {
 /** Today's walk, the land held, and the Mist, under the top bar. */
 export function MapStats({
   todayKm,
-  landKm2,
+  landM2,
   mistLabel,
   onMist,
 }: {
   todayKm: number | null;
-  landKm2: number | null;
+  /** The land held, in square meters; shown in acres, the realm's unit. */
+  landM2: number | null;
   mistLabel: string;
   onMist: () => void;
 }) {
@@ -55,12 +58,24 @@ export function MapStats({
           {`Today: ${todayKm === null ? '…' : `${km(todayKm)} km`}`}
         </Text>
       </View>
-      <View style={styles.chip} accessible accessibilityLabel={`Land: ${landKm2 === null ? 'under the Mist' : `${landKm2.toFixed(2)} square kilometers`}`}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Land: ${landM2 === null ? 'under the Mist' : acres(landM2)}`}
+        accessibilityHint="Says how big that is"
+        disabled={landM2 === null}
+        onPress={() =>
+          landM2 !== null &&
+          Alert.alert(
+            `Your land: ${acres(landM2)}`,
+            `That's ${pitches(landM2)}. An acre is about half a football pitch.\n\nEvery street you walk for the first time claims a strip 60 m wide; walking it again keeps it yours.`,
+          )
+        }
+        style={({ pressed }) => [styles.chip, pressed && styles.pressed]}>
         <Image source={ICON_FLAG} style={styles.chipIcon} />
         <Text style={styles.chipText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-          {`Land: ${landKm2 === null ? '…' : `${landKm2.toFixed(2)} km²`}`}
+          {`Land: ${landM2 === null ? '…' : acres(landM2)}`}
         </Text>
-      </View>
+      </Pressable>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={mistLabel}

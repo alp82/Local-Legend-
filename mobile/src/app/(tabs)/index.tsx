@@ -561,7 +561,7 @@ export default function MapScreen() {
         <View style={styles.topRow} pointerEvents="box-none">
           <MapStats
             todayKm={economy.economy ? economy.economy.today.usualKm + economy.economy.today.newGroundKm : null}
-            landKm2={debug.fakeTerritory && !fake ? null : shown ? shown.areaM2 / 1e6 : 0}
+            landM2={debug.fakeTerritory && !fake ? null : shown ? shown.areaM2 : 0}
             mistLabel={MIST_LABEL[mist]}
             onMist={() => setMist((m) => NEXT_MIST[m])}
           />
@@ -754,19 +754,33 @@ export default function MapScreen() {
             </Text>
           )}
 
-          {/* Just above the walk bar: whose map it is, Recenter once you've moved off, and the compass. */}
+          {/* Just above the walk bar: whose map it is, the compass, and under it a Recenter button once you've moved off (its place kept, so the compass never jumps). */}
           <View style={styles.controls} pointerEvents="box-none">
             <Text
               style={styles.attribution}
               onPress={() => Linking.openURL('https://www.openstreetmap.org/copyright')}>
               © OpenFreeMap © OpenMapTiles © OpenStreetMap contributors
             </Text>
-            {!cam.follow && canShowLocation && (
-              <Pressable accessibilityRole="button" accessibilityLabel="Recenter on my location" onPress={cam.recenter} style={styles.roundButton}>
-                <Text style={styles.roundButtonText}>◎ Recenter</Text>
-              </Pressable>
-            )}
-            <MapCompass ref={compassRef} onPress={() => void cameraRef.current?.setStop({ bearing: 0, duration: 400 })} />
+            <View style={styles.mapButtons} pointerEvents="box-none">
+              <MapCompass ref={compassRef} onPress={() => void cameraRef.current?.setStop({ bearing: 0, duration: 400 })} />
+              <View style={styles.recenterSlot} pointerEvents="box-none">
+                {!cam.follow && canShowLocation && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Recenter on my location"
+                    onPress={cam.recenter}
+                    hitSlop={6}
+                    style={({ pressed }) => [styles.recenter, pressed && styles.recenterPressed]}>
+                    <View style={styles.recenterRing} />
+                    <View style={[styles.recenterTick, styles.recenterTickV, { top: 4 }]} />
+                    <View style={[styles.recenterTick, styles.recenterTickV, { bottom: 4 }]} />
+                    <View style={[styles.recenterTick, styles.recenterTickH, { left: 4 }]} />
+                    <View style={[styles.recenterTick, styles.recenterTickH, { right: 4 }]} />
+                    <View style={styles.recenterDot} />
+                  </Pressable>
+                )}
+              </View>
+            </View>
           </View>
 
           <WalkBar
@@ -800,6 +814,8 @@ export default function MapScreen() {
 
 /** The top bar plus the button row under it, in dp below the safe area. */
 const HUD_HEIGHT = 150;
+/** The Recenter button's size, in dp. */
+const RECENTER = 40;
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: MAP_BACKGROUND },
@@ -809,16 +825,31 @@ const styles = StyleSheet.create({
   statusText: { flexShrink: 1, color: UI.text, fontSize: 13, fontWeight: '600' },
   aimPill: { borderWidth: 1, borderColor: UI.goldLine, paddingVertical: 6 },
   cancel: { color: UI.cream, fontSize: 14, fontWeight: '800', paddingLeft: 4 },
-  roundButton: {
+  mapButtons: { alignItems: 'center', gap: 8 },
+  recenterSlot: { width: RECENTER, height: RECENTER },
+  // A crosshair in a gold-rimmed navy disc, like the compass above it.
+  recenter: {
+    width: RECENTER,
+    height: RECENTER,
+    borderRadius: RECENTER / 2,
     backgroundColor: UI.panel,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: UI.line,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    borderWidth: 2,
+    borderColor: UI.gold,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.5,
+    shadowRadius: 5,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 4,
   },
+  recenterPressed: { opacity: 0.8, transform: [{ scale: 0.94 }] },
+  recenterRing: { position: 'absolute', width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: UI.cream },
+  recenterTick: { position: 'absolute', backgroundColor: UI.cream, borderRadius: 1 },
+  recenterTickV: { width: 2, height: 7 },
+  recenterTickH: { width: 7, height: 2 },
+  recenterDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: UI.gold },
   roundButtonOn: { backgroundColor: UI.action, borderColor: UI.goldLine },
-  roundButtonText: { color: UI.cream, fontSize: 14, fontWeight: '700' },
   middle: { flex: 1, paddingHorizontal: 12, paddingTop: 8, gap: 8 },
   loadingPill: {
     flexDirection: 'row',

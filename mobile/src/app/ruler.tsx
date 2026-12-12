@@ -41,6 +41,7 @@ import { useDeeds } from '@/hooks/use-deeds';
 import { useKingdom } from '@/hooks/use-kingdom';
 import { useRuler } from '@/hooks/use-ruler';
 import { deedCounts, type DeedView, deedViews } from '@/lib/deeds';
+import { acres } from '@/lib/format';
 import { HEROES, type HeroId, rulerTitle } from '@/lib/heroes';
 import { PLOTS } from '@/lib/kingdomApi';
 import { nextUnlocks, type UnlockArt } from '@/lib/ruler';
@@ -84,7 +85,7 @@ const CREAM = UI.cream;
 const SERIF = FONT.title;
 const fmt = new Intl.NumberFormat('en-US');
 const km = (v: number) => `${v.toFixed(1)} km`;
-const area = (m2: number) => `${(m2 / 1e6).toFixed(m2 < 1e7 ? 1 : 0)} km²`;
+const area = acres;
 const dateText = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
 
 function unlockArt(art: UnlockArt): ImageSourcePropType {
