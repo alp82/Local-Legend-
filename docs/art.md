@@ -169,9 +169,14 @@ script and run it again to repaint the tiles.
   walk bar's running shoe (`hud/running-shoe`, drawn by `scripts/generate-hud-art.mjs`) is the button itself, on the bar's right (the mockup has it as a picture on the
   left, beside a Go button), and there's no second shoe button over the map. The top bar on every
   main screen is the portrait over a panel with the Ruler's title and XP, and one strip for the
-  five resources. Under it on the map: today's walk, the land held, and the Mist (tap to change).
-  Tap the walk bar or swipe it up for today's walk, the week's next goal, the detours, the lairs,
-  and the map's actions (Reclaim, Magic, Debug); tapping a detour or lair opens its card.
+  five resources; tap a resource for the Treasury (`components/treasury-card.tsx`: each one
+  against what the Treasury holds, and what arrives each day). Under it on the map: today's walk,
+  the land held, and the Mist (tap to change). Testers asked for more map, so the walk bar closes
+  to a slim Activity tab (today's km and the chests left) on the left, with the shoe as a round
+  button of its own on the right, under the map buttons; it pulses while it tracks. Tap the tab or
+  swipe it up for the full panel, with the shoe back beside the title: today's walk, the week's
+  next goal, the detours, the lairs, and the map's actions (Reclaim, Magic, Debug); tapping a
+  detour or lair opens its card.
 
 ## The kingdom scene
 
@@ -383,7 +388,8 @@ The pulses are paint transitions the map runs natively; JS only flips the target
 A compass in the game's navy and gold sits at the bottom right of the map, just above the walk bar
 (`components/map-compass.tsx`, drawn by `scripts/generate-hud-art.mjs`). Its star's red point
 always points north, it turns as the map
-turns, and a tap turns the map back to north.
+turns, and a tap turns the map back to north. Under it: Recenter (a crosshair, once you've moved
+off yourself) and the Castle button (`ui/icon-castle`), which flies the map to your castle.
 
 The map zooms out and pans freely. Zoomed out past the painting (zoom 14.5), the Legend map
 fades into the painted land under it, and no painted tiles are asked for.

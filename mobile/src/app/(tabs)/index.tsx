@@ -1,7 +1,7 @@
 import { Camera, type CameraRef, Map, NativeUserLocation } from '@maplibre/maplibre-react-native';
 import { router } from 'expo-router';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -754,7 +754,7 @@ export default function MapScreen() {
             </Text>
           )}
 
-          {/* Just above the walk bar: whose map it is, the compass, and under it a Recenter button once you've moved off (its place kept, so the compass never jumps). */}
+          {/* Just above the walk bar: whose map it is, and a column of map buttons: the compass, a Recenter button once you've moved off (its place kept, so the compass never jumps), and the Castle button that flies home. */}
           <View style={styles.controls} pointerEvents="box-none">
             <Text
               style={styles.attribution}
@@ -780,6 +780,16 @@ export default function MapScreen() {
                   </Pressable>
                 )}
               </View>
+              {home && !fakeOn && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Go to my castle"
+                  onPress={() => cam.flyTo([home.lng, home.lat])}
+                  hitSlop={6}
+                  style={({ pressed }) => [styles.recenter, pressed && styles.recenterPressed]}>
+                  <Image source={CASTLE_ICON} style={styles.castleIcon} />
+                </Pressable>
+              )}
             </View>
           </View>
 
@@ -814,8 +824,9 @@ export default function MapScreen() {
 
 /** The top bar plus the button row under it, in dp below the safe area. */
 const HUD_HEIGHT = 150;
-/** The Recenter button's size, in dp. */
+/** The Recenter and Castle buttons' size, in dp. */
 const RECENTER = 40;
+const CASTLE_ICON = require('@/assets/ui/icon-castle.png');
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: MAP_BACKGROUND },
@@ -849,6 +860,7 @@ const styles = StyleSheet.create({
   recenterTickV: { width: 2, height: 7 },
   recenterTickH: { width: 7, height: 2 },
   recenterDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: UI.gold },
+  castleIcon: { width: 26, height: 26 },
   roundButtonOn: { backgroundColor: UI.action, borderColor: UI.goldLine },
   middle: { flex: 1, paddingHorizontal: 12, paddingTop: 8, gap: 8 },
   loadingPill: {

@@ -21,6 +21,9 @@ const LAST_KNOWN_MAX_AGE_MS = 2 * 60_000;
  */
 const BREAK_SHARE = 0.15;
 const EASE_MS = 600;
+/** How long the camera takes to fly to a place (the castle), and the zoom it lands at. */
+const FLY_MS = 1400;
+const PLACE_ZOOM = 16.5;
 
 type LngLat = [number, number];
 
@@ -97,6 +100,11 @@ export function useFollowCamera(cameraRef: RefObject<CameraRef | null>, canShowL
   return {
     follow,
     recenter: () => setFollow(true),
+    /** Stops following and flies to a place, such as the castle. */
+    flyTo: (center: LngLat) => {
+      setFollow(false);
+      cameraRef.current?.flyTo({ center, zoom: PLACE_ZOOM, duration: FLY_MS });
+    },
     initialViewState,
     onRegionWillChange,
     onRegionDidChange,

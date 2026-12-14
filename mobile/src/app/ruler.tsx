@@ -9,8 +9,10 @@
 // - this Sunday's surge: the Mist's strength against your defense, how much is missing, and a way
 //   to the Walls;
 // - the kingdom (Keep, buildings, garrison, territory) over the castle view;
-// - the treasury: each resource against its storage, and what arrives each day without walking;
-// - the next three Ruler levels' unlocks.
+// - the next three Ruler levels' unlocks;
+// - Sound & Feel: sounds and vibration on or off.
+// The treasury (each resource against its storage, and what arrives each day) opens from the
+// resource strip in the top bar on every tab (components/treasury-card.tsx).
 // Everything comes from the server's kingdom state, get_ruler_stats, get_deeds and the rules;
 // nothing here is spent.
 
@@ -32,7 +34,6 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DeedMedal } from '@/components/deed-medal';
-import { RESOURCES } from '@/components/game-hud';
 import { HERO_ART } from '@/components/hero-art';
 import { HeroPicker } from '@/components/hero-picker';
 import { BUILDING_ART } from '@/components/kingdom-scene';
@@ -68,7 +69,6 @@ const ICONS = {
   map: require('@/assets/ui/tab-map.png'),
   chest: require('@/assets/map/cache-chest.png'),
   mine: require('@/assets/map/gold-mine-1.png'),
-  gold: require('@/assets/ui/loot-gold.png'),
 };
 /** The scene's shape: the kingdom card shows its top, the Keep on the hill. */
 const SCENE_RATIO = 941 / 1672;
@@ -152,7 +152,6 @@ export default function RulerScreen() {
   const units = Object.keys(rules.units) as UnitId[];
   const owned = units.reduce((sum, id) => sum + garrisonOf(id, k), 0);
   const surge = state.surge.next;
-  const caps: Partial<Record<string, number>> = k.caps ? { gold: k.caps.goldCap, wood: k.caps.woodCap, stone: k.caps.stoneCap } : {};
   const unlocks = nextUnlocks(state.rulerLevel);
 
   // The header: the banner drawn wide so the hero stands on the left, cut to the hero's upper half.
@@ -345,45 +344,6 @@ export default function RulerScreen() {
           </View>
         </View>
 
-        <View style={styles.card}>
-          <View style={styles.treasuryHead}>
-            <View style={styles.flex}>
-              <Title icon={ICONS.gold} text="Treasury" />
-            </View>
-            <Text style={[styles.colHead, styles.colAmount]}>Stored</Text>
-            <Text style={[styles.colHead, styles.colIncome]}>A day</Text>
-          </View>
-          {RESOURCES.map((r, i) => {
-            const have = state.resources[r.key];
-            const cap = caps[r.key];
-            const income = stats?.incomePerDay[r.key] ?? 0;
-            return (
-              <View
-                key={r.key}
-                style={[styles.resource, i > 0 && styles.resourceLine]}
-                accessible
-                accessibilityLabel={`${r.label}: ${fmt.format(have)}${cap ? ` of ${fmt.format(cap)}` : ''}${income > 0 ? `, plus ${fmt.format(income)} a day` : ''}`}>
-                <Image source={r.icon} style={styles.resourceIcon} />
-                <Text style={styles.resourceLabel}>{r.label}</Text>
-                <View style={styles.resourceBar}>{cap ? <Bar share={have / cap} thin /> : null}</View>
-                <Text style={[styles.resourceValue, styles.colAmount]} numberOfLines={1} adjustsFontSizeToFit>
-                  {fmt.format(have)}
-                  {cap ? <Text style={styles.cap}>{` / ${fmt.format(cap)}`}</Text> : null}
-                </Text>
-                <View style={styles.colIncome}>
-                  {income > 0 ? (
-                    <View style={styles.incomePill}>
-                      <Text style={styles.incomeText} numberOfLines={1} adjustsFontSizeToFit>{`+${fmt.format(Math.round(income))}`}</Text>
-                    </View>
-                  ) : (
-                    <Text style={styles.noIncome}>—</Text>
-                  )}
-                </View>
-              </View>
-            );
-          })}
-          <Text style={styles.treasuryNote}>A day: the Keep’s tax and your mines. Crystal and gems come from walking.</Text>
-        </View>
 
         {unlocks.length > 0 && (
           <View style={styles.card}>
@@ -771,30 +731,6 @@ const styles = StyleSheet.create({
   statLabel: { color: UI.muted, fontSize: 11, fontWeight: '600' },
   statValue: { color: CREAM, fontSize: 15, fontWeight: '800', fontVariant: ['tabular-nums'] },
 
-  treasuryHead: { flexDirection: 'row', alignItems: 'center' },
-  colHead: { color: UI.muted, fontSize: 11, fontWeight: '700' },
-  colAmount: { width: 96, textAlign: 'right' },
-  colIncome: { width: 56, alignItems: 'center', textAlign: 'center', marginLeft: 8 },
-  resource: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
-  resourceLine: { borderTopWidth: 1, borderTopColor: UI.lineSoft },
-  resourceIcon: { width: 24, height: 24 },
-  resourceLabel: { width: 52, color: UI.text, fontSize: 13, fontWeight: '600' },
-  resourceBar: { flex: 1 },
-  resourceValue: { color: CREAM, fontSize: 14, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  cap: { color: UI.muted, fontSize: 11, fontWeight: '600' },
-  incomePill: {
-    alignSelf: 'stretch',
-    alignItems: 'center',
-    paddingHorizontal: 4,
-    paddingVertical: 2,
-    borderRadius: RADIUS.pill,
-    borderWidth: 1,
-    borderColor: UI.gold,
-    backgroundColor: 'rgba(232,178,58,0.12)',
-  },
-  incomeText: { color: UI.goldText, fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  noIncome: { color: UI.faint, fontSize: 13, fontWeight: '700' },
-  treasuryNote: { color: UI.muted, fontSize: 11, textAlign: 'center' },
 
   unlockRow: { flexDirection: 'row', alignItems: 'stretch' },
   unlockWrap: { flex: 1, flexDirection: 'row', alignItems: 'center' },
