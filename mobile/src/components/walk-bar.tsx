@@ -1,13 +1,19 @@
 // The map screen's HUD below the top bar (UI Assets/Example - map screen.png):
 // - MapStats: three chips, today's walk, the land held, and the Mist (tap to change how thick it is).
-// - WalkBar: the bar at the bottom. A title and a line about walking, with the shoe button on its
-//   right that starts and stops tracking. Tap the bar or swipe it up for more: today's walk, the
-//   week's next goal, today's detours, the lairs in the Mist, and the map's actions (Reclaim, Magic).
+// - WalkBar: the bottom of the map. Closed, it is a slim Activity tab (today's km, and the chests
+//   left to find) on the left and the round shoe button on the right, under the map's buttons, so
+//   the map shows as much as it can; the shoe starts and stops tracking in one tap, and pulses
+//   while it tracks. Tap the tab or swipe it up for the full panel: a title and a line about
+//   walking with the shoe beside them, today's walk, the week's next goal, today's detours, the
+//   lairs in the Mist, and the map's actions (Reclaim, Magic).
 // Shows what the server returns; the app never computes a reward.
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
+  AccessibilityInfo,
   Alert,
+  Animated,
+  Easing,
   Image,
   LayoutAnimation,
   PanResponder,
@@ -32,6 +38,7 @@ const ICON_SHOE = require('@/assets/hud/running-shoe.png');
 const ICON_STEPS = require('@/assets/ui/icon-steps.png');
 const ICON_FLAG = require('@/assets/ui/icon-flag.png');
 const ICON_MIST = require('@/assets/ui/icon-mist.png');
+const ICON_CHEST = require('@/assets/map/cache-chest.png');
 
 function km(value: number) {
   return value.toFixed(value < 100 ? 1 : 0);
@@ -136,6 +143,57 @@ export function WalkBar({ tracking, onToggleTracking, open, onOpen, today, week,
   const lairs = camps.filter((c) => !c.defeated);
   const collected = offers.filter((o) => o.collectedAt).length;
   const walkedToday = today ? today.usualKm + today.newGroundKm : 0;
+  const left = offers.length - collected;
+
+  // Round on its own, under the round map buttons; wider inside the open panel.
+  const shoe = (round: boolean) => (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel="Track my walk"
+      accessibilityState={{ checked: tracking }}
+      onPress={onToggleTracking}
+      style={({ pressed }) => [styles.shoe, round && styles.shoeRound, tracking && styles.shoeOn, pressed && styles.pressed]}>
+      <Image source={ICON_SHOE} style={round ? styles.shoeIconRound : styles.shoeIcon} />
+      {tracking && (
+        <View style={styles.stopBadge}>
+          <View style={styles.stopSquare} />
+        </View>
+      )}
+    </Pressable>
+  );
+
+  if (!open) {
+    return (
+      <View style={styles.closed} pointerEvents="box-none">
+        <Pressable
+          {...swipe.panHandlers}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: false }}
+          accessibilityLabel={`${tracking ? 'Walking' : 'Activity'}: ${km(walkedToday)} kilometers today${left > 0 ? `, ${left} chest${left === 1 ? '' : 's'} to find` : ''}`}
+          accessibilityHint="Shows detours, lairs and goals"
+          onPress={() => setOpen(true)}
+          hitSlop={6}
+          style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
+          <Text style={styles.tabChevron}>⌃</Text>
+          {tracking && <View style={styles.liveDot} />}
+          <Text style={styles.tabTitle} numberOfLines={1}>
+            {tracking ? 'Walking' : 'Activity'}
+          </Text>
+          <Text style={styles.tabLine} numberOfLines={1}>{`· ${km(walkedToday)} km`}</Text>
+          {left > 0 && (
+            <View style={styles.tabBadge}>
+              <Image source={ICON_CHEST} style={styles.tabBadgeIcon} />
+              <Text style={styles.tabBadgeText}>{left}</Text>
+            </View>
+          )}
+        </Pressable>
+        <View>
+          <Pulse on={tracking} />
+          {shoe(true)}
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.bar} {...swipe.panHandlers}>
@@ -165,19 +223,7 @@ export function WalkBar({ tracking, onToggleTracking, open, onOpen, today, week,
               : 'Turn your walk into new land, resources and discoveries.'}
           </Text>
         </Pressable>
-        <Pressable
-          accessibilityRole="switch"
-          accessibilityLabel="Track my walk"
-          accessibilityState={{ checked: tracking }}
-          onPress={onToggleTracking}
-          style={({ pressed }) => [styles.shoe, tracking && styles.shoeOn, pressed && styles.pressed]}>
-          <Image source={ICON_SHOE} style={styles.shoeIcon} />
-          {tracking && (
-            <View style={styles.stopBadge}>
-              <View style={styles.stopSquare} />
-            </View>
-          )}
-        </Pressable>
+        {shoe(false)}
       </View>
 
       {open && (
@@ -272,6 +318,41 @@ export function WalkBar({ tracking, onToggleTracking, open, onOpen, today, week,
   );
 }
 
+/** A ring that swells and fades around the shoe while it tracks, so a glance tells it's on. */
+function Pulse({ on }: { on: boolean }) {
+  const [t] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (!on) return;
+    let loop: Animated.CompositeAnimation | null = null;
+    let cancelled = false;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .catch(() => false)
+      .then((reduce) => {
+        if (cancelled || reduce) return;
+        loop = Animated.loop(Animated.timing(t, { toValue: 1, duration: 1600, easing: Easing.out(Easing.quad), useNativeDriver: true }));
+        loop.start();
+      });
+    return () => {
+      cancelled = true;
+      loop?.stop();
+      t.setValue(0);
+    };
+  }, [on, t]);
+  if (!on) return null;
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        styles.pulse,
+        {
+          opacity: t.interpolate({ inputRange: [0, 1], outputRange: [0.7, 0] }),
+          transform: [{ scale: t.interpolate({ inputRange: [0, 1], outputRange: [1, 1.45] }) }],
+        },
+      ]}
+    />
+  );
+}
+
 function Box({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.box}>
@@ -282,6 +363,8 @@ function Box({ label, value }: { label: string; value: string }) {
 }
 
 const SHOE_BUTTON = 60;
+/** The closed tab's height: a fifth of the open panel's. */
+const TAB_HEIGHT = 40;
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
@@ -307,6 +390,40 @@ const styles = StyleSheet.create({
   mistChip: { borderColor: UI.magic, backgroundColor: 'rgba(52,30,84,0.88)' },
   chipIcon: { width: 20, height: 20 },
   chipText: { flexShrink: 1, color: UI.cream, fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
+
+  // Closed: the tab on the left, the shoe on the right, the map between.
+  closed: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10 },
+  tab: {
+    flexShrink: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: TAB_HEIGHT,
+    paddingLeft: 12,
+    paddingRight: 8,
+    borderRadius: TAB_HEIGHT / 2,
+    borderWidth: 1.5,
+    borderColor: UI.goldLine,
+    backgroundColor: 'rgba(16,36,58,0.95)',
+    marginBottom: (SHOE_BUTTON - TAB_HEIGHT) / 2,
+  },
+  tabChevron: { color: UI.gold, fontSize: 16, fontWeight: '800', marginTop: 4 },
+  tabTitle: { color: UI.cream, fontFamily: FONT.title, fontSize: 16, fontWeight: '700' },
+  tabLine: { flexShrink: 1, color: UI.text, fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: UI.ember },
+  tabBadgeIcon: { width: 16, height: 16 },
+  tabBadge: { flexDirection: 'row', alignItems: 'center', gap: 3, marginLeft: 2, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 10, backgroundColor: 'rgba(232,178,58,0.18)', borderWidth: 1, borderColor: UI.goldLine },
+  tabBadgeText: { color: UI.goldText, fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  pulse: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: SHOE_BUTTON,
+    height: SHOE_BUTTON,
+    borderRadius: SHOE_BUTTON / 2,
+    borderWidth: 3,
+    borderColor: UI.ember,
+  },
 
   bar: {
     borderRadius: RADIUS.card + 2,
@@ -352,6 +469,8 @@ const styles = StyleSheet.create({
   },
   shoeOn: { backgroundColor: UI.ember, borderColor: UI.cream, shadowColor: UI.ember },
   shoeIcon: { width: 62, height: 46 },
+  shoeRound: { width: SHOE_BUTTON },
+  shoeIconRound: { width: 48, height: 36 },
   stopBadge: {
     position: 'absolute',
     right: -4,

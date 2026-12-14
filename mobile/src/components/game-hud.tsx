@@ -1,10 +1,11 @@
 // The top bar on the main screens (UI Assets/Example - map screen.png): the Ruler's portrait (their
 // hero) with its level, overlapping a panel with their title and XP toward the next level, and the
 // five resources in one strip under it. Tap the portrait or the panel for the Ruler screen
-// (app/ruler.tsx). Shows what the server returns; the app never computes a reward.
+// (app/ruler.tsx), and a resource for the Treasury (treasury-card.tsx). Shows what the server returns; the app never computes a reward.
 // Art comes from assets/ui/ (see scripts/cut-ui-assets.mjs).
 
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Image, type ImageSourcePropType, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useRuler } from '@/hooks/use-ruler';
@@ -14,6 +15,7 @@ import { rulerProgress } from '@/lib/rulerLevel';
 import type { Resources } from '@/lib/rules.generated';
 
 import { HERO_ART } from './hero-art';
+import { TreasuryCard } from './treasury-card';
 import { FONT, UI } from './theme';
 
 export const RESOURCES: { key: keyof Resources; label: string; icon: ImageSourcePropType }[] = [
@@ -51,6 +53,7 @@ export function GameHud({ economy, error }: { economy: HudEconomy | null; error?
   const ruler = economy ? rulerProgress(economy.rulerXp) : null;
   const hero = useRuler().ruler;
   const title = hero ? rulerTitle(hero.name, hero.hero) : 'Your realm';
+  const [treasury, setTreasury] = useState<keyof Resources | null>(null);
   const xpText = !economy || !ruler ? '…' : ruler.levelSpan === null ? 'Top level' : `${full.format(ruler.intoLevel)} / ${full.format(ruler.levelSpan)} XP to level ${economy.rulerLevel + 1}`;
   return (
     <View style={styles.hud} pointerEvents="box-none">
@@ -86,18 +89,22 @@ export function GameHud({ economy, error }: { economy: HudEconomy | null; error?
 
       <View style={styles.resources}>
         {RESOURCES.map((r, i) => (
-          <View
+          <Pressable
             key={r.key}
-            style={[styles.resource, i > 0 && styles.divided]}
-            accessible
+            style={({ pressed }) => [styles.resource, i > 0 && styles.divided, pressed && styles.pressed]}
+            disabled={!economy}
+            onPress={() => setTreasury(r.key)}
+            accessibilityRole="button"
+            accessibilityHint="Opens the Treasury"
             accessibilityLabel={`${r.label}: ${economy ? full.format(economy.resources[r.key]) : 'loading'}`}>
             <Image source={r.icon} style={styles.icon} />
             <Text style={styles.amount} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
               {economy ? formatAmount(economy.resources[r.key]) : '…'}
             </Text>
-          </View>
+          </Pressable>
         ))}
       </View>
+      {treasury && economy && <TreasuryCard resources={economy.resources} focus={treasury} onClose={() => setTreasury(null)} />}
       {error && !economy && (
         <Text style={styles.error} numberOfLines={2}>
           {error}
