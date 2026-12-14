@@ -87,9 +87,15 @@ jobs:
           done
       # (the deploy computes them with `eas fingerprint:generate --environment preview`, which needs the Expo
       # token; for this app, whose config is a static app.json, both give the same hashes)
-      - name: Gate (as the deploy will run it)
+      - name: Plan preview distribution
+        id: gate
         working-directory: .
         env:
+          GH_TOKEN: ${{ github.token }}
           ANDROID: ${{ steps.fp.outputs.android }}
           IOS: ${{ steps.fp.outputs.ios }}
-        run: node .github/scripts/runtime-gate.mjs --android "$ANDROID" --ios "$IOS"
+        run: |
+          set -o pipefail
+          RELEASES=$(gh release list --exclude-drafts --exclude-pre-releases --json isLatest,tagName)
+          export RELEASES
+          node .github/scripts/runtime-gate.mjs | tee -a "$GITHUB_OUTPUT"
