@@ -78,7 +78,10 @@ available builds. For a manual upload, select the exact store build from
 `npx eas submit -p ios -e testflight --id <build-id> --no-auto-testflight-setup`.
 Use the existing App Store Connect API key. Check TestFlight for processing errors and any outstanding
 [export compliance questions](https://developer.apple.com/documentation/bundleresources/information-property-list/itsappusesnonexemptencryption).
-The publisher must review the app and its libraries before making an encryption declaration.
+The publisher confirmed exempt encryption for build 3 in App Store Connect. Future builds carry
+`ITSAppUsesNonExemptEncryption: false` in `mobile/app.json`. Reassess the declaration when adding or
+changing cryptography, including third-party libraries. The fingerprint hook excludes only this
+false value from runtime matching so existing iOS and Android installations keep receiving updates.
 
 ### Test information for Apple
 
