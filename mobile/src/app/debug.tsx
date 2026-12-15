@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PlayerSection } from '@/components/player-section';
 import { onQueueEvent } from '@/lib/db';
-import { setDebugSetting, useDebugSettings, type DebugSettings } from '@/lib/debugSettings';
+import { COMPASS_SIZE, HERO_SIZE, setDebugSetting, useDebugSettings, type DebugToggle } from '@/lib/debugSettings';
 import { batchLog, getDiagnostics, sessionLog } from '@/lib/diagnostics';
 import { uploadNow } from '@/lib/queue';
 
@@ -122,7 +122,7 @@ export default function DebugScreen() {
   const text = { color: dark ? '#f2f2f2' : '#111' };
   const muted = { color: dark ? '#a0a0a0' : '#555' };
 
-  const toggle = (key: keyof DebugSettings, label: string, hint: string) => (
+  const toggle = (key: DebugToggle, label: string, hint: string) => (
     <View style={styles.inline}>
       <View style={styles.flex}>
         <Text style={[styles.value, text]}>{label}</Text>
@@ -131,6 +131,35 @@ export default function DebugScreen() {
       <Switch accessibilityLabel={label} value={mapSettings[key]} onValueChange={(v) => setDebugSetting(key, v)} />
     </View>
   );
+
+  const stepper = (key: 'heroSize' | 'compassSize', label: string, range: typeof HERO_SIZE | typeof COMPASS_SIZE) => {
+    const value = mapSettings[key];
+    const set = (v: number) => setDebugSetting(key, Math.min(range.max, Math.max(range.min, v)));
+    return (
+      <View style={styles.inline}>
+        <View style={styles.flex}>
+          <Text style={[styles.value, text]}>{`${label}: ${value} dp`}</Text>
+          <Text style={[styles.label, muted]}>{`${range.min}–${range.max} dp, ${range.initial} by default. Until the app restarts.`}</Text>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${label} smaller`}
+          disabled={value <= range.min}
+          onPress={() => set(value - range.step)}
+          style={({ pressed }) => [styles.smallButton, (pressed || value <= range.min) && styles.buttonPressed]}>
+          <Text style={styles.buttonText}>−</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${label} larger`}
+          disabled={value >= range.max}
+          onPress={() => set(value + range.step)}
+          style={({ pressed }) => [styles.smallButton, (pressed || value >= range.max) && styles.buttonPressed]}>
+          <Text style={styles.buttonText}>+</Text>
+        </Pressable>
+      </View>
+    );
+  };
 
   const table = (items: [string, string][]) => (
     <View style={styles.table}>
@@ -199,6 +228,11 @@ export default function DebugScreen() {
           'Replaces your land and sites on this phone with a synthetic realm around the map center. Nothing is uploaded.',
         )}
         {toggle('perfReadout', 'Perf readout', 'Fog build time, feature counts and JS frame drops on the map.')}
+
+        <Text style={[styles.heading, text]}>Hero on the map</Text>
+        {stepper('heroSize', 'Hero', HERO_SIZE)}
+        {stepper('compassSize', 'Compass circle', COMPASS_SIZE)}
+        {toggle('gpsDot', 'Show the GPS dot', "The phone's own blue location dot under the hero, to compare where each one is.")}
 
         <Text style={[styles.heading, text]}>Build</Text>
         {table(rows)}

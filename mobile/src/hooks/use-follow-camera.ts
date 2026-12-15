@@ -9,6 +9,7 @@ import * as Location from 'expo-location';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 
 import { getKv, setKv } from '@/lib/db';
+import { watchLiveLocation } from '@/lib/liveLocation';
 
 const FOLLOW_KEY = 'map_follow';
 const VIEW_KEY = 'map_view';
@@ -52,7 +53,7 @@ export function useFollowCamera(cameraRef: RefObject<CameraRef | null>, canShowL
     // Not following and a saved view exists: leave the map where it was.
     if (!canShowLocation || (!follow && hasSavedView.current)) return;
     let cancelled = false;
-    let sub: Location.LocationSubscription | null = null;
+    let stop: (() => void) | null = null;
     const move = (p: LngLat) => {
       me.current = p;
       if (cancelled || gesture.current) return;
@@ -68,15 +69,11 @@ export function useFollowCamera(cameraRef: RefObject<CameraRef | null>, canShowL
       const last = await Location.getLastKnownPositionAsync({ maxAge: LAST_KNOWN_MAX_AGE_MS }).catch(() => null);
       if (last) move([last.coords.longitude, last.coords.latitude]);
       if (cancelled || !follow) return;
-      sub = await Location.watchPositionAsync(
-        { accuracy: Location.Accuracy.High, distanceInterval: 2, timeInterval: 1000 },
-        (l) => move([l.coords.longitude, l.coords.latitude]),
-      );
-      if (cancelled) sub.remove();
+      stop = watchLiveLocation((l) => move([l.coords.longitude, l.coords.latitude]));
     })().catch(() => {});
     return () => {
       cancelled = true;
-      sub?.remove();
+      stop?.();
     };
   }, [canShowLocation, follow, cameraRef]);
 

@@ -9,6 +9,7 @@ node scripts/cut-ui-assets.mjs
 node scripts/cut-unit-art.mjs   # the units, see "Unit art"
 node scripts/cut-lair-art.mjs   # the lair card, battle report and chest card, see "The lair screens"
 node scripts/generate-kingdom-sky.mjs   # the sky above the kingdom scene (after changing scene.jpg)
+node scripts/cut-hero-marker.mjs   # the hero on the map, see "The hero on the map"
 ```
 
 Only art the code uses ships in the app. Unused files in `mobile/assets/` cost nothing on phones.
@@ -47,6 +48,7 @@ code and the design document stay consistent.
 | Example - chest card | **The chest card**: the chest overgrown with ivy in golden light (the close button painted out) | `lair/chest-hero` | Cache card |
 | Example - lair victory | **The battle report**: the lair in golden light under the green "Victory!" ribbon and its laurels (the red plate under it and the close button painted out), the chest on its gold, the green swords and the XP star | `lair/victory-hero`, `lair/chest`, `lair/icon-attack`, `lair/icon-xp` | Battle report |
 | Profile - background | **The Ruler screen's backdrop**: the castle, waterfalls and bridge, the hero standing on the stone terrace, low enough to clear a phone's camera | `heroes/*-banner` | Ruler screen |
+| Map hero - walking, Map hero - idle, Map hero - compass circle | **The hero on the map**, in place of the location dot: 8 walking and 8 standing frames with the painted ring cut away, and the compass circle he stands on | `map/hero-walk`, `map/hero-idle`, `map/hero-compass` | Map |
 
 Tiers: buildings have 3 looks but up to 10 levels. `artTier` in `mobile/src/lib/kingdom.ts`
 picks the look from the level.
@@ -416,6 +418,37 @@ map's paintings are cut at full resolution so they stay sharp that large. Home i
 already puts it (`private.home_cell`): the stored home, or until there is one, the first
 ground the player claimed. That's where their first walk started, which for most players is
 their front door.
+
+### The hero on the map
+
+The player is a hero on the map, not a blue dot (`components/hero-map-marker.tsx`). He stands on a
+glowing compass circle whose center is the player's location, his feet on it:
+
+- **Standing**, he breathes and his cape stirs (the idle frames, 4 a second), and the circle's glow
+  slowly brightens and dims, about every 2.6 seconds.
+- **Walking**, he walks (9 frames a second) and glides from fix to fix; the circle glows a little
+  brighter. **Running** (from 9.4 km/h) plays the same walk faster, 13 frames a second.
+- He faces the way the player moves across the screen, mirrored to walk left, and keeps facing
+  that way when the player stops.
+- He's always on top, upright when the map turns, and the same size at every zoom (54 dp tall,
+  the circle 36 dp wide). The Debug screen changes both sizes, and can show the phone's own dot
+  under him to compare.
+- With Reduce Motion on, he stands still on a still circle; he still moves to where the player is.
+
+The phone's GPS wanders a few meters even lying on a table, so whether he walks comes from
+`lib/heroMotion.ts`, not from every fix: the phone's own speed where it gives one, the steady
+distance over 5 seconds where it doesn't, and walking only after the pace holds for 1.5 seconds
+(stopping after 3 seconds slow, or 6 without a fix). He uses the follow camera's fixes
+(`lib/liveLocation.ts`), so he asks the phone for nothing more. He only draws: the land and the
+pay still come from the walk tracking and the server.
+
+The paintings have the ring painted under his feet, so `scripts/cut-hero-marker.mjs` cuts it out of
+every frame: everything in the ring goes but the shoes and legs, traced per frame, and the
+standing frames' white haze goes too. The new circle lies in the same place, so the bits of the
+old ring right at the soles vanish into it. Each strip's frames are lined up on the ring's center
+and cut to one box with the feet on its center line, so mirroring keeps them in place. Another
+hero's look is three more files of the same kind (`HeroAppearance`), with his own shoes traced in
+the script.
 
 ### Mine cards
 

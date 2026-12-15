@@ -1,6 +1,6 @@
 import { Camera, type CameraRef, Map, NativeUserLocation } from '@maplibre/maplibre-react-native';
 import { router } from 'expo-router';
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -24,6 +24,7 @@ import { LegendMapLayer } from '@/components/legend-map-layer';
 import { MapCompass, type MapCompassRef } from '@/components/map-compass';
 import { PerfReadout, type PerfStats } from '@/components/perf-readout';
 import { GameHud } from '@/components/game-hud';
+import { HeroMapMarker } from '@/components/hero-map-marker';
 import { MapStats, type WalkAction, WalkBar } from '@/components/walk-bar';
 import { MineCard } from '@/components/mine-card';
 import { NewsCard } from '@/components/news-card';
@@ -175,6 +176,9 @@ export default function MapScreen() {
   const prevClaimed = useRef<TerritoryGeoJSON | null>(null);
   const cameraRef = useRef<CameraRef>(null);
   const compassRef = useRef<MapCompassRef>(null);
+  /** The map's bearing, for the hero to face the right way on a turned map. */
+  const bearingRef = useRef(0);
+  const getBearing = useCallback(() => bearingRef.current, []);
   const [mist, setMist] = useState<MistLevel>('high');
   const [mapError, setMapError] = useState<string | null>(null);
   const [territory, setTerritory] = useState<Territory | null>(null);
@@ -513,8 +517,12 @@ export default function MapScreen() {
         onDidFinishLoadingMap={() => setMapError(null)}
         onDidFailLoadingMap={() => setMapError('The map failed to load. Check your internet connection.')}
         onRegionWillChange={cam.onRegionWillChange}
-        onRegionIsChanging={(e) => compassRef.current?.setBearing(e.nativeEvent.bearing)}
+        onRegionIsChanging={(e) => {
+          bearingRef.current = e.nativeEvent.bearing;
+          compassRef.current?.setBearing(e.nativeEvent.bearing);
+        }}
         onRegionDidChange={(e) => {
+          bearingRef.current = e.nativeEvent.bearing;
           compassRef.current?.setBearing(e.nativeEvent.bearing);
           cam.onRegionDidChange(e);
           setView({ bounds: e.nativeEvent.bounds, zoom: e.nativeEvent.zoom });
@@ -552,7 +560,10 @@ export default function MapScreen() {
         <ReclaimLayer data={reclaimData} />
         <CampsLayer data={campsData} army={marchData} onPress={onCampPress} />
         <TrackLayer data={trackJson} />
-        {canShowLocation && <NativeUserLocation />}
+        {canShowLocation && debug.gpsDot && <NativeUserLocation />}
+        {canShowLocation && (
+          <HeroMapMarker getBearing={getBearing} height={debug.heroSize} compassWidth={debug.compassSize} />
+        )}
       </Map>
 
       <SafeAreaView style={styles.overlay} edges={['top', 'left', 'right']} pointerEvents="box-none">

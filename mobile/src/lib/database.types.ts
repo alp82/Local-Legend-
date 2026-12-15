@@ -335,6 +335,44 @@ export type Database = {
         };
         Relationships: [];
       };
+      friend_invites: {
+        Row: {
+          code: string;
+          created_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          code: string;
+          created_at?: string;
+          user_id: string;
+        };
+        Update: {
+          code?: string;
+          created_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      friendships: {
+        Row: {
+          created_at: string;
+          user_a: string;
+          user_b: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          user_a: string;
+          user_b: string;
+        };
+        Update: {
+          created_at?: string;
+          user_a?: string;
+          user_b?: string;
+        };
+        Relationships: [];
+      };
       kingdom_actions: {
         Row: {
           batches: Json | null;
@@ -931,7 +969,13 @@ export type Database = {
           request: Json;
         }[];
       };
+      accept_invite: { Args: { p_code: string }; Returns: Json };
       close_walk_session: { Args: { p_session_id: string }; Returns: Json };
+      get_friends: { Args: Record<PropertyKey, never>; Returns: Json };
+      get_invite: { Args: Record<PropertyKey, never>; Returns: Json };
+      peek_invite: { Args: { p_code: string }; Returns: Json };
+      remove_friend: { Args: { p_friend: string }; Returns: Json };
+      reset_invite: { Args: Record<PropertyKey, never>; Returns: Json };
       fail_detour_area: { Args: { p_area: number; p_error: string }; Returns: undefined };
       fail_site_area: { Args: { p_area: number; p_error: string }; Returns: undefined };
       fail_terrain_area: { Args: { p_area: number; p_error: string }; Returns: undefined };
