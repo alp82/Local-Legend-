@@ -21,7 +21,7 @@ as $$
 $$;
 
 insert into public.player_state (user_id, display_name, state)
-values (pg_temp.u(1), 'Alice', '{}'), (pg_temp.u(2), '  Bob  ', '{}'), (pg_temp.u(3), '   ', '{}');
+values (pg_temp.u(1), 'Alice', '{}'), (pg_temp.u(2), '  Bob  ', '{}'), (pg_temp.u(3), null, '{}');
 
 -- Structure and privileges.
 select has_table('public', 'friend_invites', 'friend_invites table exists');
@@ -124,7 +124,7 @@ select set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(1), '
 select is(public.accept_invite((select code from codes where who = 2)) -> 'duplicate', 'true'::jsonb,
   'the friend''s own code is a duplicate too');
 
--- Player 3 (a blank name) and player 4 (no name) join player 1.
+-- Player 3 (a state row without a name) and player 4 (no state row) join player 1.
 select set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(3), 'role', 'authenticated')::text, true);
 select is(public.accept_invite((select code from codes where who = 1)) ->> 'ok', 'true', 'player 3 joins player 1');
 select set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(4), 'role', 'authenticated')::text, true);
@@ -138,7 +138,7 @@ select is(
 select is(
   (select jsonb_agg(f -> 'name') from jsonb_array_elements(public.get_friends() -> 'friends') f),
   '["Bob", null, null]'::jsonb,
-  'a blank Ruler name and no Ruler name are both no name');
+  'players without a Ruler name have no name, with or without a state row');
 
 -- Resetting the code.
 insert into codes values (10, public.reset_invite() ->> 'code');

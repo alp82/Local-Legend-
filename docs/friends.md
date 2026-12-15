@@ -143,8 +143,8 @@ All `security definer`, `search_path = ''`, like the existing ones.
 | `get_friends()` | The caller's friends, oldest friendship first (the order map colors follow): `{friends: [{id, name, since}], max}`. Step 2 adds whether each one shares a snapshot. |
 | `remove_friend(p_friend)` | Ends the friendship for both players: `{ok: true, removed}`. |
 
-Codes ignore case, spaces and dashes when typed. A blank Ruler name comes
-back as `null`; the app shows a stand-in.
+Codes ignore case, spaces and dashes when typed. A player without a
+Ruler name comes back with `name: null`; the app shows a stand-in.
 
 Status: the friend functions above are in
 `supabase/migrations/20261220090000_friends.sql` (step 1). The snapshot ones
