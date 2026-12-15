@@ -9,7 +9,7 @@
 #   functions   → supabase/functions/<name>: deploys those Edge Functions with their config.toml settings
 #   painter     → supabase/legend-map-renderer: its tests and release (.github/workflows/legend-map-renderer.yml),
 #                 after the migrations, so a painter that needs one never goes live first
-#   app-check   → compare the app with the latest Android release and registered TestFlight runtimes
+#   app-check   → validate both fingerprints and compare Android with the latest release
 #   app-update  → distribute a signed Android preview if needed, then publish compatible preview updates
 #
 # Security: the repository is public.
@@ -229,7 +229,6 @@ jobs:
       contents: read
     outputs:
       apk: ${{ steps.gate.outputs.apk }}
-      platforms: ${{ steps.gate.outputs.platforms }}
       android: ${{ steps.fp.outputs.android }}
       ios: ${{ steps.fp.outputs.ios }}
     defaults:
@@ -270,10 +269,6 @@ jobs:
           export RELEASES
           node .github/scripts/runtime-gate.mjs | tee -a "$GITHUB_OUTPUT"
 
-      - name: Report deferred TestFlight update
-        if: steps.gate.outputs.platforms == 'android'
-        run: echo "::warning::iOS runtime needs a TestFlight build. Android will continue."
-
   app-update:
     name: App update (over the air)
     needs: [plan, app-check]
@@ -291,7 +286,6 @@ jobs:
       EXPO_NO_DOTENV: "1"
       ANDROID: ${{ needs.app-check.outputs.android }}
       IOS: ${{ needs.app-check.outputs.ios }}
-      PLATFORMS: ${{ needs.app-check.outputs.platforms }}
       APK: ${{ needs.app-check.outputs.apk }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -360,7 +354,7 @@ jobs:
           SUBJECT: ${{ github.event.head_commit.message }}
         run: |
           message="$(printf '%s' "$SUBJECT" | head -1 | cut -c1-120) (${GITHUB_SHA:0:7})"
-          for p in $PLATFORMS; do
+          for p in android ios; do
             npx eas update --skip-bundler --input-dir dist --channel preview --environment preview --platform "$p" \
               --message "$message" --non-interactive
           done

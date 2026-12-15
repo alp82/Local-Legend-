@@ -1,0 +1,96 @@
+name: TestFlight
+
+on:
+  workflow_run:
+    workflows: [Deploy]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: '23 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: testflight-main
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    name: Check and renew iPhone preview
+    if: >-
+      github.repository == 'alp82/Local-Legend-' && github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_sha == github.sha))
+    environment: legend-map-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: bash
+        working-directory: mobile
+    steps:
+      - name: Require a successful Deploy at the current main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: .
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?branch=main&event=push&head_sha=$GITHUB_SHA&per_page=1" --jq '.workflow_runs[0].conclusion')
+          [[ "$head" == "$GITHUB_SHA" && "$result" == success ]] || { echo "Deploy main first"; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - name: Compare Apple's latest upload with the preview runtime
+        id: plan
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EXPO_NO_DOTENV: "1"
+        run: |
+          IOS_RUNTIME=$(npx eas fingerprint:generate --platform ios --environment preview --json --non-interactive |
+            python3 -c 'import sys,json; s=sys.stdin.read(); print(json.loads(s[s.index("{"):])["hash"])')
+          export IOS_RUNTIME
+          npx eas submit:status -p ios -e testflight --non-interactive --json > "$RUNNER_TEMP/apple.json"
+          npx eas build:list -p ios --profile testflight --limit 1 --non-interactive --json > "$RUNNER_TEMP/history.json"
+          node ../.github/scripts/testflight.mjs "$RUNNER_TEMP/apple.json" "$RUNNER_TEMP/history.json" | tee -a "$GITHUB_OUTPUT"
+          echo "runtime=$IOS_RUNTIME" >> "$GITHUB_OUTPUT"
+      - name: Build and verify a signed iOS preview or reuse an unsubmitted build
+        id: build
+        if: steps.plan.outputs.action != 'current' && steps.plan.outputs.action != 'wait' && steps.plan.outputs.action != 'deferred'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          IOS_RUNTIME: ${{ steps.plan.outputs.runtime }}
+          ACTION: ${{ steps.plan.outputs.action }}
+        run: |
+          id=$ACTION
+          if [[ $id == build ]]; then
+            id=$(npx eas build -p ios -e testflight --message "Local Legend TestFlight CI" --freeze-credentials --non-interactive --wait --json |
+              jq -er 'if length == 1 then .[0].id else error("Expected one iOS build") end')
+          fi
+          npx eas build:view "$id" --json > "$RUNNER_TEMP/ios-build.json"
+          verified=$(node ../.github/scripts/testflight.mjs "$RUNNER_TEMP/ios-build.json")
+          echo "id=$verified" >> "$GITHUB_OUTPUT"
+      - name: Upload to TestFlight
+        if: steps.build.outputs.id != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          BUILD_ID: ${{ steps.build.outputs.id }}
+          ASC_ID: ${{ steps.plan.outputs.asc_id }}
+        run: |
+          [[ $(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha) == "$GITHUB_SHA" ]] || { echo "Newer main detected"; exit 1; }
+          # Set the numeric Apple ID only for submission, after fingerprinting and building.
+          jq --arg id "$ASC_ID" '.submit.testflight.ios.ascAppId = $id' eas.json > "$RUNNER_TEMP/submit.json"
+          cp "$RUNNER_TEMP/submit.json" eas.json
+          npx eas submit -p ios -e testflight --id "$BUILD_ID" --no-auto-testflight-setup --non-interactive --wait
