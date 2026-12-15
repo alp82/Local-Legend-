@@ -9,7 +9,8 @@
 //   and the names, pinned under the parchment) →
 //   parchment → Mist (its base, textures and distance bands) → reveal → territory border →
 //   alignment grid → home castle → sites →
-//   detour offers → track → user location (native puck, always on top).
+//   detour offers → track → the hero (components/hero-map-marker.tsx, a native view over the map,
+//   always on top; the phone's own location dot only with the Debug screen's switch).
 //
 // Zoom behavior runs natively through `interpolate`/`step` on ['zoom']: below about z14.5
 // the street map fades into parchment (0.9 opaque at z13), the inked border thickens, and

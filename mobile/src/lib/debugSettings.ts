@@ -14,7 +14,20 @@ export type DebugSettings = {
   perfReadout: boolean;
   /** Show the painted Legend map over the street map (on by default; saved). */
   legendMap: boolean;
+  /** Show the phone's own blue location dot under the hero, to compare. */
+  gpsDot: boolean;
+  /** The hero on the map: his frame's height, in dp. */
+  heroSize: number;
+  /** The compass circle under him: its width, in dp. */
+  compassSize: number;
 };
+
+/** The settings that are switches. */
+export type DebugToggle = { [K in keyof DebugSettings]: DebugSettings[K] extends boolean ? K : never }[keyof DebugSettings];
+
+/** The hero's sizes for testing, in dp: the default and the range the Debug screen steps through. */
+export const HERO_SIZE = { initial: 54, min: 40, max: 72, step: 2 } as const;
+export const COMPASS_SIZE = { initial: 36, min: 24, max: 52, step: 2 } as const;
 
 const LEGEND_MAP_KEY = 'legendMapOff';
 /** The same switch under the layer's earlier name; read once, then moved (remove after December 2026). */
@@ -33,7 +46,15 @@ function storedLegendMap(): boolean {
   }
 }
 
-let settings: DebugSettings = { alignmentGrid: false, fakeTerritory: false, perfReadout: false, legendMap: storedLegendMap() };
+let settings: DebugSettings = {
+  alignmentGrid: false,
+  fakeTerritory: false,
+  perfReadout: false,
+  legendMap: storedLegendMap(),
+  gpsDot: false,
+  heroSize: HERO_SIZE.initial,
+  compassSize: COMPASS_SIZE.initial,
+};
 const listeners = new Set<() => void>();
 
 export function setDebugSetting<K extends keyof DebugSettings>(key: K, value: DebugSettings[K]) {
