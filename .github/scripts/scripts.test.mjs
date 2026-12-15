@@ -12,6 +12,7 @@ import { dryRunMigrations } from './dry-run-migrations.mjs';
 import { appliedAmong } from './never-applied.mjs';
 import { functionsPlan, isApp, isPainter, LOCK_TIMEOUT, migrationPlan, parseNameStatus, touches } from './plan.mjs';
 import { artifact, plan as previewPlan } from './runtime-gate.mjs';
+import { plan as testFlightPlan, verifyBuild } from './testflight.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const A = 'a'.repeat(40);
@@ -47,16 +48,14 @@ const allBases = (head, base, before = base) => ({ head, before, 'migrations-bas
 test('Android seeds once, reuses the latest APK and rebuilds on native changes independently of iOS', () => {
   const seed = '62aa67abe5ff5a84d00fe2344f30dfe305aa4e7b';
   const releases = [{ isLatest: true, tagName: 'android-' + A + '-456-1' }];
-  const installed = { ios: [B] };
-  assert.equal(previewPlan(seed, B, installed, [], Date.parse('2026-12-14')).apk, 'seed');
-  assert.equal(previewPlan(seed, B, installed, [], Date.parse('2026-12-27')).apk, 'build');
-  assert.equal(previewPlan(A, B, installed, []).apk, 'build');
-  assert.deepEqual(previewPlan(A, B, installed, releases), { apk: 'reuse', platforms: 'android ios' });
-  assert.deepEqual(previewPlan(B, A, installed, releases), { apk: 'build', platforms: 'android' });
-  assert.throws(() => previewPlan('', A, installed, releases));
-  assert.throws(() => previewPlan(A, B, { ios: ['invalid'] }, releases));
-  assert.throws(() => previewPlan(A, B, installed, [{ isLatest: true, tagName: 'unknown' }]));
-  assert.ok(isApp('.github/app-runtimes.json'));
+  assert.equal(previewPlan(seed, B, [], Date.parse('2026-12-14')).apk, 'seed');
+  assert.equal(previewPlan(seed, B, [], Date.parse('2026-12-27')).apk, 'build');
+  assert.equal(previewPlan(A, B, []).apk, 'build');
+  assert.deepEqual(previewPlan(A, B, releases), { apk: 'reuse' });
+  assert.deepEqual(previewPlan(B, A, releases), { apk: 'build' });
+  assert.throws(() => previewPlan('', A, releases));
+  assert.throws(() => previewPlan(A, 'invalid', releases));
+  assert.throws(() => previewPlan(A, B, [{ isLatest: true, tagName: 'unknown' }]));
 });
 
 test('only the finished preview APK for this commit and runtime can ship', () => {
@@ -248,4 +247,47 @@ test('a migration listed as never applied may be fixed, renamed or deleted; the 
   assert.deepEqual(appliedAmong(history, ['20261201000000', '20261130000000']), [], 'neither reached the hosted project');
   assert.deepEqual(appliedAmong(history, ['20261126200000']), ['20261126200000'], 'an applied one is caught');
   assert.throws(() => appliedAmong('{"_tag":"Error"}', ['1']), /unexpected migration list output/);
+});
+
+test('TestFlight checks the Apple upload date, avoids duplicate builds and pauses on ambiguous state', () => {
+  const now = Date.parse('2026-12-15T00:00:00Z');
+  const current = {
+    runtimeVersion: A, processingState: 'VALID', easBuildId: 'original',
+    uploadedDate: '2026-09-27T00:00:00Z', expired: false,
+  };
+  const existing = { id: 'original', status: 'FINISHED' };
+  const action = (changes, builds = [existing], event = 'workflow_run') =>
+    testFlightPlan({ ascAppIdentifier: '123', testFlightBuilds: [{ ...current, ...changes }] }, builds, A, B, event, now);
+  assert.equal(action({}), 'current');
+  assert.equal(action({ uploadedDate: '2026-09-26T00:00:00Z' }, [existing], 'schedule'), 'build');
+  assert.equal(action({ runtimeVersion: B }), 'build');
+  assert.equal(action({ runtimeVersion: B }, [existing], 'schedule'), 'deferred');
+  assert.equal(action({ expired: true }, [{ status: 'ERRORED' }], 'schedule'), 'deferred');
+  assert.equal(action({ expired: true }, [{ status: 'IN_PROGRESS' }]), 'wait');
+  assert.equal(action({ processingState: 'PROCESSING' }), 'wait');
+  assert.throws(() => action({ processingState: 'INVALID' }));
+  assert.throws(() => action({ uploadedDate: null }));
+  assert.throws(() => action({ runtimeVersion: null }));
+  assert.throws(() => testFlightPlan({}, [], A, B, 'workflow_run'));
+  assert.equal(testFlightPlan({ ascAppIdentifier: '123', testFlightBuilds: [] }, [], A, B, 'schedule'), 'deferred');
+});
+
+test('only reuse a verified TestFlight build for the deployed commit', () => {
+  const build = {
+    id: '784ea1ad-629c-42e5-ba72-a3e71fbcc964',
+    app: { id: '8ba8847f-4b63-4d48-9570-d0be473a03fb' }, appIdentifier: 'com.alperortac.locallegend',
+    platform: 'IOS', status: 'FINISHED', buildProfile: 'testflight', distribution: 'STORE',
+    gitCommitHash: B, runtime: { version: A }, updateChannel: { name: 'preview' },
+    message: 'Local Legend TestFlight CI', expirationDate: '2026-12-26T00:00:00Z',
+  };
+  const apple = { ascAppIdentifier: '123', testFlightBuilds: [] };
+  const plan = b => testFlightPlan(apple, [b], A, B, 'workflow_dispatch', Date.parse('2026-12-15'));
+  assert.equal(plan(build), build.id);
+  assert.equal(plan({ ...build, message: null }), 'build');
+  assert.equal(plan({ ...build, gitCommitHash: A }), 'build');
+  for (const change of [{ id: 'bad' }, { app: null }, { status: 'ERRORED' }, { platform: 'ANDROID' },
+    { distribution: 'INTERNAL' }, { updateChannel: null }, { runtime: { version: B } },
+    { gitCommitHash: A }, { buildProfile: 'production' }]) {
+    assert.throws(() => verifyBuild({ ...build, ...change }, A, B));
+  }
 });

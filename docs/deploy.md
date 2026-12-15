@@ -13,7 +13,7 @@ part was last deployed, in this order, and a failed step stops the ones after it
 | Database migrations | `supabase/migrations/` | A dry run against the hosted project, then `supabase db push`. |
 | Edge Functions | `supabase/functions/<name>/`, or `_shared/` or `supabase/config.toml` (then all) | Deploys those functions with their `config.toml` settings. |
 | Painter | `supabase/legend-map-renderer/`, its workflow | Its tests, then its release ([legend-map-deploy.md](legend-map-deploy.md), "Releases"). |
-| App update check | `mobile/` or `.github/app-runtimes.json` | Compare the fingerprints with the latest Android release and known iOS runtimes. |
+| App update check | `mobile/` | Validate both fingerprints and compare Android with the latest release. |
 | App update | after the runtime check | Publish a signed APK if needed and send compatible preview updates over the air. |
 
 Anything else (documentation, prototypes) deploys nothing.
@@ -206,8 +206,24 @@ native code or native configuration changes.
 4. Android preview clients check the published runtime at launch and on foregrounding at most every
    15 minutes. A different runtime offers the [latest APK](https://github.com/alp82/Local-Legend-/releases/latest/download/Local-Legend.apk).
    Android asks the tester to confirm installation. The app keeps working offline.
-5. The iOS OTA runs only when the fingerprint is listed in `.github/app-runtimes.json`. To enable a
-   new runtime, distribute a TestFlight build and merge its fingerprint there. Android proceeds independently.
+5. Expo publishes iOS updates for the exact fingerprint. Only compatible builds fetch them. TestFlight
+   runs independently after a successful Deploy, so Apple processing never blocks Android or the next merge.
+   There is no runtime registration file.
+
+**TestFlight** uses `.github/workflows/testflight.yml` and the existing release environment. The Expo token
+must be able to read Apple status through the project's submission credentials, build iOS and submit.
+The workflow checks the latest successfully deployed main commit, resolves the numeric Apple app ID
+with `eas submit:status`, and compares the newest Apple upload with the iOS preview runtime.
+A new runtime triggers a signed build. A daily check at 06:23 UTC renews matching builds after 80 days.
+Apple gives each upload [90 days of testing](https://testflight.apple.com/). In public repositories,
+[GitHub disables schedules after 60 days without activity](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
+Re-enable the workflow and run **TestFlight → Run workflow** on main if the project has been dormant.
+
+If Apple is processing a build or EAS is building one, the job waits for the next check. A scheduled
+check defers when the latest EAS build differs from the last Apple upload. Check the latest submission
+and re-run on main after fixing any problem. A retry can reuse a finished CI build for the same commit
+until its artifact expires. A new build consumes quota. The workflow never submits to App Store review,
+adds testers or accepts Apple declarations. For external groups see [test distribution](test-distribution.md#invite-external-testers).
 
 **See what's live:** `npx eas update:list --branch preview` in `mobile/`, or the project's **Updates** page on
 expo.dev. Each platform has its own update group. The Debug screen on a phone shows its update ID and
@@ -229,6 +245,5 @@ doesn't bring it back.
 ## What deployed
 
 - **Actions > Deploy:** one run per merge. **Plan** prints each part's last deploy and what it found to
-  deploy; each later job is skipped (nothing to do), green (deployed) or red (stopped there). A deferred iOS
-  update shows as a warning.
+  deploy; each later job is skipped (nothing to do), green (deployed) or red (stopped there).
 - **Settings > Environments > legend-map-release:** every job that used it, with its run.

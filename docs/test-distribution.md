@@ -2,9 +2,7 @@
 
 **Android testers** can bookmark the [latest preview APK](https://github.com/alp82/Local-Legend-/releases/latest/download/Local-Legend.apk). Open the downloaded file and install over the existing app. The November preview needs this step once. On the December 12 preview, use **Debug → Check for update** to get the banner. Future native changes offer **Update now** in the app. Regular changes arrive over the air.
 
-This runbook covers the steps only you can perform to get Local Legend onto your Android phone and iPhone, and to confirm that over-the-air (OTA) updates reach both. It accompanies step 1 of [the implementation plan](../IMPLEMENTATION_PLAN.md).
-
-> **Status (November 15, 2026):** iPhone testers use TestFlight, because ad hoc builds need a registered iPhone and none is available. See [Distribute to iPhone testers with TestFlight](#distribute-to-iphone-testers-with-testflight). The ad hoc iOS sections apply only if you later register your own iPhone. The first Android preview build is `ded52601-f64e-40fe-98ae-94eeb1165ad0`.
+**iPhone testers** install [TestFlight](https://testflight.apple.com/) once and open the invitation link on their phone. Turn on Automatic Updates for Local Legend. A registered device and Developer Mode are only needed for the separate ad hoc workflow below.
 
 Run every command from `mobile/`. The Expo account is `alperortac`, and `eas-cli` is already logged in on this machine. Run the CLI as `npx eas-cli@latest <command>` or through the npm scripts in `mobile/package.json`.
 
@@ -67,57 +65,40 @@ Preview builds are standalone. They don't need a development server, so they're 
 
 iPhone testers install the app through Apple's TestFlight app. You don't need an iPhone yourself. The `testflight` build profile creates a store-signed build on channel `preview`, and the `testflight` submit profile uploads it to App Store Connect.
 
-### What already exists
+### Signing and first upload
 
-As of November 15, 2026:
+Expo manages the distribution certificate, App Store provisioning profile and submission key for
+`com.alperortac.locallegend`. Reuse these credentials. The signing certificate is also used by another app.
+The App Store Connect record must use the same bundle ID and team as the `testflight` profile.
 
-- The bundle identifier `com.alperortac.locallegend` is registered on the Apple team.
-- An Apple Distribution Certificate (serial `181C73E6…`, valid until October 23, 2027) is stored on EAS and already used by `@alperortac/yepwatch`. Reuse it. An individual team can hold only a few distribution certificates.
-- An App Store Connect API key, `[Expo] EAS Submit AfFzEAni45` (key ID `64U9XA7NZK`, role App Manager), is stored on the Expo account. EAS Submit can reuse it to upload builds.
-- Local Legend has no iOS credentials on EAS yet, no iOS builds, and no App Store Connect link on EAS. EAS creates the App Store provisioning profile during the first build.
-- Whether an App Store Connect app record exists can't be checked without signing in to Apple. If none exists, `eas submit` creates one, as described in the following steps.
-- `app.json` sets `ITSAppUsesNonExemptEncryption` to `false`, so the build doesn't ask about encryption, and App Store Connect doesn't ask for export compliance on each build.
+Before the first upload, confirm the record in [App Store Connect](https://appstoreconnect.apple.com/apps).
+Run `npx eas submit:status -p ios -e testflight --json --non-interactive` to check Apple's app ID and
+available builds. For a manual upload, select the exact store build from
+`npx eas build:list -p ios --profile testflight` and run
+`npx eas submit -p ios -e testflight --id <build-id> --no-auto-testflight-setup`.
+Use the existing App Store Connect API key. Check TestFlight for processing errors and any outstanding
+[export compliance questions](https://developer.apple.com/documentation/bundleresources/information-property-list/itsappusesnonexemptencryption).
+The publisher must review the app and its libraries before making an encryption declaration.
 
-### Why channel `preview`
+### Test information for Apple
 
-Updates are published per platform and per runtime version, and the runtime version comes from each platform's own fingerprint. Putting the TestFlight build on the `preview` channel means one channel and one set of commands serve both platforms, and Android builds aren't affected. The trade-off: every OTA update you publish to `preview` for iOS reaches TestFlight testers immediately, without Beta App Review. That's acceptable while all testers are friends testing the same build. Before a public App Store release, use the `production` profile and channel instead.
+**Beta description**
 
-### Build and submit
+Local Legend turns your walks into a kingdom. Explore your neighborhood to clear the Mist, claim land,
+collect treasure and choose where to build. When walk tracking is on, the game records your route even
+with the phone locked and sends location points to the game server to calculate territory.
 
-Run these from `mobile/` in an interactive terminal. If you'd rather review the app record first, create it before you start: in [App Store Connect](https://appstoreconnect.apple.com/apps), click **+ > New App**, choose **iOS**, enter the name, choose language **English (U.S.)**, choose bundle ID `com.alperortac.locallegend`, enter any unique SKU, such as `locallegend`, and choose **Full Access**.
+**What to test**
 
-1. Start the build with automatic submission:
+Turn on walk tracking in Activity, allow location access, and take a short walk with your phone locked.
+Reopen the map, turn tracking off and check the distance and newly claimed land. Try a chest reward and
+check the sound and vibration settings. Please report any gaps in your walk or unusual battery drain.
 
-   ```sh
-   npx eas-cli@latest build --profile testflight --platform ios --auto-submit
-   ```
+**Review notes**
 
-2. Answer the prompts:
-
-   | Prompt | Answer |
-   | --- | --- |
-   | **Do you want to log in to your Apple account?** | **Yes** |
-   | **Apple ID** | Your Apple ID email |
-   | Password and two-factor code | Your password, then the code. Without an Apple device, choose the SMS option to get the code. |
-   | **Reuse this distribution certificate?** (shows the certificate used by `@alperortac/yepwatch`) | **Yes** |
-   | **Generate a new Apple Provisioning Profile?** | **Yes** |
-   | **Would you like to set up Push Notifications for your app?** (if asked) | **No**. The app doesn't use remote push notifications yet. |
-   | **iOS app only uses standard/exempt encryption?** (only if `ITSAppUsesNonExemptEncryption` is missing from `app.json`) | **Yes** |
-   | **Reuse this App Store Connect API Key?** (shows `[Expo] EAS Submit AfFzEAni45`) | **Yes** |
-
-   If the CLI warns about uncommitted changes, they're included in the build. Commit first if you want the build to match a commit.
-
-3. Wait for the build. It takes about 15 to 30 minutes. The submission starts automatically when the build finishes.
-4. If no App Store Connect app record exists, the submission creates one named **Local Legend**. If that name is taken, the CLI adds a random suffix, such as `Local Legend (a1b2c3)`. You can rename the app later in App Store Connect. It also creates an internal TestFlight group called **Team (Expo)** and adds the team's admins.
-5. Wait for Apple to process the build. This takes 5 to 30 minutes, and Apple emails you when it's done.
-
-If you built without `--auto-submit`, submit the latest build later:
-
-```sh
-npx eas-cli@latest submit --profile testflight --platform ios --latest
-```
-
-For later builds, run step 1 again. The prompts are shorter, because EAS stores the credentials. Each build gets the next build number.
+The game creates an anonymous player session automatically. No sign-in credentials are required.
+The map uses precise location. Background location lets players put their phones away during walks
+and still receive credit. Use the tracking switch in Activity to start and stop recording.
 
 ### Choose internal or external testing
 
@@ -128,7 +109,7 @@ For later builds, run step 1 again. The prompts are shorter, because EAS stores 
 | Required information | None | Beta App Description, feedback email, contact name, phone and email for the reviewer, and sign-in details if the app needs an account |
 | Build lifetime | 90 days | 90 days |
 
-Use internal testing for a few close friends. Use external testing when you don't want to give testers access to your App Store Connect account, or when you need a public link.
+Use external testing for friends so they do not need access to App Store Connect. Keep internal testing for the development team.
 
 A privacy policy URL is required for external testing. TestFlight asks for it on the **Test Information** page. Because the app records location, write an honest policy and host it at a public URL before you add external testers.
 
@@ -143,7 +124,7 @@ Beta App Review checks location use. Make the Beta App Description explain the b
 
 ### Invite external testers
 
-1. In **TestFlight > Test Information**, fill in the **Beta App Description**, **Feedback Email**, **Privacy Policy URL**, and **Beta App Review Information** (your contact details). Sign-in information isn't needed because the app has no accounts.
+1. In **TestFlight > Test Information**, fill in the **Beta App Description**, **Feedback Email**, **Privacy Policy URL**, and **Beta App Review Information** (your contact details). The app signs players in anonymously.
 2. Under **External Testing**, click **+**, and create a group, such as `Friends`.
 3. In the group, add the build, answer **What to Test**, and click **Submit for Review**.
 4. After approval, add testers by email under **Testers**, or turn on **Public Link** and share the link.
@@ -151,14 +132,12 @@ Beta App Review checks location use. Make the Beta App Description explain the b
 
 Later builds of the same version usually skip review. A new version, such as `1.1.0`, needs review again.
 
-### Ship OTA updates to iPhone testers
+### Updates after the first upload
 
-Merged changes under `mobile/` publish themselves to the `preview` channel for both platforms ([deploy.md](deploy.md), "App updates"). For iOS, the pipeline publishes only for runtimes listed in `.github/app-runtimes.json`, so after the first TestFlight build reaches testers:
-
-1. Get the build's runtime version from `npx eas-cli build:list --platform ios` in `mobile/`.
-2. Put it in the `ios` list of `.github/app-runtimes.json` (it holds a placeholder until then) and merge that in a pull request.
-
-If the iOS fingerprint changes, for example after you add a native package, create and submit a new TestFlight build and add its runtime the same way.
+Deploy publishes compatible JavaScript and asset updates on the preview channel. The separate
+[TestFlight workflow](deploy.md#app-updates) builds and uploads new iOS runtimes and renews old builds.
+Check the Friends group after each upload and add the build for external review when needed.
+The public link belongs to the group, so testers can keep using it.
 
 ## Use development builds day to day
 
