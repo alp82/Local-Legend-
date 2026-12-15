@@ -9,10 +9,8 @@
 #   functions   → supabase/functions/<name>: deploys those Edge Functions with their config.toml settings
 #   painter     → supabase/legend-map-renderer: its tests and release (.github/workflows/legend-map-renderer.yml),
 #                 after the migrations, so a painter that needs one never goes live first
-#   app-check   → mobile/: is the app's runtime fingerprint one the testers' builds have
-#                 (.github/app-runtimes.json)? If not, it says a native build is needed and the update waits,
-#                 without failing the run or holding back the other parts
-#   app-update  → the over-the-air update on the preview channel, per platform. Never a store or EAS build.
+#   app-check   → compare the app with the latest Android release and registered TestFlight runtimes
+#   app-update  → distribute a signed Android preview if needed, then publish compatible preview updates
 #
 # Security: the repository is public.
 # - push to main only: no pull_request trigger, so no fork and no branch ever runs this file's jobs with secrets
@@ -230,7 +228,10 @@ jobs:
     permissions:
       contents: read
     outputs:
-      publish: ${{ steps.gate.outputs.publish }}
+      apk: ${{ steps.gate.outputs.apk }}
+      platforms: ${{ steps.gate.outputs.platforms }}
+      android: ${{ steps.fp.outputs.android }}
+      ios: ${{ steps.fp.outputs.ios }}
     defaults:
       run:
         working-directory: mobile
@@ -256,46 +257,42 @@ jobs:
             echo "$p: $fp"
             echo "$p=$fp" >> "$GITHUB_OUTPUT"
           done
-      - name: Gate (the testers' builds must have these runtimes)
+      - name: Plan preview distribution
         id: gate
         working-directory: .
         env:
+          GH_TOKEN: ${{ github.token }}
           ANDROID: ${{ steps.fp.outputs.android }}
           IOS: ${{ steps.fp.outputs.ios }}
         run: |
-          set +e
-          node .github/scripts/runtime-gate.mjs --android "$ANDROID" --ios "$IOS" > gate.txt
-          code=$?
-          set -e
-          cat gate.txt
-          if [ "$code" = 0 ]; then
-            echo "publish=true" >> "$GITHUB_OUTPUT"
-          elif [ "$code" = 2 ]; then
-            # no tester build has this runtime: not a failure of this run. The update waits (the app's base stays
-            # put) until a build with it is distributed and listed; database, functions and painter are unaffected.
-            echo "publish=false" >> "$GITHUB_OUTPUT"
-            echo "::warning title=App update waits for a native build::The app's runtime fingerprint matches no tester build. Nothing was published; see the job summary."
-            { echo "### App update not published: a native build is needed"; echo; sed 's/^/    /' gate.txt; echo
-              echo "Make and distribute a build, add its runtime to .github/app-runtimes.json, merge: the update then goes out (docs/deploy.md, App updates)."; } >> "$GITHUB_STEP_SUMMARY"
-          else
-            exit "$code" # the gate itself failed (bad fingerprint, malformed app-runtimes.json): never "waiting"
-          fi
+          set -o pipefail
+          RELEASES=$(gh release list --exclude-drafts --exclude-pre-releases --json isLatest,tagName)
+          export RELEASES
+          node .github/scripts/runtime-gate.mjs | tee -a "$GITHUB_OUTPUT"
+
+      - name: Report deferred TestFlight update
+        if: steps.gate.outputs.platforms == 'android'
+        run: echo "::warning::iOS runtime needs a TestFlight build. Android will continue."
 
   app-update:
     name: App update (over the air)
     needs: [plan, app-check]
-    if: ${{ !cancelled() && needs.app-check.result == 'success' && needs.app-check.outputs.publish == 'true' }}
+    if: ${{ !cancelled() && needs.app-check.result == 'success' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 120
     environment: legend-map-release
     permissions:
-      contents: read
+      contents: write # publish signed preview APKs
       actions: read # the guard
     defaults:
       run:
         working-directory: mobile
     env:
       EXPO_NO_DOTENV: "1"
+      ANDROID: ${{ needs.app-check.outputs.android }}
+      IOS: ${{ needs.app-check.outputs.ios }}
+      PLATFORMS: ${{ needs.app-check.outputs.platforms }}
+      APK: ${{ needs.app-check.outputs.apk }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -330,6 +327,11 @@ jobs:
           npx eas env:exec preview "$(cat ../.github/scripts/bundle-key-check.sh)" --non-interactive ||
             { echo "::error::a bundle lacks EXPO_PUBLIC_SUPABASE_KEY from EAS's preview environment, or it isn't a publishable key (see the line above)"; exit 1; }
           echo "both bundles: contain the preview environment's publishable key"
+      - name: Prepare and verify the signed Android preview
+        if: env.APK != 'reuse'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: bash ../.github/scripts/preview-apk.sh
       - name: Runtime once more, right before publishing (what eas update will publish under)
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -341,15 +343,24 @@ jobs:
             declare "fp_$p=$fp"
           done
           # shellcheck disable=SC2154 # set by declare
-          (cd .. && node .github/scripts/runtime-gate.mjs --android "$fp_android" --ios "$fp_ios") ||
+          [[ "$fp_android" == "$ANDROID" && "$fp_ios" == "$IOS" ]] ||
             { echo "::error::the runtime changed between the check and the publish: not publishing"; exit 1; }
+      - name: Publish the verified APK and runtime together
+        if: env.APK != 'reuse'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="android-$ANDROID-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          gh release create "$tag" --target "$GITHUB_SHA" --latest --title "Android preview · $GITHUB_RUN_NUMBER" \
+            --notes "Install Local-Legend.apk over the previous preview. Compatible updates arrive over the air." \
+            "$RUNNER_TEMP/preview/Local-Legend.apk" "$RUNNER_TEMP/preview/runtime.txt"
       - name: Publish that bundle to the preview channel, one platform at a time
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           SUBJECT: ${{ github.event.head_commit.message }}
         run: |
           message="$(printf '%s' "$SUBJECT" | head -1 | cut -c1-120) (${GITHUB_SHA:0:7})"
-          for p in android ios; do
+          for p in $PLATFORMS; do
             npx eas update --skip-bundler --input-dir dist --channel preview --environment preview --platform "$p" \
               --message "$message" --non-interactive
           done

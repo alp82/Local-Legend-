@@ -13,8 +13,8 @@ part was last deployed, in this order, and a failed step stops the ones after it
 | Database migrations | `supabase/migrations/` | A dry run against the hosted project, then `supabase db push`. |
 | Edge Functions | `supabase/functions/<name>/`, or `_shared/` or `supabase/config.toml` (then all) | Deploys those functions with their `config.toml` settings. |
 | Painter | `supabase/legend-map-renderer/`, its workflow | Its tests, then its release ([legend-map-deploy.md](legend-map-deploy.md), "Releases"). |
-| App update check | `mobile/` | Can the testers' builds run this app? If not: "a native build is needed", and the update waits. |
-| App update | (when the check says yes) | An over-the-air update on the `preview` channel, per platform. |
+| App update check | `mobile/` or `.github/app-runtimes.json` | Compare the fingerprints with the latest Android release and known iOS runtimes. |
+| App update | after the runtime check | Publish a signed APK if needed and send compatible preview updates over the air. |
 
 Anything else (documentation, prototypes) deploys nothing.
 
@@ -31,7 +31,7 @@ The `main` ruleset requires these checks to pass, on a branch that's up to date 
   state) and **Golden tiles**. They're skipped, which counts as passed, when nothing they cover changed.
 
 **App update possible** shows whether an app change can go out over the air; it isn't required, because a
-native change is allowed (its update waits for the build).
+native change is allowed and can trigger an Android build after merge.
 
 **What the required checks can't prevent:** they run from the pull request's own copy of the workflow files,
 so a pull request could edit a check (for example the job that skips the renderer checks) to pass. A
@@ -83,7 +83,7 @@ All in the `legend-map-release` environment (**Settings > Environments**), usabl
 | Secret | Used by | What it needs |
 | --- | --- | --- |
 | `SUPABASE_ACCESS_TOKEN` | Migrations, Edge Functions | A Supabase access token that can manage the project: the Management API, and a short-lived database login the CLI opens for `db push` (so no database password is stored). |
-| `EXPO_TOKEN` | App update | An Expo access token that can publish updates for `@alperortac/local-legend` and read its `preview` environment variables. |
+| `EXPO_TOKEN` | App update | An Expo access token that can build Android previews and publish updates for `@alperortac/local-legend` and read its `preview` environment variables. |
 | `LEGEND_MAP_PACKAGES_TOKEN`, `LEGEND_MAP_DEPLOY_KEY` | Painter | See [legend-map-deploy.md](legend-map-deploy.md). |
 
 The environment was the painter's first and now holds every deploy credential of the app: one place to
@@ -189,33 +189,25 @@ digest.
 
 An over-the-air update only reaches phones whose installed build has the same **runtime version**. For this
 app that's its fingerprint (`runtimeVersion` policy `fingerprint` in `mobile/app.json`): it changes whenever
-native code or native configuration changes. So:
+native code or native configuration changes.
 
-1. **App update check** computes the fingerprint for Android and iOS the way `eas update` does
-   (`eas fingerprint:generate --environment preview`) and compares both with `.github/app-runtimes.json`, the
-   runtimes of the builds testers have.
-2. If either isn't listed, nothing is published. The run stays green, with a warning and a job summary that
-   say a native build is needed; the app's "last deployed" stays put, so the update goes out with the merge
-   that lists the new build. Database, functions and painter carry on regardless. It never starts a store or
-   EAS build. Only "no matching runtime" takes this path: a broken check (a fingerprint that couldn't be
-   computed, a malformed `app-runtimes.json`) fails the job.
-3. If both are listed, **App update** exports the bundle once with EAS's `preview` environment (which holds
-   the app's Supabase settings), checks that both platforms' bundles contain the hosted project's address (a
-   missing variable would export as undefined and break the app) and the preview environment's publishable
-   key (compared without printing it), computes the runtime once more and checks it against
-   `app-runtimes.json`, and publishes exactly that bundle to the
-   `preview` channel, one platform at a time (the combined export fails on the web build), with the commit's
-   subject as its message.
-
-The pull request shows the expected result (**App update possible**). It computes the fingerprint without
-the Expo token (`expo-updates fingerprint:generate`); for this app, whose configuration is a static
-`app.json`, both ways give the same hashes.
-
-**After a native change:** make and distribute the new build ([test-distribution.md](test-distribution.md)),
-add its runtime to `.github/app-runtimes.json` in a pull request (and remove runtimes no tester has any
-more), and merge it: the waiting update goes out. Get a build's runtime from `npx eas-cli build:list` (its
-runtime version) or `npx eas fingerprint:generate --platform <android|ios> --environment preview` on the
-commit it was built from.
+1. App checks estimates the release plan on pull requests. Deploy recomputes both fingerprints with the
+   EAS preview environment on main, exports the bundles, checks the Supabase host and publishable key,
+   and verifies the fingerprints again before publication.
+2. The latest public GitHub Release registers the Android runtime in its tag
+   (`android-<fingerprint>-<run>-<attempt>`). Reserve the latest release for Android previews.
+   The first deployment reuses the signed December 12 APK if compatible and still available.
+   Later merges with the same fingerprint only publish OTA updates.
+3. A changed Android runtime triggers an EAS preview build using the existing signing credentials.
+   This consumes build quota and can hold the deploy queue for up to two hours. The workflow checks
+   the commit, project, package, channel, runtime and signing certificate before releasing the APK
+   together with `runtime.txt`. A failed verification leaves the previous download intact.
+   Re-run the newest Deploy after fixing a failure. A retry before release can consume another build.
+4. Android preview clients check the published runtime at launch and on foregrounding at most every
+   15 minutes. A different runtime offers the [latest APK](https://github.com/alp82/Local-Legend-/releases/latest/download/Local-Legend.apk).
+   Android asks the tester to confirm installation. The app keeps working offline.
+5. The iOS OTA runs only when the fingerprint is listed in `.github/app-runtimes.json`. To enable a
+   new runtime, distribute a TestFlight build and merge its fingerprint there. Android proceeds independently.
 
 **See what's live:** `npx eas update:list --branch preview` in `mobile/`, or the project's **Updates** page on
 expo.dev. Each platform has its own update group. The Debug screen on a phone shows its update ID and
@@ -237,6 +229,6 @@ doesn't bring it back.
 ## What deployed
 
 - **Actions > Deploy:** one run per merge. **Plan** prints each part's last deploy and what it found to
-  deploy; each later job is skipped (nothing to do), green (deployed) or red (stopped there). A waiting app
-  update shows as a warning with a summary.
+  deploy; each later job is skipped (nothing to do), green (deployed) or red (stopped there). A deferred iOS
+  update shows as a warning.
 - **Settings > Environments > legend-map-release:** every job that used it, with its run.

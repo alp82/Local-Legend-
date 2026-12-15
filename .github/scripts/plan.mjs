@@ -99,7 +99,7 @@ export function functionsPlan(changes, allFunctions) {
 
 export const touches = (changes, test) => changes.some((c) => [c.path, c.from].filter(Boolean).some(test));
 export const isPainter = (p) => p.startsWith('supabase/legend-map-renderer/') || p === '.github/workflows/legend-map-renderer.yml';
-export const isApp = (p) => p.startsWith('mobile/');
+export const isApp = (p) => p.startsWith('mobile/') || p === '.github/app-runtimes.json';
 
 function main() {
   const { values: a } = parseArgs({
