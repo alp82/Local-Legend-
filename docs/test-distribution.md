@@ -1,5 +1,7 @@
 # Test distribution runbook
 
+**Android testers** can bookmark the [latest preview APK](https://github.com/alp82/Local-Legend-/releases/latest/download/Local-Legend.apk). Open the downloaded file and install over the existing app. The November preview needs this step once. On the December 12 preview, use **Debug → Check for update** to get the banner. Future native changes offer **Update now** in the app. Regular changes arrive over the air.
+
 This runbook covers the steps only you can perform to get Local Legend onto your Android phone and iPhone, and to confirm that over-the-air (OTA) updates reach both. It accompanies step 1 of [the implementation plan](../IMPLEMENTATION_PLAN.md).
 
 > **Status (November 15, 2026):** iPhone testers use TestFlight, because ad hoc builds need a registered iPhone and none is available. See [Distribute to iPhone testers with TestFlight](#distribute-to-iphone-testers-with-testflight). The ad hoc iOS sections apply only if you later register your own iPhone. The first Android preview build is `ded52601-f64e-40fe-98ae-94eeb1165ad0`.
@@ -17,7 +19,7 @@ Run every command from `mobile/`. The Expo account is `alperortac`, and `eas-cli
   - `production`: channel `production`.
 - Submit profiles in `eas.json`: `testflight` (Apple team and bundle identifier set; the App Store Connect app ID is resolved at submit time) and `production`.
 - The runtime version policy is `fingerprint`. JavaScript and asset changes ship OTA. Changes to native dependencies, config plugins, or permissions change the fingerprint and need a new build.
-- The home screen shows the `BUILD_MARKER` constant, the `expo-updates` update ID, channel, runtime version, whether the running bundle is embedded or OTA, and a **Check for update** button.
+- The Debug screen shows the `BUILD_MARKER` constant, the `expo-updates` update ID, channel, runtime version, whether the running bundle is embedded or OTA, and a **Check for update** button.
 
 ## Before you begin
 
@@ -39,7 +41,7 @@ npx eas-cli@latest build:resign --platform ios --target-profile preview
 
 Run iOS builds interactively and sign in with your Apple account when prompted, so EAS can update the ad hoc provisioning profile with the new device.
 
-## Build and install preview builds
+## Manual fallback for preview builds
 
 Preview builds are standalone. They don't need a development server, so they're what you use to test OTA updates.
 
@@ -151,7 +153,7 @@ Later builds of the same version usually skip review. A new version, such as `1.
 
 ### Ship OTA updates to iPhone testers
 
-Merged changes under `mobile/` publish themselves to the `preview` channel for both platforms ([deploy.md](deploy.md), "App updates"). The pipeline publishes only for runtimes listed in `.github/app-runtimes.json`, so after the first TestFlight build reaches testers:
+Merged changes under `mobile/` publish themselves to the `preview` channel for both platforms ([deploy.md](deploy.md), "App updates"). For iOS, the pipeline publishes only for runtimes listed in `.github/app-runtimes.json`, so after the first TestFlight build reaches testers:
 
 1. Get the build's runtime version from `npx eas-cli build:list --platform ios` in `mobile/`.
 2. Put it in the `ios` list of `.github/app-runtimes.json` (it holds a placeholder until then) and merge that in a pull request.

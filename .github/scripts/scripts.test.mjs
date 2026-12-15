@@ -11,7 +11,7 @@ import { ANCHOR, bases, JOBS, newerAttempts, upToDate } from './deployed.mjs';
 import { dryRunMigrations } from './dry-run-migrations.mjs';
 import { appliedAmong } from './never-applied.mjs';
 import { functionsPlan, isApp, isPainter, LOCK_TIMEOUT, migrationPlan, parseNameStatus, touches } from './plan.mjs';
-import { gate, NO_MATCH, parseRuntimes } from './runtime-gate.mjs';
+import { artifact, plan as previewPlan } from './runtime-gate.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const A = 'a'.repeat(40);
@@ -44,35 +44,34 @@ function runPlan(dir, args) {
 }
 const allBases = (head, base, before = base) => ({ head, before, 'migrations-base': base, 'functions-base': base, 'painter-base': base, 'app-base': base });
 
-test('the gate publishes only when both platforms match a tester build', () => {
-  const installed = { android: [A], ios: [B] };
-  assert.equal(gate({ android: A, ios: B }, installed).ok, true);
-  const native = gate({ android: 'c'.repeat(40), ios: B }, installed);
-  assert.equal(native.ok, false);
-  assert.match(native.lines[0], /android: c{40} matches no tester build .* make and distribute a new build first/);
-  assert.throws(() => gate({ android: A, ios: '' }, installed), /ios: no valid fingerprint/, 'a missing fingerprint is an error, not "waiting"');
-  assert.equal(gate({ android: A, ios: B }, { android: [A] }).ok, false, 'a platform with no recorded build never publishes');
-  assert.throws(() => parseRuntimes('{"android": ["x"], "ios": []}'), /"android" must be a list of 40-hex/);
-  assert.throws(() => parseRuntimes('not json'));
-  assert.deepEqual(parseRuntimes(readFileSync(join(here, '../app-runtimes.json'), 'utf8')).android.length, 1);
+test('Android seeds once, reuses the latest APK and rebuilds on native changes independently of iOS', () => {
+  const seed = '62aa67abe5ff5a84d00fe2344f30dfe305aa4e7b';
+  const releases = [{ isLatest: true, tagName: 'android-' + A + '-456-1' }];
+  const installed = { ios: [B] };
+  assert.equal(previewPlan(seed, B, installed, [], Date.parse('2026-12-14')).apk, 'seed');
+  assert.equal(previewPlan(seed, B, installed, [], Date.parse('2026-12-27')).apk, 'build');
+  assert.equal(previewPlan(A, B, installed, []).apk, 'build');
+  assert.deepEqual(previewPlan(A, B, installed, releases), { apk: 'reuse', platforms: 'android ios' });
+  assert.deepEqual(previewPlan(B, A, installed, releases), { apk: 'build', platforms: 'android' });
+  assert.throws(() => previewPlan('', A, installed, releases));
+  assert.throws(() => previewPlan(A, B, { ios: ['invalid'] }, releases));
+  assert.throws(() => previewPlan(A, B, installed, [{ isLatest: true, tagName: 'unknown' }]));
+  assert.ok(isApp('.github/app-runtimes.json'));
 });
 
-test('the gate\'s exit codes: 0 publish, 2 waiting for a native build, 1 broken', () => {
-  const run = (args, runtimes) => {
-    const f = join(mkdtempSync(join(tmpdir(), 'gate-')), 'r.json');
-    writeFileSync(f, runtimes);
-    try {
-      execFileSync('node', [join(here, 'runtime-gate.mjs'), ...args, '--runtimes', f], { stdio: 'pipe' });
-      return 0;
-    } catch (e) {
-      return e.status;
-    }
+test('only the finished preview APK for this commit and runtime can ship', () => {
+  const build = {
+    app: { id: '8ba8847f-4b63-4d48-9570-d0be473a03fb' }, appIdentifier: 'com.alperortac.locallegend',
+    status: 'FINISHED', platform: 'ANDROID', distribution: 'INTERNAL', buildProfile: 'preview',
+    updateChannel: { name: 'preview' }, runtime: { version: A }, gitCommitHash: B,
+    artifacts: { applicationArchiveUrl: 'https://expo.dev/artifacts/eas/test.apk' },
   };
-  const good = JSON.stringify({ android: [A], ios: [B] });
-  assert.equal(run(['--android', A, '--ios', B], good), 0);
-  assert.equal(run(['--android', 'c'.repeat(40), '--ios', B], good), NO_MATCH);
-  assert.equal(run(['--android', A, '--ios', ''], good), 1, 'an empty fingerprint');
-  assert.equal(run(['--android', A, '--ios', B], '{"android": ['), 1, 'a malformed app-runtimes.json');
+  assert.equal(artifact(build, A, B), build.artifacts.applicationArchiveUrl);
+  for (const change of [{ status: 'ERRORED' }, { platform: 'IOS' }, { updateChannel: null },
+    { gitCommitHash: A }, { runtime: { version: B } }, { buildProfile: 'production' },
+    { artifacts: { applicationArchiveUrl: 'https://example.com/other.apk' } }]) {
+    assert.throws(() => artifact({ ...build, ...change }, A, B));
+  }
 });
 
 test('lock_timeout must be set for the session by a statement, not in a comment and not "set local"', () => {
