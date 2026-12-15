@@ -45,6 +45,38 @@ fair:
 The invite screen says this in one line before you share: "Friends see the
 outline of your land, updated once a day."
 
+## The kingdom card
+
+An invite is easier to say yes to with a picture. The kingdom card is that
+picture: the player's kingdom drawn so it shows off the kingdom without
+giving away where it is.
+
+- **What's on it:** the outline of the player's land in ink on parchment,
+  filled in their gold, with the castle in the middle of their biggest area.
+  Below it: the Ruler name, Ruler level, Keep level, land area, and "Join my
+  kingdom" with the invite code in large letters.
+- **What's not on it:** no streets, no village or place names, no painted map,
+  no scale bar, no coordinates. A shape alone can't be found on a map, so the
+  card can travel further than a friend's map does.
+- **Where it's used:**
+  - **Shared from the phone** with the invite (step 6). Android can't send text
+    along with a shared image, which is why the code is printed on the card.
+  - **As the preview under an invite link** in chat apps (step 7).
+- **Made on the server, once a day.** The outline and castle come from
+  the daily snapshot (`kingdom_snapshots`, step 2), so the card shows exactly
+  what friends see, blurred the same way. PostGIS turns the outline into SVG
+  (`ST_AsSVG`). A new Edge Function, `kingdom-card`, fills it into an SVG
+  template and turns that into a 1200 × 630 PNG, the size chat apps use for
+  link previews. It does that with resvg compiled to WebAssembly.
+- **Stored in Storage**, in a public `kingdom-cards` bucket, as
+  `<invite code>/<game day>.png`. The function renders a card the first time
+  it's asked for that day and serves the stored one after that. Resetting the
+  invite code retires the old cards with it.
+- **"Hide my kingdom" applies here too:** with it on, the card shows the
+  Ruler name and the invite but no shape.
+- **Later:** the Legend map painter could paint a fancier card in the map's
+  own style, once the plain version works.
+
 ## Data model
 
 New migration, `supabase/migrations/*_friends.sql`, with tests in
@@ -149,6 +181,12 @@ colors.
   does nothing.
 - **Typing a code:** an "Enter a friend's code" field in the Friends section,
   for when the link doesn't open the app.
+- **Sharing the card** (step 6): "Invite a friend" downloads today's kingdom
+  card and shares it as an image. `Share.share()` can't share files on Android,
+  so this needs `expo-sharing` or a library that sends an image and text
+  together. Either one is native code, so it needs a new app build
+  ([test-distribution.md](test-distribution.md)). The invite screen shows the
+  card before it's sent.
 
 New file: `mobile/src/lib/friendsApi.ts`, the contract for the functions
 above, in the style of `kingdomApi.ts`.
@@ -180,7 +218,8 @@ kingdom" switch and "Reset my invite code".
 ### Analytics
 
 Add to `docs/analytics.md` and `analyticsApi.ts`: `invite_shared`,
-`invite_opened`, `invite_accepted`, `friend_removed`, `friend_castle_tapped`.
+`invite_opened`, `invite_accepted`, `friend_removed`, `friend_castle_tapped`,
+and `invite_shared` with `card: true` once the card is shared.
 `invite_accepted` with the inviter's id tells you how many players arrive
 through invites.
 
@@ -202,14 +241,27 @@ through invites.
    their color, and a walk shows up for them the next game day, not before.
 5. **Friends list management.** Remove, "Hide my kingdom", reset code.
    Check: removing a friend takes their land off both maps on the next load.
-6. **Links for people without the app** (later, once the app is in the
-   stores). A `locallegend://` link only works when the app is installed. Add
-   a small web page at a domain you own, such as
-   `https://locallegend.app/friend/K7QM4XRP`, that opens the app when it's
-   installed (Android App Links and iOS Universal Links) and sends people to
-   the store otherwise. Supabase Edge Functions can't serve HTML pages on the
-   default domain, so host this page on a static host (GitHub Pages, Netlify
-   or Cloudflare Pages). Until then, testers get the code in the message.
+6. **The kingdom card.** The `kingdom-card` Edge Function and the
+   `kingdom-cards` bucket on the server. In the app, the card preview and
+   sharing it as an image, in a new app build. Check: the card's shape
+   matches the friend's view of the kingdom, it has no street or place names,
+   a second request the same day serves the stored card, and "Hide my
+   kingdom" leaves the shape off.
+7. **Links with previews, for people without the app** (later, once the app
+   is in the stores). A `locallegend://` link only works when the app is
+   installed, and chat apps show no preview for it. Add a web page at a
+   domain you own, such as `https://locallegend.app/friend/K7QM4XRP`:
+   - It opens the app when it's installed (Android App Links and iOS
+     Universal Links), and sends people to the store otherwise.
+   - Its Open Graph tags (`og:title`, `og:description`, `og:image` pointing
+     at the kingdom card) make chat apps show the card and "Join my kingdom
+     in Local Legend" under the link.
+   - Chat apps read those tags without running scripts, so each invite's page
+     has to be built on the server. A static host can't do that. A small
+     function on Cloudflare Workers or Netlify Functions can, with free
+     plans that cover this. Supabase Edge Functions can't serve web pages on
+     Supabase's own domain, but they can serve the card image.
+   - Until then, testers get the code in the message and on the card.
 
 ## Risks and open questions
 
@@ -221,6 +273,14 @@ through invites.
   simplification shrinks it a lot. Measure the payload with the fake realm
   (`fakeTerritory.ts`) before step 4, and cap the vertex count per friend if
   needed.
+- **Cards reach strangers.** A link preview shows to everyone in a group
+  chat, and to anyone the link is forwarded to. That's why the card has no
+  map under the shape. A very distinctive shape could still be recognized by
+  someone who knows the area well. The invite screen says what the card
+  shows before it's sent.
+- **Card rendering cost.** One card a day per player who shares, made only
+  when asked for. Check resvg's time and memory per card in the Edge Function
+  before step 6 ships.
 - **Friends far away.** A friend in another city is off-screen. Later, the
   card list could offer "fly to their castle".
 - **Painted map.** The Legend map renderer paints only the player's own
