@@ -1,16 +1,21 @@
 // The bottom tab bar, in the game's navy and gold (components/theme.ts), with the design
 // document's tabs: Map, Kingdom, Army (see docs/art.md for why not Battle and Store; the
 // Chronicle joins them once it exists). Tab screens stay mounted when you switch, so the map
-// keeps its state. A new player picks a hero and names their Ruler first: the hero picker
-// covers the tabs until they do.
+// keeps its state. A new player sees the welcome pages, then picks a hero and names their Ruler:
+// both cover the tabs until they're done. Then the first steps (components/tutorial-bar.tsx) sit
+// just above the tab bar until they're done or skipped (docs/tutorial.md).
 
 import { TabList, TabSlot, TabTrigger, type TabTriggerSlotProps, Tabs } from 'expo-router/ui';
+import { useState } from 'react';
 import { Image, type ImageSourcePropType, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HeroPicker } from '@/components/hero-picker';
 import { UI } from '@/components/theme';
+import { TutorialBar } from '@/components/tutorial-bar';
+import { Welcome } from '@/components/welcome';
 import { useRuler } from '@/hooks/use-ruler';
+import { setWelcomeSeen, startTutorial, welcomeSeen } from '@/hooks/use-tutorial';
 
 const ICONS = {
   map: require('@/assets/ui/tab-map.png'),
@@ -38,10 +43,12 @@ function TabButton({ icon, label, isFocused, ...props }: TabButtonProps) {
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
   const { ruler } = useRuler();
+  const [welcomed, setWelcomed] = useState(welcomeSeen);
   return (
     <View style={styles.root}>
       <Tabs style={styles.root}>
         <TabSlot />
+        {ruler !== null && <TutorialBar />}
         <TabList asChild>
           {/* TabList's asChild child must get one style object, not an array. */}
           <View style={StyleSheet.flatten([styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }])}>
@@ -60,7 +67,17 @@ export default function TabsLayout() {
       {/* null: loaded, and no hero yet. undefined (loading, or offline) leaves the game playable. */}
       {ruler === null && (
         <View style={StyleSheet.absoluteFill}>
-          <HeroPicker onDone={() => {}} />
+          {welcomed ? (
+            <HeroPicker onDone={() => {}} />
+          ) : (
+            <Welcome
+              onDone={() => {
+                setWelcomeSeen();
+                startTutorial();
+                setWelcomed(true);
+              }}
+            />
+          )}
         </View>
       )}
     </View>

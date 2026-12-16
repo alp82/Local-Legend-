@@ -1,17 +1,20 @@
 // The Army tab: your unit cards, and your garrison's power against this Sunday's surge. Each
 // card shows the tier the unit recruits at, and its footer says whether you can recruit or upgrade
 // the unit and, if not, what unlocks it. Tapping a card opens the unit's screen with recruiting and
-// upgrading (components/unit-screen.tsx), the same view its building opens.
+// upgrading (components/unit-screen.tsx), the same view its building opens. During the first
+// steps (docs/tutorial.md), the Pikeman card is pointed at until the first recruits.
 
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GameHud } from '@/components/game-hud';
+import { TapHint } from '@/components/tap-hint';
 import { FONT, UI } from '@/components/theme';
 import { type CardFooter, UnitCard } from '@/components/unit-card';
 import { UnitScreen } from '@/components/unit-screen';
 import { useKingdom } from '@/hooks/use-kingdom';
+import { useReportTutorial, useTutorialStep } from '@/hooks/use-tutorial';
 import { unitCount, unitsText } from '@/lib/army';
 import { type KingdomState, recruitUnits, upgradeUnits } from '@/lib/kingdomApi';
 import type { UnitId } from '@/lib/rules.generated';
@@ -38,6 +41,9 @@ export default function ArmyScreen() {
   const [open, setOpen] = useState<UnitId | null>(null);
   const { width } = useWindowDimensions();
   const cardW = (width - 12 * 2 - 12) / 2;
+  const step = useTutorialStep();
+  const soldiers = state ? unitCount(state.kingdom.garrison) + unitCount(state.army?.away ?? {}) : 0;
+  useReportTutorial(state ? { buildings: state.kingdom.buildings, soldiers } : null, state ? `${state.kingdom.buildings.barracks}-${state.kingdom.buildings.walls}-${soldiers}` : '');
 
   if (!state) {
     return (
@@ -80,6 +86,7 @@ export default function ArmyScreen() {
                 onPress={() => setOpen(id)}
                 style={({ pressed }) => [pressed && styles.pressed]}>
                 <UnitCard unit={id} tier={tier} owned={garrisonOf(id, k)} footer={footerFor(id, tier, k)} width={cardW} />
+                {step?.id === 'recruit' && id === 'pikeman' && <TapHint text="Recruit here" style={styles.pointer} />}
               </Pressable>
             );
           })}
@@ -118,4 +125,6 @@ const styles = StyleSheet.create({
   away: { color: UI.gold, fontSize: 13, fontWeight: '700', textAlign: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   pressed: { opacity: 0.8 },
+  // Over the top of the card, where the art is, so it never covers the footer.
+  pointer: { position: 'absolute', top: 10, left: 0, right: 0 },
 });

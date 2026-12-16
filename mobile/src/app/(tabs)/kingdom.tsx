@@ -3,11 +3,15 @@
 // Tapping one opens its card (components/building-card.tsx): what it does, Lv. N → Lv. N+1,
 // the cost, and Build or Upgrade. The Barracks' card recruits Pikemen. Two pills under the top
 // bar give the day's construction and the Mist's forecast, which opens the weekly Mist surge.
+// A building's first level is followed by a card on what it lets the player do now
+// (components/building-unlock-card.tsx). During the first steps (docs/tutorial.md), the scene
+// points at the building to build.
 
 import { type ReactNode, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Image, type ImageSourcePropType, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { BuildingUnlockCard } from '@/components/building-unlock-card';
 import { type CombatRow, CombatBuildingScreen, type CombatStat, SCREEN_ICONS } from '@/components/combat-building-screen';
 import { GameHud } from '@/components/game-hud';
 import { BUILDING_ART, KingdomScene } from '@/components/kingdom-scene';
@@ -18,7 +22,10 @@ import { PLAIN_GLYPH } from '@/components/unit-card';
 import { UnitScreen } from '@/components/unit-screen';
 import { useKingdom } from '@/hooks/use-kingdom';
 import { useNews } from '@/hooks/use-news';
+import { useReportTutorial, useTutorialStep } from '@/hooks/use-tutorial';
 import { usePowers } from '@/hooks/use-powers';
+import { unitCount } from '@/lib/army';
+import { buildingUnlock } from '@/lib/buildingUnlocks';
 import { offerTitle, rewardText } from '@/lib/detours';
 import { celebrate, tap } from '@/lib/feedback';
 import { timeOf } from '@/lib/format';
@@ -573,7 +580,18 @@ export default function KingdomScreen() {
   }
   const [notice, setNotice] = useState<string | null>(null);
   const [open, setOpen] = useState<BuildingId | 'mist' | null>(null);
+  /** A building whose first level was just built: its card says what it opens. */
+  const [unlocked, setUnlocked] = useState<BuildingId | null>(null);
   const [topHeight, setTopHeight] = useState(0);
+
+  // The first steps: what this screen shows done, and the building to point at.
+  const step = useTutorialStep();
+  const soldiers = state ? unitCount(state.kingdom.garrison) + unitCount(state.army?.away ?? {}) : 0;
+  useReportTutorial(
+    state ? { buildings: state.kingdom.buildings, soldiers } : null,
+    state ? `${state.kingdom.buildings.barracks}-${state.kingdom.buildings.walls}-${soldiers}` : '',
+  );
+  const pointAt: BuildingId | null = step?.id === 'barracks' ? 'barracks' : step?.id === 'walls' ? 'walls' : null;
   const { width } = useWindowDimensions();
   // Push the scene down just enough that the top bar and pills cover only sky, never the Keep.
   const sceneOffset = Math.max(0, topHeight - SKY_ABOVE_KEEP * (width / SCENE.width));
@@ -605,6 +623,8 @@ export default function KingdomScreen() {
     setNotice(buildOutcome(r));
     // Close on success so the new building appears in the scene.
     if (r.ok) setOpen(null);
+    // A first level says what it opens, once the building's card has gone (one modal at a time).
+    if (r.ok && level === 1 && buildingUnlock(building)) setTimeout(() => setUnlocked(building), 450);
   }
 
   async function recruit(unit: RecruitableUnit, count: number, tier: Tier): Promise<string | null> {
@@ -735,7 +755,7 @@ export default function KingdomScreen() {
           style={{ position: 'absolute', left: 0, top: sceneOffset - SKY_HEIGHT * (width / SCENE.width), width, height: SKY_HEIGHT * (width / SCENE.width) }}
           accessibilityIgnoresInvertColors
         />
-        <KingdomScene states={states} onSpotPress={setOpen} />
+        <KingdomScene states={states} onSpotPress={setOpen} pointAt={open === null ? pointAt : null} />
       </ScrollView>
 
       <SafeAreaView
@@ -789,6 +809,18 @@ export default function KingdomScreen() {
       )}
       {/* A scout back while no building is open; on the Watchtower's screen it shows there instead. */}
       {scoutBack && open === null && <ScoutReportPopup mission={scoutBack} onClose={scoutSeen} />}
+      {unlocked && open === null && !scoutBack && (
+        <BuildingUnlockCard
+          building={unlocked}
+          art={unlocked === 'walls' ? WALLS_GATE : BUILDING_ART[unlocked]?.[1]}
+          onClose={() => setUnlocked(null)}
+          onAction={() => {
+            setUnlocked(null);
+            // One modal at a time: the building's own card opens once this one has gone.
+            setTimeout(() => setOpen(unlocked === 'walls' ? 'mist' : unlocked), 350);
+          }}
+        />
+      )}
     </View>
   );
 }

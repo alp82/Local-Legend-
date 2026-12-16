@@ -40,6 +40,7 @@ import { FONT, RADIUS, UI } from '@/components/theme';
 import { useDetours } from '@/hooks/use-detours';
 import { useEconomy } from '@/hooks/use-economy';
 import { useHome } from '@/hooks/use-home';
+import { useReportTutorial, useTutorialAsk, useTutorialStep } from '@/hooks/use-tutorial';
 import { useLegendMap } from '@/hooks/use-legend-map';
 import { useFollowCamera } from '@/hooks/use-follow-camera';
 import { useNews } from '@/hooks/use-news';
@@ -244,6 +245,19 @@ export default function MapScreen() {
   const [magic, setMagic] = useState<MapPower | null>(null);
   // The walk bar at the bottom: closed, or open on today's walk, detours, lairs and actions.
   const [barOpen, setBarOpen] = useState(false);
+
+  // The first steps (docs/tutorial.md): the map ticks off the first land and the first raid,
+  // points at the shoe, and opens the lairs when the step's button asks.
+  const tutorialStep = useTutorialStep();
+  const hasLand = !fakeOn && (territory?.totalCells ?? 0) > 0;
+  const raided = !!army && (army.march?.kind === 'camp' || army.camps.some((c) => c.defeated));
+  useReportTutorial({ hasLand, raided }, `${hasLand}-${raided}`);
+  useTutorialAsk('map', () => {
+    setSelected(null);
+    setSelectedOffer(null);
+    setSelectedCamp(null);
+    setBarOpen(true);
+  });
 
   const gridOn = debug.alignmentGrid && !!view && view.zoom >= GRID_MIN_ZOOM;
   const gridBounds = gridOn ? view.bounds.map((v) => v.toFixed(6)).join(',') : null;
@@ -826,6 +840,7 @@ export default function MapScreen() {
               setSelectedCamp(id);
             }}
             actions={walkActions}
+            pointShoe={tutorialStep?.id === 'walk'}
           />
         </View>
       </SafeAreaView>

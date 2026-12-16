@@ -6,6 +6,7 @@ import { Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Te
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PlayerSection } from '@/components/player-section';
+import { startTutorial } from '@/hooks/use-tutorial';
 import { onQueueEvent } from '@/lib/db';
 import { COMPASS_SIZE, HERO_SIZE, setDebugSetting, useDebugSettings, type DebugToggle } from '@/lib/debugSettings';
 import { batchLog, getDiagnostics, sessionLog } from '@/lib/diagnostics';
@@ -233,6 +234,20 @@ export default function DebugScreen() {
         {stepper('heroSize', 'Hero', HERO_SIZE)}
         {stepper('compassSize', 'Compass circle', COMPASS_SIZE)}
         {toggle('gpsDot', 'Show the GPS dot', "The phone's own blue location dot under the hero, to compare where each one is.")}
+
+        <Text style={[styles.heading, text]}>First steps</Text>
+        <Text style={[styles.status, muted]}>
+          Starts the five first steps again, as after the welcome pages. Steps already done tick off at once. The welcome pages themselves are on the Ruler screen, under How to play.
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            startTutorial();
+            setStatus('First steps started: see the bar above the tabs.');
+          }}
+          style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}>
+          <Text style={styles.buttonText}>Restart the first steps</Text>
+        </Pressable>
 
         <Text style={[styles.heading, text]}>Build</Text>
         {table(rows)}
