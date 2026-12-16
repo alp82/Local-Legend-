@@ -24,6 +24,7 @@ import {
   type MonsterId,
   MONSTERS,
   previewLair,
+  renownBonus,
   unitCount,
   type Units,
   unitsText,
@@ -98,8 +99,15 @@ export function CampCard({
   const outcome = sending ? (known ? outcomeText(outlook[0], ledOutlook[0]) : outlookText(outlook, ledOutlook)) : null;
   const good = sending && (known ? outlook[0].won : safe);
 
+  // Renown: this lair's, and whether a win still raises it (docs/camps.md, "Renown").
+  const renown = camp.renown ?? 0;
+  const renownShare = renownBonus(renown, army.rules.renownStep);
+  const tierRenown = army.rules.renown?.[String(camp.tier) as '1' | '2' | '3'] ?? renown;
+  const atCap = army.rules.renownMax !== undefined && tierRenown >= army.rules.renownMax;
+
   let status: string | null = null;
-  if (camp.defeated) status = trapped ? 'The trap is sprung. A new lair appears tomorrow.' : '✓ Defeated. A new lair appears tomorrow.';
+  if (camp.defeated && trapped) status = 'The trap is sprung. A new lair appears tomorrow.';
+  else if (camp.defeated) status = atCap ? '✓ Defeated. A new lair appears tomorrow.' : '✓ Defeated. Your renown grows: tomorrow’s lair is stronger, and richer.';
   else if (camp.targeted) status = 'Your army is on its way to this camp.';
   else if (out) status = 'Your army is out. Send it here when it’s home.';
   else if (available.length === 0) status = 'Your garrison is empty. Recruit units first.';
@@ -150,6 +158,9 @@ export function CampCard({
               <Image source={LAIR_ART.defense} style={styles.defenseIcon} />
               <Text style={styles.defenseValue}>{defense}</Text>
             </View>
+            {renown > 0 && (
+              <Text style={styles.renown}>{`Renown ${renown}: ${renownShare}% stronger and richer, for the lairs you’ve beaten.`}</Text>
+            )}
 
             {/* What an unseen lair could hide stays under the hood: it shapes the Defense range and the odds, not a list. */}
             {known && (
@@ -303,6 +314,7 @@ const styles = StyleSheet.create({
   defense: { flexDirection: 'row', alignSelf: 'center', alignItems: 'center', gap: 10, marginTop: 6 },
   defenseIcon: { width: 44, height: 44 },
   defenseValue: { color: CREAM, fontFamily: FONT.title, fontSize: 40, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  renown: { color: UI.goldText, fontSize: 13, fontWeight: '700', textAlign: 'center', marginTop: 4, marginHorizontal: 20 },
   verdict: {
     marginTop: 14,
     marginHorizontal: 16,

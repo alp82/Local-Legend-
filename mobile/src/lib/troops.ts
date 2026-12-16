@@ -1,5 +1,6 @@
-// Unit tiers. A unit's recruits arrive as Tier II once its building and the Ruler reach the levels in
-// rules.units.<unit>.tier2; units already owned stay Tier I until the player pays the difference.
+// Unit tiers. Once a unit's building and the Ruler reach the levels in rules.units.<unit>.tier2, its
+// recruits arrive as Tier II and the server promotes the ones the player has, for free
+// (supabase/migrations/*_free_tier_two.sql). Tier II has its own name: Pikemen become Shieldwardens.
 // The server counts each tier on its own under a troop id: the unit's id for Tier I ('pikeman'), and
 // the unit's id with '-2' for Tier II ('pikeman-2'), as private.troop does
 // (supabase/migrations/*_unit_tiers.sql). docs/kingdom.md, "Tiers", has the rules.
@@ -37,16 +38,32 @@ export function troopStats(troop: TroopId): TroopStats {
   return { attack: s.attack, defense: s.defense, power: s.power, cost: s.cost };
 }
 
+/** Each unit's Tier II name, one and many. Tier I goes by the unit's own name from the rules. */
+export const TIER2_NAMES: Record<UnitId, { one: string; many: string }> = {
+  pikeman: { one: 'Shieldwarden', many: 'Shieldwardens' },
+  archer: { one: 'Mist Ranger', many: 'Mist Rangers' },
+  knight: { one: 'Dawn Rider', many: 'Dawn Riders' },
+  battlemage: { one: 'Stormcaller', many: 'Stormcallers' },
+  angel: { one: 'Seraph', many: 'Seraphim' },
+};
+
+/** How much a unit's Tier II adds to its Tier I's Attack and Defense. */
+export function tier2Gain(unit: UnitId): { attack: number; defense: number } {
+  const u = rules.units[unit];
+  return { attack: u.tier2.attack - u.attack, defense: u.tier2.defense - u.defense };
+}
+
 /** "I" or "II". */
 export function tierNumeral(tier: Tier): string {
   return tier === 2 ? 'II' : 'I';
 }
 
-/** "Pikeman", "Pikemen II": the name, plural unless `count` is 1, with the tier from Tier II. */
+/** "Pikeman", "Shieldwardens": the troop's name, plural unless `count` is 1. */
 export function troopName(troop: TroopId, count = 1): string {
-  const name = rules.units[unitOf(troop)].name;
-  const plural = count === 1 ? name : name.endsWith('man') ? `${name.slice(0, -3)}men` : `${name}s`;
-  return tierOf(troop) === 2 ? `${plural} II` : plural;
+  const unit = unitOf(troop);
+  if (tierOf(troop) === 2) return count === 1 ? TIER2_NAMES[unit].one : TIER2_NAMES[unit].many;
+  const name = rules.units[unit].name;
+  return count === 1 ? name : name.endsWith('man') ? `${name.slice(0, -3)}men` : `${name}s`;
 }
 
 /**
@@ -69,14 +86,14 @@ export function tier2Needs(
   return { building: rules.buildings[u.building].name, level: u.tier2.buildingLevel, rulerLevel: u.tier2.rulerLevel };
 }
 
-/** "Tier II at Barracks level 2 and Ruler level 5", leaving out what's done. */
+/** "Shieldwardens at Barracks level 2 and Ruler level 5", leaving out what's done. */
 export function tier2NeedsText(unit: UnitId, buildings: Partial<Record<string, number>>, rulerLevel: number): string | null {
   const needs = tier2Needs(unit, buildings, rulerLevel);
   if (!needs) return null;
   const parts = [];
   if ((buildings[rules.units[unit].building] ?? 0) < needs.level) parts.push(`${needs.building} level ${needs.level}`);
   if (rulerLevel < needs.rulerLevel) parts.push(`Ruler level ${needs.rulerLevel}`);
-  return `Tier II at ${parts.join(' and ')}`;
+  return `${TIER2_NAMES[unit].many} at ${parts.join(' and ')}`;
 }
 
 /** The sum of `count` of a troop's numbers, over a set of troops. */

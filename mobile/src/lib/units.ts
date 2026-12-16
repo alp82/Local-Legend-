@@ -3,7 +3,7 @@
 // units in RECRUITABLE_UNITS (lib/kingdomApi.ts): all of them, at Tier I or II (lib/troops.ts).
 
 import { formatResources } from './kingdom';
-import { type Kingdom, RECRUITABLE_UNITS, type RecruitableUnit, type RecruitResult, type UpgradeResult } from './kingdomApi';
+import { type Kingdom, RECRUITABLE_UNITS, type RecruitableUnit, type RecruitResult } from './kingdomApi';
 import { rules, type UnitId } from './rules.generated';
 import { type Tier, troopId, troopName } from './troops';
 
@@ -68,23 +68,6 @@ export function recruitOutcome(r: RecruitResult): string {
       return `${units} need Ruler level ${r.required}.`;
     case 'not_enough_recruits':
       return `Only ${r.available} recruits are available this week.`;
-    case 'not_enough':
-      return `Missing ${formatResources(r.missing)}.`;
-  }
-}
-
-/** One line for an upgrade call's result. */
-export function upgradeOutcome(r: UpgradeResult): string {
-  if (r.ok) return `${r.count} ${troopName(r.unit, r.count)} upgraded to Tier II. You now have ${r.garrison} ${troopName(troopId(r.unit, 2), r.garrison)}.`;
-  switch (r.reason) {
-    case 'needs_building':
-      return `Tier II needs the ${rules.buildings[rules.units[r.unit].building].name} at level ${r.required}.`;
-    case 'ruler_level':
-      return `Tier II needs Ruler level ${r.required}.`;
-    case 'not_enough_units':
-      return r.available === 0
-        ? `No ${troopName(r.unit, 2)} are home to upgrade.`
-        : `Only ${r.available} ${troopName(r.unit, r.available)} ${r.available === 1 ? 'is' : 'are'} home to upgrade.`;
     case 'not_enough':
       return `Missing ${formatResources(r.missing)}.`;
   }
