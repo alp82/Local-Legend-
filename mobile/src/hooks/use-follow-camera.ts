@@ -3,7 +3,9 @@
 // (the location component and its own location listener) and stacks a new tracking
 // listener each time it turns on, which made Recenter jump back and forth.
 //
-// Follow and the last camera view are saved, so the map opens the way it was left.
+// Follow and the last camera view are saved, so the map opens the way it was left. While `hold`
+// is on (the map reveal moves the camera, docs/map-reveal.md) the player's position is kept but
+// the camera isn't moved; following picks up from wherever the camera was left.
 import type { CameraRef, InitialViewState, ViewStateChangeEvent } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
 import { useEffect, useRef, useState, type RefObject } from 'react';
@@ -37,12 +39,16 @@ function readSavedView(): { center: LngLat; zoom: number } | null {
   }
 }
 
-export function useFollowCamera(cameraRef: RefObject<CameraRef | null>, canShowLocation: boolean) {
+export function useFollowCamera(cameraRef: RefObject<CameraRef | null>, canShowLocation: boolean, hold = false) {
   const [follow, setFollowState] = useState(() => getKv(FOLLOW_KEY) !== '0');
   const [initialViewState] = useState<InitialViewState>(() => readSavedView() ?? { zoom: DEFAULT_ZOOM });
   const hasSavedView = useRef('center' in initialViewState);
   const me = useRef<LngLat | null>(null);
   const gesture = useRef(false);
+  const held = useRef(hold);
+  useEffect(() => {
+    held.current = hold;
+  }, [hold]);
 
   const setFollow = (on: boolean) => {
     setFollowState(on);
@@ -56,6 +62,11 @@ export function useFollowCamera(cameraRef: RefObject<CameraRef | null>, canShowL
     let stop: (() => void) | null = null;
     const move = (p: LngLat) => {
       me.current = p;
+      if (held.current) {
+        // the camera has a view now: don't jump to the first-launch zoom afterwards
+        hasSavedView.current = true;
+        return;
+      }
       if (cancelled || gesture.current) return;
       if (!hasSavedView.current) {
         // First launch: the camera has no center yet (0°, 0°), so jump instead of easing.

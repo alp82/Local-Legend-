@@ -7,8 +7,8 @@
 // map screen renders them bottom to top:
 //   base map → Legend map (components/legend-map-layer.tsx: its parchment ground, the painting
 //   and the names, pinned under the parchment) →
-//   parchment → Mist (its base, textures and distance bands) → reveal → territory border →
-//   alignment grid → home castle → sites →
+//   parchment → Mist (its base, textures and distance bands) → the closing Mist's front (map
+//   reveal) → reveal → territory border → alignment grid → home castle → sites → "?" marks →
 //   detour offers → track → the hero (components/hero-map-marker.tsx, a native view over the map,
 //   always on top; the phone's own location dot only with the Debug screen's switch).
 //
@@ -206,6 +206,25 @@ export const FogLayer = memo(function FogLayer({ data, bands, level }: { data: s
         />
       </GeoJSONSource>
     </>
+  );
+});
+
+/**
+ * The front of the Mist closing in during the map reveal (lib/mapReveal.ts, `curtain`): bands
+ * just past the clear circle around the player, each thickening the Mist by its `t`, so it rolls
+ * in as a wall. The Mist itself is the FogLayer, drawn with the curtain's shape meanwhile.
+ */
+export const MistFrontLayer = memo(function MistFrontLayer({ data, level }: { data: string; level: MistLevel }) {
+  const on = level !== 'off';
+  return (
+    <GeoJSONSource id="mist-front" data={data}>
+      <Layer type="fill" id="mist-front-fill" paint={{ 'fill-antialias': false, 'fill-color': FOG_COLOR, 'fill-opacity': on ? ['get', 't'] : 0 }} />
+      <Layer
+        type="fill"
+        id="mist-front-clouds"
+        paint={{ 'fill-antialias': false, 'fill-pattern': 'mist-clouds', 'fill-opacity': on ? ['*', 1.6, ['get', 't']] : 0 }}
+      />
+    </GeoJSONSource>
   );
 });
 
@@ -689,6 +708,72 @@ export const DetoursLayer = memo(function DetoursLayer({
             'icon-opacity': ['case', ['get', 'collected'], 0.7, 1],
             'text-color': '#F6E7C1',
             'text-opacity': ['case', ['get', 'collected'], 0.8, 1],
+          }}
+        />
+      </GeoJSONSource>
+    </>
+  );
+});
+
+/** The "?" over a new player's first mines (scripts/generate-mystery-mark.mjs). */
+const MYSTERY_ICONS = { 'mystery-mark': require('@/assets/map/mystery-mark.png') };
+/** One bob of the "?": up, then down. The map tweens it natively; JS only flips the target. */
+const MYSTERY_BOB_MS = 1300;
+
+/**
+ * A new player's first mines (docs/map-reveal.md): a gold "?" bobbing over each one, deep in the
+ * Mist, over a glow on the ground that breathes with it. Their kind stays hidden until the player
+ * walks near. Tapping one says what it is and how far.
+ */
+export const MysteryLayer = memo(function MysteryLayer({
+  data,
+  onPress,
+}: {
+  data: string;
+  onPress: (feature: GeoJSON.Feature) => void;
+}) {
+  const up = usePulse(MYSTERY_BOB_MS);
+  const bob = { duration: MYSTERY_BOB_MS, delay: 0 };
+  return (
+    <>
+      <Images images={MYSTERY_ICONS} />
+      <GeoJSONSource
+        id="mystery"
+        data={data}
+        hitbox={{ top: 40, right: 16, bottom: 8, left: 16 }}
+        onPress={(e: NativeSyntheticEvent<PressEventWithFeatures>) => {
+          e.stopPropagation();
+          const feature = e.nativeEvent.features[0];
+          if (feature) onPress(feature);
+        }}>
+        <Layer
+          type="circle"
+          id="mystery-glow"
+          paint={{
+            'circle-radius': byZoom([[11, 14], [14, 26], [17, 46]], up ? 1.15 : 0.85),
+            'circle-radius-transition': bob,
+            'circle-color': SITE_GLOW,
+            'circle-blur': 0.8,
+            'circle-opacity': up ? 0.9 : 0.5,
+            'circle-opacity-transition': bob,
+            'circle-pitch-alignment': 'map',
+          }}
+        />
+        <Layer
+          type="symbol"
+          id="mystery-mark"
+          layout={{
+            'icon-image': 'mystery-mark',
+            'icon-anchor': 'bottom',
+            'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.17, 14, 0.25, 17, 0.36],
+            'icon-pitch-alignment': 'viewport',
+            'icon-allow-overlap': true,
+            'icon-ignore-placement': true,
+          }}
+          paint={{
+            'icon-translate': up ? [0, -14] : [0, -4],
+            'icon-translate-anchor': 'viewport',
+            'icon-translate-transition': bob,
           }}
         />
       </GeoJSONSource>

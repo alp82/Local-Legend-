@@ -8,6 +8,7 @@ import { router, usePathname } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Image, type ImageSourcePropType, LayoutAnimation, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useMapRevealStatus } from '@/hooks/use-map-reveal';
 import { askTutorial, finishTutorial, useTutorial } from '@/hooks/use-tutorial';
 import { onQueueEvent } from '@/lib/db';
 import { celebrate, tap } from '@/lib/feedback';
@@ -44,6 +45,8 @@ export function TutorialBar() {
   const progress = useTutorial();
   const path = usePathname();
   const tracking = useTracking();
+  // The map reveal (docs/map-reveal.md) has the map to itself until it's over.
+  const revealing = useMapRevealStatus() !== 'done' && path === '/';
   const step = progress.on && !progress.finished ? currentStep(progress.done) : null;
   const allDone = progress.on && !progress.finished && step === null;
 
@@ -74,7 +77,7 @@ export function TutorialBar() {
     if (allDone && !ticked) celebrate('deed');
   }, [allDone, ticked]);
 
-  if (!progress.on || progress.finished) return null;
+  if (!progress.on || progress.finished || revealing) return null;
 
   if (ticked) {
     return (

@@ -52,7 +52,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     id: 'walk',
     place: 'map',
     title: 'Claim your first land',
-    hint: 'Tap the shoe and go for a walk. The streets you walk become yours.',
+    hint: 'Tap the shoe and go for a walk. Head for a glowing ? in the Mist: a mine waits there.',
     done: 'Your first land!',
     icon: 'steps',
   },

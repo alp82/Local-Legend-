@@ -2,8 +2,9 @@
 // document's tabs: Map, Kingdom, Army (see docs/art.md for why not Battle and Store; the
 // Chronicle joins them once it exists). Tab screens stay mounted when you switch, so the map
 // keeps its state. A new player sees the welcome pages, then picks a hero and names their Ruler:
-// both cover the tabs until they're done. Then the first steps (components/tutorial-bar.tsx) sit
-// just above the tab bar until they're done or skipped (docs/tutorial.md).
+// both cover the tabs until they're done. Then the map reveals their realm (docs/map-reveal.md),
+// and the first steps (components/tutorial-bar.tsx) sit just above the tab bar until they're done
+// or skipped (docs/tutorial.md).
 
 import { TabList, TabSlot, TabTrigger, type TabTriggerSlotProps, Tabs } from 'expo-router/ui';
 import { useState } from 'react';
@@ -14,6 +15,7 @@ import { HeroPicker } from '@/components/hero-picker';
 import { UI } from '@/components/theme';
 import { TutorialBar } from '@/components/tutorial-bar';
 import { Welcome } from '@/components/welcome';
+import { startMapReveal } from '@/hooks/use-map-reveal';
 import { useRuler } from '@/hooks/use-ruler';
 import { setWelcomeSeen, startTutorial, welcomeSeen } from '@/hooks/use-tutorial';
 
@@ -74,6 +76,7 @@ export default function TabsLayout() {
               onDone={() => {
                 setWelcomeSeen();
                 startTutorial();
+                startMapReveal();
                 setWelcomed(true);
               }}
             />
