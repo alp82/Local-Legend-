@@ -13,6 +13,7 @@ import {
   marchTarget,
   previewBattle,
   previewLair,
+  renownBonus,
   previewReclaimMarch,
   unitsText,
 } from '../army';
@@ -167,5 +168,14 @@ describe('lairs', () => {
     expect(clearSightLevel({ ...ARMY, lairIntel: intel, watchtower: 3 })).toBe(5);
     expect(clearSightLevel({ ...ARMY, lairIntel: intel, watchtower: 5 })).toBeNull();
     expect(clearSightLevel(ARMY)).toBeNull();
+  });
+});
+
+describe('renownBonus', () => {
+  it('compounds 8% a point, as the server places lairs', () => {
+    expect(renownBonus(0)).toBe(0);
+    expect(renownBonus(1)).toBe(8);
+    expect(renownBonus(10)).toBe(116);
+    expect(renownBonus(4, 0.1)).toBe(46);
   });
 });

@@ -7,6 +7,7 @@
 // (components/building-unlock-card.tsx). During the first steps (docs/tutorial.md), the scene
 // points at the building to build.
 
+import { useIsFocused } from 'expo-router';
 import { type ReactNode, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Image, type ImageSourcePropType, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -17,6 +18,7 @@ import { GameHud } from '@/components/game-hud';
 import { BUILDING_ART, KingdomScene } from '@/components/kingdom-scene';
 import { UI } from '@/components/theme';
 import { DIRECTION_NAMES, reportLine, ScoutReportPopup, ScoutReportView, ScoutSend } from '@/components/scouts';
+import { TierUpCard } from '@/components/tier-up-card';
 import { unitArt } from '@/components/unit-art';
 import { PLAIN_GLYPH } from '@/components/unit-card';
 import { UnitScreen } from '@/components/unit-screen';
@@ -24,6 +26,7 @@ import { useKingdom } from '@/hooks/use-kingdom';
 import { useNews } from '@/hooks/use-news';
 import { useReportTutorial, useTutorialStep } from '@/hooks/use-tutorial';
 import { usePowers } from '@/hooks/use-powers';
+import { useTierUps } from '@/hooks/use-tier-ups';
 import { unitCount } from '@/lib/army';
 import { buildingUnlock } from '@/lib/buildingUnlocks';
 import { offerTitle, rewardText } from '@/lib/detours';
@@ -34,7 +37,6 @@ import {
   buildBuilding,
   recruitUnits,
   setRest,
-  upgradeUnits,
   type BuildResult,
   type KingdomState,
   type RecruitableUnit,
@@ -43,8 +45,8 @@ import { BUILDING_BLURBS, isPlot, SCENE, SPOTS, spotState, type SpotState } from
 import { refusalText, SPELL_ORDER, SPELL_WHERE, spellRow, TRADES, tradeRow } from '@/lib/powers';
 import { castSpell, type Powers, removeBeacon, trade, type TradeKind } from '@/lib/powersApi';
 import { type BuildingId, type Resources, rules, type SpellId, type UnitId } from '@/lib/rules.generated';
-import { openTier, type Tier, troopId, troopName, troopStats } from '@/lib/troops';
-import { garrisonAt, garrisonOf, isRecruitable, recruitOutcome, unitPlural, unitStatus, upgradeOutcome } from '@/lib/units';
+import { openTier, type Tier, TIER2_NAMES, tier2Gain, troopId, troopName, troopStats } from '@/lib/troops';
+import { garrisonOf, isRecruitable, recruitOutcome, unitPlural, unitStatus } from '@/lib/units';
 import { type Direction, type ScoutMission, type Scouts, sendScout } from '@/lib/scoutsApi';
 import { isThisWeeksResult, surgeSummary, type Surge } from '@/lib/surge';
 
@@ -270,12 +272,17 @@ function combatStats(building: BuildingId, level: number, nextLvl: number | null
         now: String(weeklyRecruits(u, level)),
         next: nextLvl ? String(weeklyRecruits(u, nextLvl)) : null,
       }));
-    // The level that opens a unit's Tier II says so (it also needs the Ruler level).
+    // The level that opens a unit's Tier II says so, with the stronger stats: every unit of it the
+    // player has is promoted for free (it also needs the Ruler level).
     const tiers = units
       .filter((u) => nextLvl !== null && level < rules.units[u].tier2.buildingLevel && nextLvl >= rules.units[u].tier2.buildingLevel)
-      .map((u) => {
-        const ruler = rules.units[u].tier2.rulerLevel;
-        return { label: `${unitPlural(u)} recruit at`, now: 'Tier I', next: rulerLevel >= ruler ? 'Tier II' : `Tier II, Ruler ${ruler}` };
+      .flatMap((u) => {
+        const r = rules.units[u];
+        const name = TIER2_NAMES[u].many;
+        return [
+          { label: `${unitPlural(u)} become`, now: '—', next: rulerLevel >= r.tier2.rulerLevel ? `${name}, free` : `${name} at Ruler ${r.tier2.rulerLevel}` },
+          { label: 'Their Attack / Defense', now: `${r.attack} / ${r.defense}`, next: `${r.tier2.attack} / ${r.tier2.defense}` },
+        ];
       });
     return [...trained, ...tiers, ...extra];
   }
@@ -391,19 +398,19 @@ function unitRows(building: BuildingId, kingdom: KingdomState['kingdom'], rulerL
     const available = isRecruitable(id) ? (kingdom.recruits[id]?.available ?? 0) : 0;
     const tier: Tier = openTier(id, kingdom.buildings, rulerLevel);
     const stats = troopStats(troopId(id, tier));
-    const upgradable = tier === 2 ? garrisonAt(id, 1, kingdom) : 0;
+    const gain = tier === 2 ? tier2Gain(id) : null;
     return {
       key: id,
       title: troopName(troopId(id, tier)),
       thumb: unitArt(id, tier).thumb,
       glyph: PLAIN_GLYPH[id],
       pills: [
-        { icon: SCREEN_ICONS.swords, text: `Attack ${stats.attack}` },
-        { icon: SCREEN_ICONS.shield, text: `Defense ${stats.defense}` },
+        { icon: SCREEN_ICONS.swords, text: `Attack ${stats.attack}${gain ? ` ▲${gain.attack}` : ''}` },
+        { icon: SCREEN_ICONS.shield, text: `Defense ${stats.defense}${gain ? ` ▲${gain.defense}` : ''}` },
       ],
       note: `${garrisonOf(id, kingdom)} owned · ${
         status.kind === 'ready' ? `${available} ready to recruit` : `${status.building} level ${status.level} needed`
-      }${upgradable > 0 ? ` · ${upgradable} to upgrade` : ''}`,
+      }`,
       ready: status.kind === 'ready',
       onPress: () => onOpen(id),
     };
@@ -421,7 +428,6 @@ function KingdomBuildingCard({
   onClose,
   onBuild,
   onRecruit,
-  onUpgrade,
   onScout,
   onMist,
   scoutBack,
@@ -435,7 +441,6 @@ function KingdomBuildingCard({
   onClose: () => void;
   onBuild: (level: number) => void;
   onRecruit: (unit: RecruitableUnit, count: number, tier: Tier) => Promise<string | null>;
-  onUpgrade: (unit: RecruitableUnit, count: number) => Promise<string | null>;
   onScout: (direction: Direction) => Promise<string | null>;
   onMist: () => void;
   /** A scout just back, to show on the Watchtower's screen. */
@@ -525,7 +530,7 @@ function KingdomBuildingCard({
       rows={rows}
       overlay={
         unit ? (
-          <UnitScreen unit={unit} state={state} busy={busy} onRecruit={onRecruit} onUpgrade={onUpgrade} onClose={() => setUnit(null)} />
+          <UnitScreen unit={unit} state={state} busy={busy} onRecruit={onRecruit} onClose={() => setUnit(null)} />
         ) : scoutOpen && state.scouts ? (
           <ScoutSend
             scouts={state.scouts}
@@ -573,6 +578,9 @@ export default function KingdomScreen() {
   const news = useNews(true, SCOUT_NEWS);
   const powersState = usePowers();
   const scoutBack = news.item?.kind === 'scout' ? news.item : null;
+  // A unit's Tier II just opened (building the level closes its screen first): its card.
+  const tierUp = useTierUps(state);
+  const focused = useIsFocused();
   /** Done with a scout's report: next one, and the kingdom again (the scout is home, the find paid). */
   function scoutSeen() {
     news.dismiss();
@@ -630,11 +638,6 @@ export default function KingdomScreen() {
   async function recruit(unit: RecruitableUnit, count: number, tier: Tier): Promise<string | null> {
     const r = await run(() => recruitUnits(unit, count, tier));
     return r ? recruitOutcome(r) : null;
-  }
-
-  async function upgrade(unit: RecruitableUnit, count: number): Promise<string | null> {
-    const r = await run(() => upgradeUnits(unit, count));
-    return r ? upgradeOutcome(r) : null;
   }
 
   /** Sends a scout, then reloads the kingdom (gold, and the scout out). A line on failure, null once sent. */
@@ -799,7 +802,6 @@ export default function KingdomScreen() {
           onClose={() => setOpen(null)}
           onBuild={(level) => build(open, level)}
           onRecruit={recruit}
-          onUpgrade={upgrade}
           onScout={scout}
           onMist={() => setOpen('mist')}
           scoutBack={open === 'watchtower' ? scoutBack : null}
@@ -820,6 +822,10 @@ export default function KingdomScreen() {
             setTimeout(() => setOpen(unlocked === 'walls' ? 'mist' : unlocked), 350);
           }}
         />
+      )}
+      {/* One card at a time: a new building's card first, then a unit's new tier. */}
+      {focused && !scoutBack && open === null && !unlocked && tierUp.unit && (
+        <TierUpCard key={tierUp.unit} unit={tierUp.unit} kingdom={state.kingdom} onClose={tierUp.dismiss} />
       )}
     </View>
   );
