@@ -98,18 +98,6 @@ export type RecruitResult = { unit: RecruitableUnit; tier?: Tier; economy: Econo
   | ({ ok: false } & RecruitFailure)
 );
 
-export type UpgradeFailure =
-  | { reason: 'needs_building'; building: string; required: number }
-  | { reason: 'ruler_level'; required: number; current: number }
-  | { reason: 'not_enough_units'; available: number }
-  | { reason: 'not_enough'; count: number; missing: Partial<Resources> };
-
-export type UpgradeResult = { unit: RecruitableUnit; economy: Economy; kingdom: Kingdom } & (
-  /** garrison: the unit's Tier II units there now. */
-  | { ok: true; duplicate: boolean; count: number; cost: Resources; garrison: number }
-  | ({ ok: false } & UpgradeFailure)
-);
-
 /** Loads the economy and the kingdom, after sending the device's time zone and paying any Keep tax due. */
 export async function fetchKingdom(): Promise<KingdomState> {
   await ensureSession();
@@ -152,16 +140,6 @@ export async function recruitUnits(unit: RecruitableUnit, count: number, tier: T
     });
     if (error) throw error;
     return data as RecruitResult;
-  });
-}
-
-/** Upgrades `count` Tier I units of `unit` at home to Tier II, for the difference in price, with one request id across retries. */
-export async function upgradeUnits(unit: RecruitableUnit, count: number): Promise<UpgradeResult> {
-  const requestId = randomUUID();
-  return withRetries(async () => {
-    const { data, error } = await client().rpc('upgrade_units', { p_unit: unit, p_count: count, p_request_id: requestId });
-    if (error) throw error;
-    return data as UpgradeResult;
   });
 }
 

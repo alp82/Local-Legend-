@@ -22,7 +22,7 @@ import { memo, useState } from 'react';
 import { LEGEND_MAP_MIN_ZOOM } from '@/lib/legendMapTiles';
 
 import { WORLD } from './map-layers';
-import { MEADOW, PaintedLand } from './painted-land-layer';
+import { FADE, MEADOW, PaintedLand } from './painted-land-layer';
 
 /**
  * Every layer goes under the parchment, the first game overlay, whenever it mounts: the
@@ -43,12 +43,16 @@ export const LegendMapLayer = memo(function LegendMapLayer({
   revision,
   labels,
   visible,
+  fade = 1,
 }: {
-  tiles: string;
+  /** The painted tiles' URL template, or null for the painted land alone (no painting, no names). */
+  tiles: string | null;
   revision: number;
   /** Road and water names, GeoJSON points with name, rot (degrees) and water (0 or 1). */
   labels: string;
   visible: boolean;
+  /** How much shows, 0 to 1: the map reveal washes it in over the streets (PaintedLand's FADE). */
+  fade?: number;
 }) {
   const [m] = useState(() => ++mounts);
   const visibility = visible ? 'visible' : 'none';
@@ -78,32 +82,43 @@ export const LegendMapLayer = memo(function LegendMapLayer({
             'text-halo-color': ['case', ['==', ['get', 'water'], 1], 'rgba(200,226,240,0.8)', 'rgba(252,240,205,0.85)'],
             'text-halo-width': 1.4,
             'text-halo-blur': 0.8,
+            'text-opacity': fade,
+            'text-opacity-transition': FADE,
           }}
         />
       </GeoJSONSource>
       {/* Mounted before the raster, which then goes between them and the names. */}
       <GeoJSONSource id={`legend-map-ground-${m}`} data={WORLD}>
-        <Layer type="fill" id={`legend-map-ground-fill-${m}`} beforeId={names} layout={{ visibility }} paint={MEADOW} />
+        <Layer
+          type="fill"
+          id={`legend-map-ground-fill-${m}`}
+          beforeId={names}
+          layout={{ visibility }}
+          paint={{ ...MEADOW, 'fill-opacity': fade, 'fill-opacity-transition': FADE }}
+        />
       </GeoJSONSource>
-      <PaintedLand before={names} suffix={String(m)} visibility={visibility} />
+      <PaintedLand before={names} suffix={String(m)} visibility={visibility} fade={fade} />
       {/* New ids on each mount and revision. MapLibre then asks again for tiles that were
           missing; a source mounted again under the same id keeps its failed tiles, or doesn't
           come back at all. Painted tiles come from MapLibre's cache. */}
-      <RasterSource key={revision} id={`legend-map-${m}-${revision}`} tiles={[tiles]} tileSize={512} minzoom={15} maxzoom={16}>
-        <Layer
-          type="raster"
-          id={`legend-map-raster-${m}-${revision}`}
-          beforeId={names}
-          layout={{ visibility }}
-          minzoom={LEGEND_MAP_MIN_ZOOM}
-          paint={{
-            'raster-fade-duration': 200,
-            'raster-resampling': 'linear',
-            // Fades into the parchment as the map zooms out to where the painting ends.
-            'raster-opacity': ['interpolate', ['linear'], ['zoom'], LEGEND_MAP_MIN_ZOOM, 0, 15, 1],
-          }}
-        />
-      </RasterSource>
+      {tiles && (
+        <RasterSource key={revision} id={`legend-map-${m}-${revision}`} tiles={[tiles]} tileSize={512} minzoom={15} maxzoom={16}>
+          <Layer
+            type="raster"
+            id={`legend-map-raster-${m}-${revision}`}
+            beforeId={names}
+            layout={{ visibility }}
+            minzoom={LEGEND_MAP_MIN_ZOOM}
+            paint={{
+              'raster-fade-duration': 200,
+              'raster-resampling': 'linear',
+              // Fades into the parchment as the map zooms out to where the painting ends.
+              'raster-opacity': ['interpolate', ['linear'], ['zoom'], LEGEND_MAP_MIN_ZOOM, 0, 15, fade],
+              'raster-opacity-transition': FADE,
+            }}
+          />
+        </RasterSource>
+      )}
     </>
   );
 });

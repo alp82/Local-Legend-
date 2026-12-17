@@ -82,11 +82,6 @@ export function unitCost(unit: UnitId, count: number, tier: Tier = 1): Resources
   return times(troopStats(troopId(unit, tier)).cost, count);
 }
 
-/** The cost of upgrading `count` of a unit from Tier I to Tier II: the difference in price. */
-export function upgradeCost(unit: UnitId, count: number): Resources {
-  return times(rules.units[unit].tier2.upgradeCost, count);
-}
-
 /** How many `each` the balances pay for. */
 function affordable(each: Resources, balances: Resources, most: number): number {
   let n = most;
@@ -103,12 +98,6 @@ function trainingLevel(unit: UnitId, kingdom: Kingdom): number {
 export function affordableUnits(unit: RecruitableUnit, kingdom: Kingdom, balances: Resources, tier: Tier = 1): number {
   if (trainingLevel(unit, kingdom) < rules.units[unit].buildingLevel) return 0;
   return affordable(unitCost(unit, 1, tier), balances, kingdom.recruits[unit]?.available ?? 0);
-}
-
-/** How many Tier I units of `unit` at home the player can upgrade now, by what they cost; 0 before Tier II is open. */
-export function affordableUpgrades(unit: UnitId, kingdom: Kingdom, balances: Resources, tier: Tier): number {
-  if (tier !== 2) return 0;
-  return affordable(upgradeCost(unit, 1), balances, kingdom.garrison[unit] ?? 0);
 }
 
 /**

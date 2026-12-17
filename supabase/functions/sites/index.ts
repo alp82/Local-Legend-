@@ -1,6 +1,12 @@
 // sites: returns the map sites the signed-in player may see in a box.
 //
 // POST { bbox: [west, south, east, north] } -> { sites: Site[], pending: number }
+// POST { firstMines: [lng, lat] } -> { ready: boolean, mines: FirstMine[] }
+//
+// firstMines is for a new player's map reveal (docs/map-reveal.md): it fetches the areas in
+// reach of the player's position the same way, then returns public.first_mines: the two
+// nearest mines, picked once. ready is false while areas in reach are still loading; call
+// again (it fetches the next ones).
 //
 // Before reading, it fetches the areas near the player's land that the
 // database hasn't cached yet (at most a few per call) as OpenFreeMap vector
@@ -23,6 +29,12 @@ declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
 type Admin = {
   rpc(fn: string, args: Record<string, unknown>): PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>;
 };
+
+function parsePosition(value: unknown): [number, number] | null {
+  if (!Array.isArray(value) || value.length !== 2) return null;
+  if (!value.every((v) => typeof v === 'number' && Number.isFinite(v))) return null;
+  return value as [number, number];
+}
 
 function parseBBox(value: unknown): [number, number, number, number] | null {
   if (!Array.isArray(value) || value.length !== 4) return null;
@@ -57,12 +69,50 @@ async function ingestArea(admin: Admin, area: number, source: SourceFilter): Pro
   }
 }
 
+/**
+ * Fetches the leased areas in parallel (the tiles come from a CDN), waiting up to WAIT_MS and
+ * fetching on in the background after that. Returns how many are still loading, here or by
+ * another request.
+ */
+async function ingestLeased(admin: Admin, rows: { area: number; source: SourceFilter | null }[]): Promise<number> {
+  const areas = rows.filter((r): r is { area: number; source: SourceFilter } => r.source !== null);
+  const busyElsewhere = rows.length - areas.length;
+  const done = new Set<number>();
+  if (areas.length > 0) {
+    const work = Promise.all(areas.map(({ area, source }) => ingestArea(admin, area, source).then(() => done.add(area))));
+    if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(work);
+    await Promise.race([work, new Promise((resolve) => setTimeout(resolve, WAIT_MS))]);
+  }
+  return busyElsewhere + areas.length - done.size;
+}
+
+function failed(error: { message: string; code?: string }): Response {
+  const status = error.code === '22023' ? 400 : error.code === '42501' ? 401 : 500;
+  return Response.json({ message: error.message, code: error.code }, { status });
+}
+
 Deno.serve(
   withSupabase({ auth: 'user' }, async (req, ctx) => {
     if (req.method !== 'POST') {
       return Response.json({ message: 'Use POST' }, { status: 405 });
     }
     const body = await req.json().catch(() => null);
+    const admin = ctx.supabaseAdmin as unknown as Admin;
+
+    if (body?.firstMines !== undefined) {
+      const at = parsePosition(body.firstMines);
+      if (!at) {
+        return Response.json({ message: 'firstMines must be [lng, lat]', code: '22023' }, { status: 400 });
+      }
+      const [lng, lat] = at;
+      const { data: claimed, error: claimError } = await admin.rpc('claim_first_mine_areas', { p_user: ctx.userClaims!.id, p_lng: lng, p_lat: lat });
+      if (claimError) return failed(claimError);
+      await ingestLeased(admin, (claimed ?? []) as { area: number; source: SourceFilter | null }[]);
+      const { data, error } = await ctx.supabase.rpc('first_mines', { p_lng: lng, p_lat: lat });
+      if (error) return failed(error);
+      return Response.json(data);
+    }
+
     const bbox = parseBBox(body?.bbox);
     if (!bbox) {
       return Response.json({ message: 'bbox must be [west, south, east, north]', code: '22023' }, { status: 400 });
@@ -81,23 +131,10 @@ Deno.serve(
       return Response.json({ message: claimError.message, code: claimError.code }, { status });
     }
 
-    const rows = (claimed ?? []) as { area: number; source: SourceFilter | null }[];
-    const areas = rows.filter((r): r is { area: number; source: SourceFilter } => r.source !== null);
-    const busyElsewhere = rows.length - areas.length;
-    const done = new Set<number>();
-    if (areas.length > 0) {
-      // The tiles come from a CDN, so the areas load in parallel.
-      const admin = ctx.supabaseAdmin as unknown as Admin;
-      const work = Promise.all(areas.map(({ area, source }) => ingestArea(admin, area, source).then(() => done.add(area))));
-      if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(work);
-      await Promise.race([work, new Promise((resolve) => setTimeout(resolve, WAIT_MS))]);
-    }
+    const pending = await ingestLeased(admin, (claimed ?? []) as { area: number; source: SourceFilter | null }[]);
 
     const { data: sites, error } = await ctx.supabase.rpc('get_sites', { west, south, east, north });
-    if (error) {
-      const status = error.code === '22023' ? 400 : error.code === '42501' ? 401 : 500;
-      return Response.json({ message: error.message, code: error.code }, { status });
-    }
-    return Response.json({ sites: sites ?? [], pending: busyElsewhere + areas.length - done.size });
+    if (error) return failed(error);
+    return Response.json({ sites: sites ?? [], pending });
   }),
 );

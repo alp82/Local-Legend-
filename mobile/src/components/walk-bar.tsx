@@ -5,7 +5,8 @@
 //   the map shows as much as it can; the shoe starts and stops tracking in one tap, and pulses
 //   while it tracks. Tap the tab or swipe it up for the full panel: a title and a line about
 //   walking with the shoe beside them, today's walk, the week's next goal, today's detours, the
-//   lairs in the Mist, and the map's actions (Reclaim, Magic).
+//   lairs in the Mist, and the map's actions (Reclaim, Magic). During the first steps
+//   (docs/tutorial.md), a gold ring and a tag point at the shoe until the first walk.
 // Shows what the server returns; the app never computes a reward.
 
 import { useEffect, useMemo, useState } from 'react';
@@ -32,6 +33,7 @@ import type { DetourOffer } from '@/lib/detoursApi';
 import type { Economy, WeekGoals } from '@/lib/economyApi';
 import { acres, pitches } from '@/lib/format';
 
+import { TapHint } from './tap-hint';
 import { FONT, RADIUS, UI } from './theme';
 
 const ICON_SHOE = require('@/assets/hud/running-shoe.png');
@@ -112,12 +114,14 @@ type Props = {
   camps: Camp[];
   onCamp: (id: number) => void;
   actions: WalkAction[];
+  /** The first steps point at the shoe. */
+  pointShoe?: boolean;
 };
 
 /** Below this drag, in dp, a swipe on the bar is a tap. */
 const SWIPE = 16;
 
-export function WalkBar({ tracking, onToggleTracking, open, onOpen, today, week, offers, onOffer, camps, onCamp, actions }: Props) {
+export function WalkBar({ tracking, onToggleTracking, open, onOpen, today, week, offers, onOffer, camps, onCamp, actions, pointShoe }: Props) {
   const { height } = useWindowDimensions();
   const setOpen = (next: boolean) => {
     if (next === open) return;
@@ -188,8 +192,9 @@ export function WalkBar({ tracking, onToggleTracking, open, onOpen, today, week,
           )}
         </Pressable>
         <View>
-          <Pulse on={tracking} />
+          <Pulse on={tracking || !!pointShoe} gold={!tracking} />
           {shoe(true)}
+          {pointShoe && !tracking && <TapHint text="Tap to walk" arrow="right" style={styles.shoeHint} />}
         </View>
       </View>
     );
@@ -318,8 +323,8 @@ export function WalkBar({ tracking, onToggleTracking, open, onOpen, today, week,
   );
 }
 
-/** A ring that swells and fades around the shoe while it tracks, so a glance tells it's on. */
-function Pulse({ on }: { on: boolean }) {
+/** A ring that swells and fades around the shoe while it tracks, so a glance tells it's on; gold when it calls for a first walk. */
+function Pulse({ on, gold }: { on: boolean; gold?: boolean }) {
   const [t] = useState(() => new Animated.Value(0));
   useEffect(() => {
     if (!on) return;
@@ -344,6 +349,7 @@ function Pulse({ on }: { on: boolean }) {
       pointerEvents="none"
       style={[
         styles.pulse,
+        gold && styles.pulseGold,
         {
           opacity: t.interpolate({ inputRange: [0, 1], outputRange: [0.7, 0] }),
           transform: [{ scale: t.interpolate({ inputRange: [0, 1], outputRange: [1, 1.45] }) }],
@@ -424,6 +430,9 @@ const styles = StyleSheet.create({
     borderWidth: 3,
     borderColor: UI.ember,
   },
+  pulseGold: { borderColor: UI.gold },
+  // To the left of the shoe, at its middle.
+  shoeHint: { position: 'absolute', right: SHOE_BUTTON + 6, top: SHOE_BUTTON / 2 - 15, width: 140, justifyContent: 'flex-end' },
 
   bar: {
     borderRadius: RADIUS.card + 2,

@@ -10,7 +10,8 @@
 //   to the Walls;
 // - the kingdom (Keep, buildings, garrison, territory) over the castle view;
 // - the next three Ruler levels' unlocks;
-// - Sound & Feel: sounds, music and vibration on or off.
+// - Sound & Feel: sounds, music and vibration on or off;
+// - How to play: the welcome pages again (components/welcome.tsx).
 // The treasury (each resource against its storage, and what arrives each day) opens from the
 // resource strip in the top bar on every tab (components/treasury-card.tsx).
 // Everything comes from the server's kingdom state, get_ruler_stats, get_deeds and the rules;
@@ -36,6 +37,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { DeedMedal } from '@/components/deed-medal';
 import { HERO_ART } from '@/components/hero-art';
 import { HeroPicker } from '@/components/hero-picker';
+import { Welcome } from '@/components/welcome';
 import { BUILDING_ART } from '@/components/kingdom-scene';
 import { FONT, RADIUS, UI } from '@/components/theme';
 import { unitArt } from '@/components/unit-art';
@@ -389,6 +391,7 @@ export default function RulerScreen() {
         )}
 
         <FeelCard />
+        <HowToPlay />
       </ScrollView>
       {back}
       <Modal visible={editing !== null} animationType="slide" onRequestClose={() => setEditing(null)}>
@@ -468,6 +471,32 @@ function Title({ text, icon, overArt, lock }: { text: string; icon?: ImageSource
 }
 
 const MEDAL_RANK = { bronze: 1, silver: 2, gold: 3 } as const;
+
+/** The welcome pages again, from the start (docs/tutorial.md). */
+function HowToPlay() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="How to play"
+        accessibilityHint="Shows the welcome pages again"
+        onPress={() => setOpen(true)}
+        style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
+        <View style={styles.deedsRow}>
+          <View style={styles.deedsText}>
+            <Title text="How to play" />
+            <Text style={styles.body}>Walking, building and the Mist, in three pages</Text>
+          </View>
+          <Text style={styles.deedsChevron}>›</Text>
+        </View>
+      </Pressable>
+      <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
+        <Welcome last="Got it" onDone={() => setOpen(false)} onClose={() => setOpen(false)} />
+      </Modal>
+    </>
+  );
+}
 
 /**
  * The way to the Deeds screen: a medal (a deed ready to claim, else the best medal won), how many
