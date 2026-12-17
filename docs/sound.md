@@ -1,18 +1,20 @@
 # Sound and vibration
 
-The game plays a short sound and a vibration at its reward moments, and a light tap under the
-finger on its main buttons. There is no music yet.
+The game plays a short sound and a vibration at its reward moments, a light tap under the
+finger on its main buttons, and quiet music on the screens away from the map.
 
 People play this on a walk, often with their own music or a podcast on, so the sounds are
 polite (`mobile/src/lib/feedback.ts`):
 
 - They **mix with other audio** and never pause or lower it (`interruptionMode: 'mixWithOthers'`).
-- They stay **quiet when the phone is on silent** (`playsInSilentMode: false`; on Android, silent
-  or vibrate).
+- They **play when the phone is on silent** too (`playsInSilentMode: true`). Many players keep their
+  iPhone on silent all the time, and they heard nothing when the sounds followed the switch. The
+  Sound switch on the Ruler screen is the way to mute them.
 - They play **only while the app is open**: never from the background location task.
 - They play at 70% volume, under the player's own audio.
-- **Sounds** and **Vibration** can each be turned off on the Ruler screen ("Sound & Feel"). The
-  choice is kept on the phone (`sound_off`, `haptics_off` in the local key-value table).
+- **Sounds**, **Music** and **Vibration** can each be turned off on the Ruler screen ("Sound &
+  Feel"). The choice is kept on the phone (`sound_off`, `music_off`, `haptics_off` in the local
+  key-value table).
 
 ## The moments
 
@@ -24,6 +26,29 @@ polite (`mobile/src/lib/feedback.ts`):
 | A deed claimed | `deed` (`level-up` if it brought a Ruler level) | Success | `components/deed-won.tsx` |
 | A building raised or a mine upgraded | `build` (`level-up` if it brought a Ruler level) | Medium tap | `app/(tabs)/kingdom.tsx`, `components/mine-card.tsx` |
 | March out, Build, Upgrade, Claim a deed | – | Light tap | as the button is pressed |
+
+## The music
+
+One tune, `assets/sounds/music-realm.wav`: a gentle waltz in D Dorian, 16 bars at 78 beats a
+minute (about 37 s, 1.6 MB), looping without a seam. A harp plays the chords throughout; from
+bar 5 a recorder plays the melody over a soft drum, and a low drone of D and A holds it together.
+
+- It plays on the **Kingdom, Army, Ruler and Deeds** screens (`hooks/use-music.ts`), never on the
+  map, where players walk with their own music or nothing at all.
+- It plays at 30% volume, well under the game's sounds, and fades in and out over 1.2 s.
+  Moving between two music screens doesn't stop it, and it carries on where it left off.
+- Leaving the app stops it at once; coming back fades it in again.
+- The phone can't tell the game whether the player's own music or podcast is playing (`expo-audio`
+  has no way to ask), so it mixes under it. The **Music** switch turns it off.
+
+`mobile/scripts/generate-music.mjs` synthesizes it with the same instruments as the sounds
+(`scripts/synth.mjs`), plus a recorder and a drone. Notes still ringing at the end of the loop,
+and the room's echo, are folded back onto its start, so the loop never clicks. Run it from
+`mobile/` after changing it:
+
+```bash
+node scripts/generate-music.mjs
+```
 
 ## The sounds
 
@@ -47,5 +72,5 @@ changed the app's runtime fingerprint: the testers need a new build before over-
 reach them again ([deploy.md](deploy.md), "After a native change"). `expo-audio`'s config plugin
 is set to ask for no microphone and no background playback (`app.json`).
 
-Ideas for later: a soft chime when the player walks near a chest or a lair, and quiet music on
-the Kingdom and Army screens (never on the map), both off when other audio is playing.
+Ideas for later: a soft chime when the player walks near a chest or a lair, off when other audio
+is playing; more tunes, one per screen or season.

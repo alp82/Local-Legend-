@@ -12,6 +12,7 @@ import { FONT, UI } from '@/components/theme';
 import { type CardFooter, UnitCard } from '@/components/unit-card';
 import { UnitScreen } from '@/components/unit-screen';
 import { useKingdom } from '@/hooks/use-kingdom';
+import { useMusic } from '@/hooks/use-music';
 import { unitCount, unitsText } from '@/lib/army';
 import { type KingdomState, recruitUnits, upgradeUnits } from '@/lib/kingdomApi';
 import type { UnitId } from '@/lib/rules.generated';
@@ -34,6 +35,7 @@ function footerFor(unit: UnitId, tier: Tier, kingdom: KingdomState['kingdom']): 
 }
 
 export default function ArmyScreen() {
+  useMusic();
   const { state, error, busy, run } = useKingdom();
   const [open, setOpen] = useState<UnitId | null>(null);
   const { width } = useWindowDimensions();

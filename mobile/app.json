@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Local Legend",
+    "name": "Sneakers & Swords",
     "slug": "local-legend",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -8,7 +8,6 @@
     "scheme": "locallegend",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       },
@@ -17,10 +16,8 @@
     "android": {
       "package": "com.alperortac.locallegend",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "backgroundColor": "#004BB1",
+        "foregroundImage": "./assets/images/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false
     },
@@ -33,9 +30,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
+          "backgroundColor": "#0B1B31",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 180
         }
       ],
       "expo-sqlite",
@@ -43,8 +40,8 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Local Legend shows where you are on the map and clears the Mist where you walk.",
-          "locationAlwaysAndWhenInUsePermission": "Local Legend records your walks while the phone is locked in your pocket, so the land you walk through becomes yours.",
+          "locationWhenInUsePermission": "Sneakers & Swords shows where you are on the map and clears the Mist where you walk.",
+          "locationAlwaysAndWhenInUsePermission": "Sneakers & Swords records your walks while the phone is locked in your pocket, so the land you walk through becomes yours.",
           "motionUsagePermission": false,
           "isIosBackgroundLocationEnabled": true,
           "isAndroidBackgroundLocationEnabled": true,
