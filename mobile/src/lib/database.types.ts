@@ -1048,6 +1048,7 @@ export type Database = {
       send_army: { Args: { p_camp: number; p_request_id: string; p_units: Json }; Returns: Json };
       send_reclaim: { Args: { p_lat: number; p_lng: number; p_request_id: string; p_units: Json }; Returns: Json };
       send_scout: { Args: { p_direction: string; p_request_id: string }; Returns: Json };
+      set_legend_map_start: { Args: { p_lat: number; p_lng: number }; Returns: Json };
       set_rest: { Args: { p_on: boolean }; Returns: Json };
       set_ruler: { Args: { p_hero: string; p_name: string }; Returns: Json };
       trade: { Args: { p_kind: string; p_request_id: string }; Returns: Json };

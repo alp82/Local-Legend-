@@ -195,6 +195,9 @@ closed holds it), it pays at once: 2 days of its level 1 output and 30 XP, throu
 | Quarry | 6 stone, 30 XP |
 | Gold Mine | 300 gold, 30 XP |
 
+A new player's first walk has two mines to aim for: the nearest ones, marked with a "?" in the
+Mist ([map-reveal.md](map-reveal.md)).
+
 Once per mine per player, ever: land a surge took and the player takes back doesn't pay again.
 It paid 5 days at first; mines captured then keep what they paid. The SQL is
 `supabase/migrations/*_mine_capture.sql` (`private.pay_mine_captures`, called by

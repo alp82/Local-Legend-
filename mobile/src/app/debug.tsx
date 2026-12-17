@@ -6,6 +6,8 @@ import { Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Switch, Te
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PlayerSection } from '@/components/player-section';
+import { forgetFirstMines } from '@/hooks/use-first-mines';
+import { startMapReveal } from '@/hooks/use-map-reveal';
 import { startTutorial } from '@/hooks/use-tutorial';
 import { onQueueEvent } from '@/lib/db';
 import { COMPASS_SIZE, HERO_SIZE, setDebugSetting, useDebugSettings, type DebugToggle } from '@/lib/debugSettings';
@@ -247,6 +249,16 @@ export default function DebugScreen() {
           }}
           style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}>
           <Text style={styles.buttonText}>Restart the first steps</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            forgetFirstMines();
+            startMapReveal();
+            setStatus('The map reveal plays when you go back to the map. "?" marks only show for a player with no land.');
+          }}
+          style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}>
+          <Text style={styles.buttonText}>Play the map reveal again</Text>
         </Pressable>
 
         <Text style={[styles.heading, text]}>Build</Text>

@@ -3,6 +3,9 @@
 This page describes how the app teaches a new player the game: three welcome
 pages, five first steps done in the game itself, and a card for each new
 building. It all lives in the app; the server knows nothing about it.
+Between the hero picker and the first steps, the map reveal shows the player
+their own streets turning into a realm under the Mist
+([map-reveal.md](map-reveal.md)).
 
 ## Welcome pages
 
@@ -35,7 +38,7 @@ above the tab bar on every tab (`mobile/src/components/tutorial-bar.tsx`):
 | 1 | Build a Barracks | Kingdom | The Barracks is built | The Barracks plot |
 | 2 | Recruit Pikemen | Army | Any soldier is at home or away | The Pikeman card |
 | 3 | Build the Walls | Kingdom | The Walls are built | The Walls plot |
-| 4 | Claim your first land | Map | The player holds any land | The shoe, until it's on |
+| 4 | Claim your first land | Map | The player holds any land | The shoe, until it's on; the hint names the "?" marks ([map-reveal.md](map-reveal.md)) |
 | 5 | Raid a lair | Map | A march on a lair was sent, or a lair beaten | (Lairs button) |
 
 - The first three can be done in the first minute, with the starting
