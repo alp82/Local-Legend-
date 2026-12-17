@@ -3,39 +3,41 @@
 // the unit and, if not, what unlocks it. Tapping a card opens the unit's screen with recruiting and
 // upgrading (components/unit-screen.tsx), the same view its building opens.
 
+import { useIsFocused } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GameHud } from '@/components/game-hud';
 import { FONT, UI } from '@/components/theme';
+import { TierUpCard } from '@/components/tier-up-card';
 import { type CardFooter, UnitCard } from '@/components/unit-card';
 import { UnitScreen } from '@/components/unit-screen';
 import { useKingdom } from '@/hooks/use-kingdom';
+import { useTierUps } from '@/hooks/use-tier-ups';
 import { unitCount, unitsText } from '@/lib/army';
-import { type KingdomState, recruitUnits, upgradeUnits } from '@/lib/kingdomApi';
+import { type KingdomState, recruitUnits } from '@/lib/kingdomApi';
 import type { UnitId } from '@/lib/rules.generated';
-import { openTier, type Tier, troopsTotal } from '@/lib/troops';
-import { garrisonAt, garrisonOf, isRecruitable, recruitOutcome, unitStatus, upgradeOutcome } from '@/lib/units';
+import { openTier, troopsTotal } from '@/lib/troops';
+import { garrisonOf, isRecruitable, recruitOutcome, unitStatus } from '@/lib/units';
 
 // Weakest to strongest, the order they unlock in: Pikeman, Archer, Knight, Battlemage, Angel.
 const UNITS: UnitId[] = ['pikeman', 'archer', 'knight', 'battlemage', 'angel'];
 
-/** The card's footer: recruits ready this week and Tier I units to upgrade, or what unlocks the unit. */
-function footerFor(unit: UnitId, tier: Tier, kingdom: KingdomState['kingdom']): CardFooter {
+/** The card's footer: recruits ready this week, or what unlocks the unit. */
+function footerFor(unit: UnitId, kingdom: KingdomState['kingdom']): CardFooter {
   const status = unitStatus(unit, kingdom);
   if (status.kind === 'locked') return { text: `Needs ${status.building}${status.level > 1 ? ` Lv ${status.level}` : ''}`, tone: 'locked' };
   const available = isRecruitable(unit) ? (kingdom.recruits[unit]?.available ?? 0) : 0;
-  const upgradable = tier === 2 ? garrisonAt(unit, 1, kingdom) : 0;
-  if (available > 0) {
-    return { text: upgradable > 0 ? `Recruit ${available} · upgrade ${upgradable}` : `Recruit ${available} now`, tone: 'ready', ready: available };
-  }
-  return upgradable > 0 ? { text: `Upgrade ${upgradable} to Tier II`, tone: 'ready' } : { text: 'None left this week', tone: 'idle' };
+  return available > 0 ? { text: `Recruit ${available} now`, tone: 'ready', ready: available } : { text: 'None left this week', tone: 'idle' };
 }
 
 export default function ArmyScreen() {
   const { state, error, busy, run } = useKingdom();
   const [open, setOpen] = useState<UnitId | null>(null);
+  // A unit's Tier II just opened: its card, on whichever tab is in view.
+  const tierUp = useTierUps(state);
+  const focused = useIsFocused();
   const { width } = useWindowDimensions();
   const cardW = (width - 12 * 2 - 12) / 2;
 
@@ -79,7 +81,7 @@ export default function ArmyScreen() {
                 accessibilityHint="Opens the unit"
                 onPress={() => setOpen(id)}
                 style={({ pressed }) => [pressed && styles.pressed]}>
-                <UnitCard unit={id} tier={tier} owned={garrisonOf(id, k)} footer={footerFor(id, tier, k)} width={cardW} />
+                <UnitCard unit={id} tier={tier} owned={garrisonOf(id, k)} footer={footerFor(id, k)} width={cardW} />
               </Pressable>
             );
           })}
@@ -95,13 +97,10 @@ export default function ArmyScreen() {
             const r = await run(() => recruitUnits(unit, count, tier));
             return r ? recruitOutcome(r) : null;
           }}
-          onUpgrade={async (unit, count) => {
-            const r = await run(() => upgradeUnits(unit, count));
-            return r ? upgradeOutcome(r) : null;
-          }}
           onClose={() => setOpen(null)}
         />
       )}
+      {focused && tierUp.unit && <TierUpCard key={tierUp.unit} unit={tierUp.unit} kingdom={k} onClose={tierUp.dismiss} />}
     </SafeAreaView>
   );
 }

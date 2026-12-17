@@ -7,7 +7,7 @@
 import type { WeekGoals } from './economyApi';
 import { unitPlural } from './units';
 import { type BuildingId, rules, type UnitId } from './rules.generated';
-import type { Tier } from './troops';
+import { type Tier, TIER2_NAMES } from './troops';
 
 /** What the Ruler screen pictures an unlock with. */
 export type UnlockArt = { kind: 'unit'; id: UnitId; tier?: Tier } | { kind: 'building'; id: BuildingId } | { kind: 'mines' } | { kind: 'builder' };
@@ -53,7 +53,7 @@ export function unlockLadder(): Unlock[] {
       });
     const b = rules.buildings[u.building].levels[u.tier2.buildingLevel - 1];
     add(Math.max(u.tier2.rulerLevel, b.requiredRulerLevel, rules.buildings[u.building].unlockRulerLevel), {
-      name: `${unitPlural(id)} II`,
+      name: TIER2_NAMES[id].many,
       note: `${rules.buildings[u.building].name} Lv ${u.tier2.buildingLevel}`,
       art: { kind: 'unit', id, tier: 2 },
     });

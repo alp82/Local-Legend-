@@ -58,9 +58,35 @@ more than half of all gold.
 - **Strength.** Defense × 1.35^(Keep level − 1), and gold, wood, and stone ×
   1.2^(Keep level − 1): a stronger kingdom draws stronger camps, for better
   spoils. Crystal, gems, and XP stay as in the table. Gold is rounded to tens.
+  On top of that comes [renown](#renown).
 - **The founding week.** In a player's first 7 game days, the raiders' lair
   never hides a trap or a war host (`private.founding_settings()`), so a new
   player's first raids can't wipe out their army. Bigger lairs can.
+
+## Renown
+
+Lairs grow with the player who beats them (December 2026,
+`*_lair_renown.sql`). Each lair tier keeps a renown per player
+(`public.lair_renown`), from 0:
+
+- **A fight won** against a lair raises its tier's renown by 1, **a fight lost**
+  (a trap too) lowers it by 1, between 0 and 20 (`private.renown_settings()`).
+  A trigger on `marches` does it when the fight is settled.
+- **A lair is placed with its tier's renown**: its Defense, gold, wood and stone
+  × 1.08^renown, on top of the Keep's growth (renown 10 is × 2.16, the cap
+  × 4.66). Crystal, gems and XP don't grow. Today's lairs keep the renown they
+  were placed with (`mist_camps.renown`), so a win shows from the next day.
+- A player who keeps winning meets harder, richer lairs; one who loses meets
+  easier ones; none is weaker than the Keep alone makes it.
+
+Why not by army strength: lairs that grow with the garrison make recruiting
+feel pointless (every new unit makes the next fight harder). Renown grows only
+with winning, and pays more for it.
+
+`get_army` gives each camp its `renown`, and `rules` the `renownStep`,
+`renownMax` and the player's renown now per tier. The lair card shows
+"Renown 4: 36% stronger and richer" under its Defense, and a won fight says
+tomorrow's lair will be stronger.
 
 ## Scenarios
 

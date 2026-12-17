@@ -44,6 +44,14 @@ export function defenseRange(possible: LairPossibility[]): [number, number] {
   return [Math.min(...d), Math.max(...d)];
 }
 
+/**
+ * How much stronger and richer renown makes a lair, in whole percent: (1 + step)^renown − 1, as the
+ * server places it (docs/camps.md, "Renown"). 8% a point when the server doesn't say.
+ */
+export function renownBonus(renown: number, step = 0.08): number {
+  return Math.round(((1 + step) ** Math.max(0, renown) - 1) * 100);
+}
+
 /** "🛡 45" when sure, "🛡 14–113" when not. */
 export function defenseText(possible: LairPossibility[]): string {
   const [lo, hi] = defenseRange(possible);
