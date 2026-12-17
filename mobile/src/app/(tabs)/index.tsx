@@ -89,11 +89,11 @@ const GRID_MIN_ZOOM = 17;
 
 const PROMPTS: Record<Exclude<PermissionState, 'granted'>, { text: string; action: string }> = {
   'foreground-ask': {
-    text: 'Local Legend clears the Mist wherever you walk. It needs your location to show you on the map and record your walks.',
+    text: 'Sneakers & Swords clears the Mist wherever you walk. It needs your location to show you on the map and record your walks.',
     action: 'Allow location',
   },
   'foreground-denied': {
-    text: 'Location access is turned off for Local Legend. Open Settings → Permissions → Location and allow it.',
+    text: 'Location access is turned off for Sneakers & Swords. Open Settings → Permissions → Location and allow it.',
     action: 'Open settings',
   },
   'background-ask': {

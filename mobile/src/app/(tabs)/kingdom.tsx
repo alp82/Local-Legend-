@@ -23,6 +23,7 @@ import { unitArt } from '@/components/unit-art';
 import { PLAIN_GLYPH } from '@/components/unit-card';
 import { UnitScreen } from '@/components/unit-screen';
 import { useKingdom } from '@/hooks/use-kingdom';
+import { useMusic } from '@/hooks/use-music';
 import { useNews } from '@/hooks/use-news';
 import { useReportTutorial, useTutorialStep } from '@/hooks/use-tutorial';
 import { usePowers } from '@/hooks/use-powers';
@@ -574,6 +575,7 @@ function Sheet({ visible, onClose, children }: { visible: boolean; onClose: () =
 const SCOUT_NEWS = ['scout'] as const;
 
 export default function KingdomScreen() {
+  useMusic();
   const { state, error, busy, run, reload } = useKingdom();
   const news = useNews(true, SCOUT_NEWS);
   const powersState = usePowers();

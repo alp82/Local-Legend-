@@ -10,7 +10,7 @@
 //   to the Walls;
 // - the kingdom (Keep, buildings, garrison, territory) over the castle view;
 // - the next three Ruler levels' unlocks;
-// - Sound & Feel: sounds and vibration on or off;
+// - Sound & Feel: sounds, music and vibration on or off;
 // - How to play: the welcome pages again (components/welcome.tsx).
 // The treasury (each resource against its storage, and what arrives each day) opens from the
 // resource strip in the top bar on every tab (components/treasury-card.tsx).
@@ -43,9 +43,10 @@ import { FONT, RADIUS, UI } from '@/components/theme';
 import { unitArt } from '@/components/unit-art';
 import { useDeeds } from '@/hooks/use-deeds';
 import { useKingdom } from '@/hooks/use-kingdom';
+import { useMusic } from '@/hooks/use-music';
 import { useRuler } from '@/hooks/use-ruler';
 import { deedCounts, type DeedView, deedViews } from '@/lib/deeds';
-import { hapticsOn, playSound, setHapticsOn, setSoundOn, soundOn, tap } from '@/lib/feedback';
+import { hapticsOn, musicOn, playSound, setHapticsOn, setMusicOn, setSoundOn, soundOn, tap } from '@/lib/feedback';
 import { acres } from '@/lib/format';
 import { HEROES, type HeroId, rulerTitle } from '@/lib/heroes';
 import { PLOTS } from '@/lib/kingdomApi';
@@ -100,6 +101,7 @@ function unlockArt(art: UnlockArt): ImageSourcePropType {
 }
 
 export default function RulerScreen() {
+  useMusic();
   const { state, error } = useKingdom();
   const { ruler: me } = useRuler();
   const insets = useSafeAreaInsets();
@@ -184,26 +186,29 @@ export default function RulerScreen() {
           {FADE.map((o, i) => (
             <View key={o} style={[styles.fade, { bottom: (FADE.length - 1 - i) * 6, height: 6, opacity: o }]} />
           ))}
-          <View style={[styles.identity, { left: width * 0.42, top: insets.top + 10 }]}>
-            <View style={styles.badgeRow} accessible accessibilityLabel={`Ruler level ${state.rulerLevel}`}>
-              <Image source={ICONS.laurel} style={[styles.laurel, styles.mirrored]} />
-              <View style={styles.shield}>
-                <Image source={ICONS.shield} style={StyleSheet.absoluteFill} />
-                <Text style={styles.shieldLv}>Lv</Text>
-                <Text style={styles.shieldLevel}>{state.rulerLevel}</Text>
+          {/* The name and level, low in the header (clear of the status bar and the back button). */}
+          <View style={[styles.identitySpot, { left: width * 0.42, top: insets.top + 8 }]}>
+            <View style={styles.identity}>
+              <View style={styles.badgeRow} accessible accessibilityLabel={`Ruler level ${state.rulerLevel}`}>
+                <Image source={ICONS.laurel} style={[styles.laurel, styles.mirrored]} />
+                <View style={styles.shield}>
+                  <Image source={ICONS.shield} style={StyleSheet.absoluteFill} />
+                  <Text style={styles.shieldLv}>Lv</Text>
+                  <Text style={styles.shieldLevel}>{state.rulerLevel}</Text>
+                </View>
+                <Image source={ICONS.laurel} style={styles.laurel} />
               </View>
-              <Image source={ICONS.laurel} style={styles.laurel} />
+              <Text style={styles.name} accessibilityRole="header" numberOfLines={2} adjustsFontSizeToFit>
+                {me ? rulerTitle(me.name, me.hero) : 'Your Ruler'}
+              </Text>
+              <Text style={styles.subtitle} numberOfLines={1} adjustsFontSizeToFit>{`Ruler Level ${state.rulerLevel}  •  Keep Level ${keep}`}</Text>
+              <Bar share={ruler.fraction} style={styles.xpBar} label={ruler.levelSpan === null ? 'Top level' : `${ruler.intoLevel} of ${ruler.levelSpan} XP to level ${ruler.level + 1}`} />
+              <Text style={styles.xpText}>
+                {ruler.levelSpan === null
+                  ? `${fmt.format(state.rulerXp)} XP · top level`
+                  : `${fmt.format(ruler.intoLevel)} / ${fmt.format(ruler.levelSpan)} XP to level ${ruler.level + 1}`}
+              </Text>
             </View>
-            <Text style={styles.name} accessibilityRole="header" numberOfLines={2} adjustsFontSizeToFit>
-              {me ? rulerTitle(me.name, me.hero) : 'Your Ruler'}
-            </Text>
-            <Text style={styles.subtitle} numberOfLines={1} adjustsFontSizeToFit>{`Ruler Level ${state.rulerLevel}  •  Keep Level ${keep}`}</Text>
-            <Bar share={ruler.fraction} style={styles.xpBar} label={ruler.levelSpan === null ? 'Top level' : `${ruler.intoLevel} of ${ruler.levelSpan} XP to level ${ruler.level + 1}`} />
-            <Text style={styles.xpText}>
-              {ruler.levelSpan === null
-                ? `${fmt.format(state.rulerXp)} XP · top level`
-                : `${fmt.format(ruler.intoLevel)} / ${fmt.format(ruler.levelSpan)} XP to level ${ruler.level + 1}`}
-            </Text>
           </View>
         </View>
 
@@ -234,7 +239,9 @@ export default function RulerScreen() {
                 onPress={() => setEditing({ startWith: me.hero })}
                 hitSlop={6}
                 style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
-                <Text style={styles.actionText}>✎  Rename</Text>
+                <Text style={styles.actionText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+                  ✎  Rename
+                </Text>
               </Pressable>
               <View style={styles.actionDivider} />
               <Pressable
@@ -245,7 +252,7 @@ export default function RulerScreen() {
                 onPress={() => setEditing({})}
                 hitSlop={6}
                 style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
-                <Text style={[styles.actionText, !me.canChangeHero && styles.actionOff]}>
+                <Text style={[styles.actionText, !me.canChangeHero && styles.actionOff]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
                   {me.canChangeHero ? '⇄  Change hero' : `⇄  Change hero on ${dateText(me.nextHeroChangeOn)}`}
                 </Text>
               </Pressable>
@@ -399,6 +406,7 @@ export default function RulerScreen() {
 /** Sounds and vibration for the reward moments, each on or off (lib/feedback.ts). */
 function FeelCard() {
   const [sound, setSound] = useState(soundOn);
+  const [music, setMusic] = useState(musicOn);
   const [haptics, setHaptics] = useState(hapticsOn);
   return (
     <View style={styles.card}>
@@ -418,6 +426,19 @@ function FeelCard() {
         />
       </View>
       <View style={styles.feelRow}>
+        <Text style={styles.body}>Music, away from the map</Text>
+        <Switch
+          accessibilityLabel="Music"
+          value={music}
+          onValueChange={(on) => {
+            setMusicOn(on);
+            setMusic(on);
+          }}
+          trackColor={{ true: UI.gold, false: UI.raised }}
+          thumbColor={UI.cream}
+        />
+      </View>
+      <View style={styles.feelRow}>
         <Text style={styles.body}>Vibration</Text>
         <Switch
           accessibilityLabel="Vibration"
@@ -431,7 +452,7 @@ function FeelCard() {
           thumbColor={UI.cream}
         />
       </View>
-      <Text style={styles.note}>Sounds play alongside your own music and stay quiet when your phone is on silent.</Text>
+      <Text style={styles.note}>Sounds and music play under your own music or podcast, even with your phone on silent.</Text>
     </View>
   );
 }
@@ -591,13 +612,13 @@ const styles = StyleSheet.create({
   backText: { color: UI.cream, fontSize: 28, fontWeight: '600', marginTop: -3, marginLeft: -2 },
 
   fade: { position: 'absolute', left: 0, right: 0, backgroundColor: UI.night },
+  /** Where the name and level sit: the header below the status bar, the box at its foot. */
+  identitySpot: { position: 'absolute', right: 12, bottom: 22, justifyContent: 'flex-end' },
   identity: {
-    position: 'absolute',
-    right: 12,
     alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingTop: 6,
-    paddingBottom: 8,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 14,
     borderRadius: RADIUS.card,
     backgroundColor: 'rgba(8,23,46,0.62)',
   },
@@ -613,7 +634,7 @@ const styles = StyleSheet.create({
     fontSize: 21,
     fontWeight: '700',
     textAlign: 'center',
-    marginTop: 4,
+    marginTop: 8,
     textShadowColor: 'rgba(0,0,0,0.8)',
     textShadowRadius: 5,
     textShadowOffset: { width: 0, height: 1 },
@@ -622,16 +643,16 @@ const styles = StyleSheet.create({
     color: UI.gold,
     fontSize: 12,
     fontWeight: '700',
-    marginTop: 2,
+    marginTop: 6,
     textShadowColor: 'rgba(0,0,0,0.8)',
     textShadowRadius: 4,
   },
-  xpBar: { alignSelf: 'stretch', marginTop: 8 },
+  xpBar: { alignSelf: 'stretch', marginTop: 12 },
   xpText: {
     color: UI.text,
     fontSize: 12,
     fontWeight: '600',
-    marginTop: 4,
+    marginTop: 6,
     textShadowColor: 'rgba(0,0,0,0.8)',
     textShadowRadius: 4,
   },
@@ -689,7 +710,7 @@ const styles = StyleSheet.create({
 
   giftDetail: { color: UI.text, fontSize: 12, lineHeight: 17 },
   actions: { flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: UI.lineSoft, paddingTop: 6 },
-  action: { flex: 1, alignItems: 'center', paddingVertical: 2 },
+  action: { flex: 1, alignItems: 'center', paddingVertical: 2, paddingHorizontal: 8 },
   actionDivider: { width: 1, height: 18, backgroundColor: UI.line },
   actionText: { color: CREAM, fontSize: 13, fontWeight: '700' },
   actionOff: { opacity: 0.45 },

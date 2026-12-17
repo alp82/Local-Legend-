@@ -117,7 +117,7 @@ export default function DebugScreen() {
   }
 
   function shareLog() {
-    const header = `Local Legend ${BUILD_MARKER} · ${Platform.OS} ${Platform.Version} · ${Updates.updateId ?? 'embedded'}`;
+    const header = `Sneakers & Swords ${BUILD_MARKER} · ${Platform.OS} ${Platform.Version} · ${Updates.updateId ?? 'embedded'}`;
     const status = trackingRows.map(([k, v]) => `${k}: ${v}`).join('\n');
     Share.share({ message: `${header}\n\n${status}\n\n${log}\n\nBatches:\n${batchLog()}` });
   }

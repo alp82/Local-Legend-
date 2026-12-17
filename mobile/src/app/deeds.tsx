@@ -14,6 +14,7 @@ import { DeedWonCard } from '@/components/deed-won';
 import { RADIUS, UI } from '@/components/theme';
 import { Button, Card, Pill, TEXT, Title } from '@/components/ui';
 import { useDeeds } from '@/hooks/use-deeds';
+import { useMusic } from '@/hooks/use-music';
 import {
   categoryName,
   deedCounts,
@@ -30,6 +31,7 @@ import { tap } from '@/lib/feedback';
 type Claimed = Extract<ClaimDeedResult, { ok: true }>;
 
 export default function DeedsScreen() {
+  useMusic();
   const { deeds, error, claiming, claim } = useDeeds();
   const insets = useSafeAreaInsets();
   /** The claim just made, shown until dismissed. */
