@@ -30,6 +30,7 @@ import { artTier } from '@/lib/kingdom';
 import { SCENE, SPOTS, type Spot, type SpotState } from '@/lib/kingdomScene';
 import { type BuildingId, rules } from '@/lib/rules.generated';
 
+import { TapHint } from './tap-hint';
 import { UI } from './theme';
 
 const SCENE_IMAGE = require('@/assets/kingdom/scene.jpg');
@@ -198,6 +199,7 @@ function SpotView({
   scale,
   pulse,
   animate,
+  pointed,
   onPress,
 }: {
   spot: Spot;
@@ -205,6 +207,8 @@ function SpotView({
   scale: number;
   pulse: Animated.Value;
   animate: boolean;
+  /** The first steps point here (components/tap-hint.tsx). */
+  pointed: boolean;
   onPress: (building: BuildingId) => void;
 }) {
   const x = spot.x * scale;
@@ -239,6 +243,7 @@ function SpotView({
           <Text style={styles.lockTagText}>{`Lv ${state.required}`}</Text>
         </View>
       )}
+      {pointed && <TapHint text={def.name} style={styles.pointer} />}
     </Pressable>
   );
 }
@@ -246,9 +251,12 @@ function SpotView({
 export function KingdomScene({
   states,
   onSpotPress,
+  pointAt,
 }: {
   states: Partial<Record<BuildingId, SpotState>>;
   onSpotPress: (building: BuildingId) => void;
+  /** A spot the first steps point at. */
+  pointAt?: BuildingId | null;
 }) {
   const { width } = useWindowDimensions();
   const scale = width / SCENE.width;
@@ -266,7 +274,18 @@ export function KingdomScene({
       {SPOTS.map((spot) => {
         const state = states[spot.building];
         if (!state) return null;
-        return <SpotView key={spot.building} spot={spot} state={state} scale={scale} pulse={pulse} animate={animate} onPress={onSpotPress} />;
+        return (
+          <SpotView
+            key={spot.building}
+            spot={spot}
+            state={state}
+            scale={scale}
+            pulse={pulse}
+            animate={animate}
+            pointed={pointAt === spot.building}
+            onPress={onSpotPress}
+          />
+        );
       })}
     </View>
   );
@@ -277,6 +296,8 @@ const GOLD_LIGHT = UI.cream;
 const styles = StyleSheet.create({
   scene: { position: 'absolute', left: 0, top: 0 },
   spot: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
+  // Above the marker, centered on it; wider than the spot, so it may hang over either side.
+  pointer: { position: 'absolute', bottom: '100%', marginBottom: -2, width: 160 },
   pressed: { opacity: 0.75 },
   art: { width: '100%', height: '100%' },
   marker: { width: HIT, height: HIT, alignItems: 'center', justifyContent: 'center' },
