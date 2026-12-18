@@ -81,6 +81,11 @@ what the sheet says, in crystal and gems.
 | Rally | 4 | The next army sent (to a camp or to reclaim land) marches with the sheet's `rallyBonus` (25%) more Attack. One waits at a time. |
 | Far Sight | 5 | Once a day: makes tomorrow's detours tonight and shows them. They open tomorrow. |
 
+Tapping a spell opens its card: what it does, and what it costs beside what the
+player has ([art.md](art.md#asking-before-something-is-spent)). Rally and Far
+Sight are cast right there. Scry and Ward go on to the map, ready to aim, and
+Lure to today's detours.
+
 The radii and days the sheet gives only in words are in
 `private.spell_settings()`. `public.cast_spell` records each cast in
 `public.spell_casts`.

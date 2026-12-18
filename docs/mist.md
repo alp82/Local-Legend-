@@ -1,15 +1,41 @@
-# The weekly Mist surge
+# The Mist
 
-This page describes the weekly Mist surge: when it runs, how strong it is,
-what it takes and pays, the land it can and can't take, the gentle first surge,
-and Rest days. It ends with a balance simulation of the first six weeks.
+This page describes how the Mist opens as the player walks, and then the weekly
+Mist surge: when it runs, how strong it is, what it takes and pays, the land it
+can and can't take, the gentle first surge, and Rest days. It ends with a
+balance simulation of the first six weeks.
 
-The SQL lives in `supabase/migrations/*_mist_surge.sql`, and the tests in
+The surge's SQL lives in `supabase/migrations/*_mist_surge.sql`, and the tests in
 `supabase/tests/mist_surge_test.sql`. The app shows the result on the kingdom
 screen (`mobile/src/app/(tabs)/kingdom.tsx`, `mobile/src/lib/surge.ts`).
 
 The server is the authority for every surge. The app only words what
 `get_kingdom` returns.
+
+## Clearing it as you walk
+
+The map opens the Mist with each GPS fix while the app is open, at most every
+2 seconds. The server is slower on purpose: it claims a stretch only once it
+knows the walk's next 2 minutes, in case the player was getting into a car, and
+it hears from the phone every 30 seconds with the app open (every minute
+otherwise). Drawn from the server alone, the Mist opened 2 to 3 minutes late.
+
+So the phone works out the land the walk has just cleared by the server's own
+rule (`mobile/src/lib/freshLand.ts`): walking speed, accuracy, gaps, and the
+strip's width with the Cartographers' Guild and the Wayfinder. It draws that
+land together with the server's (`mobile/src/hooks/use-land.ts`).
+
+- **It only draws.** Chests, mines, resources, XP and the land figure still
+  come from the server, so they follow about 2 minutes later.
+- **The server's answer replaces it.** Once the server has decided about a
+  stretch, the map shows what the server has. Nearly always that is the same
+  land. After getting into a car, the last 2 minutes of the walk can close
+  again.
+- **The two rules must stay the same.** A change to
+  `private.classified_points`, `private.claim_rules` or `private.cells_near`
+  needs the same change in `freshLand.ts`.
+- **A huge realm redraws less often**: rebuilding the Mist may take at most a
+  twentieth of the time, so a later fix opens several steps at once.
 
 ## When the surge runs
 

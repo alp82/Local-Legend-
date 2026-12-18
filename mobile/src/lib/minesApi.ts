@@ -38,6 +38,18 @@ export async function fetchMine(siteId: string): Promise<MineInfo | null> {
   });
 }
 
+/** Levels by site id, of the mines upgraded past level 1. */
+export type MineLevels = Record<string, number>;
+
+/** The player's upgraded mines (public.player_mines: each player reads only their own). */
+export async function fetchMineLevels(): Promise<MineLevels> {
+  return withRetries(async () => {
+    const { data, error } = await client().from('player_mines').select('site_id, level');
+    if (error) throw error;
+    return Object.fromEntries(data.map((m) => [m.site_id, m.level]));
+  });
+}
+
 /** Upgrades a mine to `level`, with one request id across retries, like buildBuilding. */
 export async function upgradeMine(siteId: string, level: number): Promise<UpgradeMineResult> {
   const requestId = randomUUID();

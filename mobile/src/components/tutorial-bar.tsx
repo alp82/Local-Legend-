@@ -6,7 +6,7 @@
 
 import { router, usePathname } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Image, type ImageSourcePropType, LayoutAnimation, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, type ImageSourcePropType, LayoutAnimation, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useMapRevealStatus } from '@/hooks/use-map-reveal';
 import { askTutorial, finishTutorial, useTutorial } from '@/hooks/use-tutorial';
@@ -15,6 +15,7 @@ import { celebrate, tap } from '@/lib/feedback';
 import { isTrackingWanted } from '@/lib/tracking';
 import { currentStep, TUTORIAL_PATHS, TUTORIAL_STEPS, type TutorialStep, WALKING_HINT } from '@/lib/tutorial';
 
+import { DialogCard } from './dialog-card';
 import { FONT, RADIUS, UI } from './theme';
 import { Button } from './ui';
 
@@ -52,6 +53,7 @@ export function TutorialBar() {
 
   // A step just done: its tick shows a moment before the next step (or the closing words).
   const [ticked, setTicked] = useState<TutorialStep | null>(null);
+  const [skipping, setSkipping] = useState(false);
   const shown = useRef<string | null | undefined>(undefined);
   useEffect(() => {
     const id = step?.id ?? null;
@@ -116,13 +118,6 @@ export function TutorialBar() {
   const walking = step.id === 'walk' && tracking;
   const go = !here ? { label: 'Go', onPress: () => router.navigate(TUTORIAL_PATHS[step.place] as never) } : step.id === 'lair' ? { label: 'Lairs', onPress: () => askTutorial({ place: 'map', what: 'lairs' }) } : null;
 
-  function skip() {
-    Alert.alert('Skip the first steps?', 'You can read how to play again from your Ruler’s screen.', [
-      { text: 'Keep going', style: 'cancel' },
-      { text: 'Skip', style: 'destructive', onPress: finishTutorial },
-    ]);
-  }
-
   return (
     <View style={styles.bar}>
       <View style={styles.iconWrap}>
@@ -142,9 +137,28 @@ export function TutorialBar() {
           <Text style={styles.goText}>{`${go.label} ›`}</Text>
         </Pressable>
       )}
-      <Pressable accessibilityRole="button" accessibilityLabel="Skip the first steps" onPress={skip} hitSlop={10} style={styles.close}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Skip the first steps" onPress={() => setSkipping(true)} hitSlop={10} style={styles.close}>
         <Text style={styles.closeText}>✕</Text>
       </Pressable>
+      {skipping && (
+        <DialogCard
+          dialog={{
+            tone: 'calm',
+            icon: ICONS[step.icon],
+            title: 'Skip the first steps?',
+            body: 'You can read how to play again from your Ruler’s screen.',
+            close: 'Keep going',
+            confirm: {
+              label: 'Skip them',
+              run: () => {
+                finishTutorial();
+                return null;
+              },
+            },
+          }}
+          onClose={() => setSkipping(false)}
+        />
+      )}
     </View>
   );
 }

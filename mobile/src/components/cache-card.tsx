@@ -50,8 +50,8 @@ export const LOOT: Record<keyof Resources, { label: string; icon: ImageSourcePro
 };
 
 /** The card's painting (scripts/cut-lair-art.mjs) and its shape. */
-const CHEST_HERO = require('@/assets/lair/chest-hero.jpg');
-const CHEST_HERO_RATIO = 790 / 344;
+export const CHEST_HERO = require('@/assets/lair/chest-hero.jpg');
+export const CHEST_HERO_RATIO = 790 / 344;
 /** Where the chest's glowing seam sits in the painting, as shares of its width and height. */
 const SEAM = { x: 0.56, y: 0.52 };
 /** The deed card's light and sparkles (scripts/generate-deed-art.mjs). */
@@ -62,7 +62,7 @@ const SHINE = {
 const ICON_STEPS = require('@/assets/ui/icon-steps.png');
 
 /** The plate's name for each kind of cache, and its line of lore. */
-const CHEST_NAMES: Record<RewardKind, string> = {
+export const CHEST_NAMES: Record<RewardKind, string> = {
   common: 'Hidden Chest',
   crystal: 'Crystal Chest',
   gem: 'Jeweled Chest',

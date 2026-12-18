@@ -100,8 +100,10 @@ const SCENES = {
     ['sawmill-1', 'Sawmill 1.png'],
     ['sawmill-2', 'Sawmill 2.png'],
     ['sawmill-3', 'Sawmill 3.png'],
-    // Home on the map: the Keep's first look.
-    ['home-castle', 'Castle 1.png'],
+    // Home on the map: the Keep, at the look of its level.
+    ['home-castle-1', 'Castle 1.png'],
+    ['home-castle-2', 'Castle 2.png'],
+    ['home-castle-3', 'Castle 3.png'],
     // Not mines in the game: crystal and gem offers on the map (docs/art.md).
     ['crystal-vein', 'Crystals mine 1.png'],
     ['gem-vein', 'Gems mine 1.png'],
@@ -113,6 +115,24 @@ const SCENES = {
  * in (components/map-layers.tsx).
  */
 const SCENE_SCALE = { kingdom: 0.5, map: 1 };
+
+/**
+ * Where the white background shows through gaps in a painting (a crane, a railing, a flag's pole):
+ * a point in each, in the cut picture's pixels. Found by eye, since pale stone and foam are just
+ * as white.
+ */
+const GAPS = {
+  'Castle 1.png': [[311, 21]],
+  'Castle 2.png': [[346, 25], [139, 305]],
+  'Castle 3.png': [[356, 33]],
+  'Gold Mine Upgrade Progression2.png': [[488, 239]],
+  'Gold Mine Upgrade Progression3.png': [[590, 67], [544, 100], [511, 121], [531, 132], [650, 139], [634, 142], [537, 154], [613, 176], [675, 176], [545, 206], [551, 224], [523, 225], [632, 291]],
+  'Stone mine 1.png': [[422, 162], [427, 201], [433, 201]],
+  'Stone mine 2.png': [[442, 82], [397, 96], [457, 136], [448, 137], [455, 223], [476, 230], [494, 240]],
+  'Stone mine 3.png': [[515, 155], [437, 178], [504, 185], [545, 239], [556, 239], [436, 241], [464, 252], [465, 298]],
+  'Sawmill 2.png': [[88, 312], [62, 325]],
+  'Sawmill 3.png': [[315, 24], [271, 155], [579, 205], [534, 221], [516, 231], [642, 245], [634, 248], [149, 297]],
+};
 
 const uiDir = join(root, 'assets', 'ui');
 rmSync(uiDir, { recursive: true, force: true });
@@ -380,7 +400,8 @@ for (const [folder, list] of Object.entries(SCENES)) {
   const dir = join(root, 'assets', folder);
   mkdirSync(dir, { recursive: true });
   for (const [name, file] of list) {
-    const image = cutout(source(file));
+    const cut = cutout(source(file));
+    const image = GAPS[file] ? cutWhite(cut, { from: GAPS[file] }) : cut;
     const w1 = Math.max(1, Math.round((image.width * SCENE_SCALE[folder]) / 3));
     const h1 = Math.max(1, Math.round((image.height * SCENE_SCALE[folder]) / 3));
     write(dir, name, image, w1, h1);

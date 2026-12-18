@@ -38,9 +38,8 @@ import { DeedMedal } from '@/components/deed-medal';
 import { HERO_ART } from '@/components/hero-art';
 import { HeroPicker } from '@/components/hero-picker';
 import { Welcome } from '@/components/welcome';
-import { BUILDING_ART } from '@/components/kingdom-scene';
 import { FONT, RADIUS, UI } from '@/components/theme';
-import { unitArt } from '@/components/unit-art';
+import { unlockArt } from '@/components/unlock-art';
 import { useDeeds } from '@/hooks/use-deeds';
 import { useKingdom } from '@/hooks/use-kingdom';
 import { useMusic } from '@/hooks/use-music';
@@ -50,7 +49,7 @@ import { hapticsOn, musicOn, playSound, setHapticsOn, setMusicOn, setSoundOn, so
 import { acres } from '@/lib/format';
 import { HEROES, type HeroId, rulerTitle } from '@/lib/heroes';
 import { PLOTS } from '@/lib/kingdomApi';
-import { nextUnlocks, type UnlockArt } from '@/lib/ruler';
+import { nextUnlocks } from '@/lib/ruler';
 import { fetchRulerStats, type RulerStats } from '@/lib/rulerApi';
 import { rulerProgress } from '@/lib/rulerLevel';
 import { rules, type UnitId } from '@/lib/rules.generated';
@@ -71,7 +70,6 @@ const ICONS = {
   coins: require('@/assets/ui/icon-coins.png'),
   map: require('@/assets/ui/tab-map.png'),
   chest: require('@/assets/map/cache-chest.png'),
-  mine: require('@/assets/map/gold-mine-1.png'),
 };
 /** The scene's shape: the kingdom card shows its top, the Keep on the hill. */
 const SCENE_RATIO = 941 / 1672;
@@ -92,13 +90,6 @@ const fmt = new Intl.NumberFormat('en-US');
 const km = (v: number) => `${v.toFixed(1)} km`;
 const area = acres;
 const dateText = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
-
-function unlockArt(art: UnlockArt): ImageSourcePropType {
-  if (art.kind === 'unit') return unitArt(art.id, art.tier ?? 1).thumb;
-  if (art.kind === 'building') return BUILDING_ART[art.id]?.[1] ?? ICONS.castle;
-  if (art.kind === 'mines') return ICONS.mine;
-  return ICONS.hammer;
-}
 
 export default function RulerScreen() {
   useMusic();

@@ -5,6 +5,8 @@ import { AppState } from 'react-native';
 import { fetchKingdom, type BuildResult, type KingdomState, type RecruitResult } from '@/lib/kingdomApi';
 import { supabaseConfigError } from '@/lib/supabase';
 
+import { rememberBuildingLevels } from './use-building-levels';
+
 function message(error: unknown) {
   if (error instanceof Error) return error.message;
   if (typeof error === 'object' && error && 'message' in error) return String((error as { message: unknown }).message);
@@ -26,6 +28,7 @@ export function useKingdom() {
     fetchKingdom().then(
       (k) => {
         setState(k);
+        rememberBuildingLevels(k.kingdom.buildings);
         setError(null);
       },
       (e) => setError(message(e)),
@@ -38,6 +41,7 @@ export function useKingdom() {
     try {
       const r = await call();
       setState((s) => (s ? { ...s, ...r.economy, kingdom: r.kingdom } : s));
+      rememberBuildingLevels(r.kingdom.buildings);
       setError(null);
       return r;
     } catch (e) {

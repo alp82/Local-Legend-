@@ -197,8 +197,9 @@ The collection pays the offer's reward and XP through the ledger, with reason
 what the batch collected.
 
 The app announces each opened chest once ("Chest opened!" with what was
-inside), and each mine that comes onto the player's land ("Mine captured!",
-with what it will give once built). `public.get_news()` lists both for the
+inside; the chest rattles, then bursts open, see [Celebrations](art.md#celebrations)),
+and each mine that comes onto the player's land ("Mine captured!", with its
+first yield and what it gives each day). `public.get_news()` lists both for the
 last 7 days; the app remembers which ones it has shown (`lib/newsApi.ts`,
 `hooks/use-news.ts`) and stays quiet about the week before its first call.
 
