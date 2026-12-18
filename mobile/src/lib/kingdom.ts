@@ -82,11 +82,6 @@ export function unitCost(unit: UnitId, count: number, tier: Tier = 1): Resources
   return times(troopStats(troopId(unit, tier)).cost, count);
 }
 
-/** The cost of upgrading `count` of a unit from Tier I to Tier II: the difference in price. */
-export function upgradeCost(unit: UnitId, count: number): Resources {
-  return times(rules.units[unit].tier2.upgradeCost, count);
-}
-
 /** How many `each` the balances pay for. */
 function affordable(each: Resources, balances: Resources, most: number): number {
   let n = most;
@@ -103,12 +98,6 @@ function trainingLevel(unit: UnitId, kingdom: Kingdom): number {
 export function affordableUnits(unit: RecruitableUnit, kingdom: Kingdom, balances: Resources, tier: Tier = 1): number {
   if (trainingLevel(unit, kingdom) < rules.units[unit].buildingLevel) return 0;
   return affordable(unitCost(unit, 1, tier), balances, kingdom.recruits[unit]?.available ?? 0);
-}
-
-/** How many Tier I units of `unit` at home the player can upgrade now, by what they cost; 0 before Tier II is open. */
-export function affordableUpgrades(unit: UnitId, kingdom: Kingdom, balances: Resources, tier: Tier): number {
-  if (tier !== 2) return 0;
-  return affordable(upgradeCost(unit, 1), balances, kingdom.garrison[unit] ?? 0);
 }
 
 /**
@@ -139,16 +128,19 @@ export function weeklyPikemen(barracksLevel: number): number {
   return weeklyRecruits('pikeman', barracksLevel);
 }
 
-/** Art tier 1 to 3 for a building level, spread evenly over its levels. */
+/**
+ * Which of its 3 paintings a building or a mine shows at a level: the first at level 1, the
+ * second from level 2 (the first upgrade always shows), the third in the upper half of its levels.
+ */
 export function artTier(level: number, maxLevel: number): 1 | 2 | 3 {
   if (level <= 1) return 1;
-  return Math.min(3, 1 + Math.floor(((level - 1) * 3) / maxLevel)) as 1 | 2 | 3;
+  return level > (maxLevel + 1) / 2 ? 3 : 2;
 }
 
 /** "120 gold, 5 wood" for the non-zero amounts. */
 export function formatResources(amounts: Partial<Resources>): string {
   const parts = RESOURCE_IDS.filter((id) => (amounts[id] ?? 0) > 0).map(
-    (id) => `${new Intl.NumberFormat('en-US').format(amounts[id]!)} ${id}`,
+    (id) => `${new Intl.NumberFormat('en-US').format(amounts[id]!)} ${id === 'gems' && amounts[id] === 1 ? 'gem' : id}`,
   );
   return parts.length > 0 ? parts.join(', ') : 'free';
 }

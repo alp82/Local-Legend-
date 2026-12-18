@@ -135,6 +135,16 @@ strength. Surge strength doesn't follow the garrison, so later tiers (Knights
 II at Ruler 17, Angels II at 27) make surges easier for the players who reach
 them; the Keep draw is the lever if that proves too much.
 
+**Free Tier II and lair renown** (December 2026) came next. Promotion is now
+free, so the model's player keeps the upgrade gold (20 a Pikeman, a few hundred
+gold in week 2) and every Pikeman defends at 9 from the day Barracks 2 and
+Ruler 5 meet, a little more than the paid upgrade gave; the surge numbers above
+are a floor. Lairs now grow with each tier's renown (+8% Defense and loot per
+win, −8% per loss), so a player who wins every day meets lairs about twice as
+strong after ten wins of a tier, and earns about twice the gold from them.
+Neither was run through the six-week model yet: play should show whether the
+renown step is right.
+
 ## Levers for the next pass
 
 If play shows a part is off, these are the single values to change:
@@ -144,6 +154,7 @@ If play shows a part is off, these are the single values to change:
 | Surges feel too hard or too easy | Keep draw, or strength per frontier km (10) | `private.surge_settings()`, sheet `Mist_Per_km` |
 | Explorers lose too much land | Strength per frontier km, or the faded multiplier | Sheet `Mist_Per_km`, `Faded_Mult` |
 | Lairs too rich or too weak | Tier Defense and loot, growth | `private.camp_settings()` |
+| Lairs grow too fast or too slow for strong players | Renown step (8%) and cap (20) | `private.renown_settings()` |
 | Early levels too slow or fast | `XP_L3` to `XP_L5`, `XP_Step` | Sheet **Inputs** |
 | Detours not worth it | Band multipliers and XP | `private.detour_band_rewards()` |
 | The first day too generous | Founding constructions | `private.founding_settings()` |

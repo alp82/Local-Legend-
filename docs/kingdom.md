@@ -81,6 +81,11 @@ what the sheet says, in crystal and gems.
 | Rally | 4 | The next army sent (to a camp or to reclaim land) marches with the sheet's `rallyBonus` (25%) more Attack. One waits at a time. |
 | Far Sight | 5 | Once a day: makes tomorrow's detours tonight and shows them. They open tomorrow. |
 
+Tapping a spell opens its card: what it does, and what it costs beside what the
+player has ([art.md](art.md#asking-before-something-is-spent)). Rally and Far
+Sight are cast right there. Scry and Ward go on to the map, ready to aim, and
+Lure to today's detours.
+
 The radii and days the sheet gives only in words are in
 `private.spell_settings()`. `public.cast_spell` records each cast in
 `public.spell_casts`.
@@ -181,25 +186,34 @@ holds and 20% (Pikemen 10%) when it breaks through. See
 
 ### Tiers
 
-Each unit has a Tier II, 1.5 times its Attack and Defense (the Units sheet's
-`Tier2_Stats`) for about 1.35 times the gold. It opens when the unit's
-building **and** the Ruler reach the levels in the sheet's "Tier II unit"
-table:
+Each unit has a Tier II with its own name, 1.5 times its Attack and Defense
+(the Units sheet's `Tier2_Stats`) for about 1.35 times the gold. It opens
+when the unit's building **and** the Ruler reach the levels in the sheet's
+"Tier II unit" table:
 
-| Tier II | Building level | Ruler level | Cost | Attack | Defense | Upgrade from Tier I |
-| ------- | -------------- | ----------- | ---- | ------ | ------- | ------------------- |
-| Pikemen II | Barracks 2 | 5 | 80 gold | 3 | 9 | 20 gold |
-| Archers II | Archery Range 2 | 11 | 200 gold | 21 | 5 | 50 gold |
-| Knights II | Stable 4 | 17 | 550 gold | 66 | 60 | 150 gold |
-| Battlemages II | Mage Guild 5 | 23 | 950 gold, 1 crystal | 75 | 18 | 250 gold |
-| Angels II | Dawn Gate 2 | 27 | 4,000 gold, 3 gems | 390 | 390 | 1,000 gold, 1 gem |
+| Tier I | Tier II | Building level | Ruler level | Cost | Attack | Defense |
+| ------ | ------- | -------------- | ----------- | ---- | ------ | ------- |
+| Pikeman | Shieldwarden | Barracks 2 | 5 | 80 gold | 3 | 9 |
+| Archer | Mist Ranger | Archery Range 2 | 11 | 200 gold | 21 | 5 |
+| Knight | Dawn Rider | Stable 4 | 17 | 550 gold | 66 | 60 |
+| Battlemage | Stormcaller | Mage Guild 5 | 23 | 950 gold, 1 crystal | 75 | 18 |
+| Angel | Seraph (Seraphim) | Dawn Gate 2 | 27 | 4,000 gold, 3 gems | 390 | 390 |
+
+A player has **one tier of each unit**: two of the same unit side by side is
+more than a phone screen can make clear, and building the level that opens
+Tier II should feel like the reward it is.
 
 - **New recruits** arrive as Tier II once it's open, at the Tier II price.
   Tier II recruits come from the same weekly pool: the +25% a building level
   still grows it.
-- **Units already owned** stay Tier I until the player pays the difference
-  (the upgrade column, Tier II cost minus Tier I cost; the generator checks
-  it). Only units at home can be upgraded, not ones out on a march.
+- **Units already owned are promoted for free** (December 2026,
+  `*_free_tier_two.sql`): `private.promote_troops` turns every Tier I unit at
+  home into Tier II for each unit whose Tier II is open. It runs at the end of
+  `private.settle_marches`, so every call that settles marches promotes
+  (`get_kingdom`, `get_army`, recruiting, the surge), and right after
+  `build_building`, so a Barracks upgrade shows its Shieldwardens at once.
+  Units out on a march are promoted when they come home. The sheet's
+  "Upgrade from Tier I" column is no longer charged.
 - The tiers are counted apart, under a **troop id**: the unit's id for Tier I
   (`pikeman`) and the id with `-2` for Tier II (`pikeman-2`). Garrisons,
   marches, battle losses and surge losses all use troop ids.
@@ -208,20 +222,22 @@ table:
   firm in surges) are the same at both tiers.
 - `recruit_units(p_unit, p_count, p_request_id, p_tier default 1)`
   recruits at the tier asked for. An app from before tiers sends no tier, so
-  it recruits Tier I at the price it shows; Tier I plus the upgrade costs what
-  Tier II does, so this gives nothing away. Tier II fails with
-  `needs_building` or `ruler_level` until it's open.
-- `upgrade_units(p_unit, p_count, p_request_id)` upgrades `p_count` Tier I
-  units at home. It fails with `needs_building`, `ruler_level`,
-  `not_enough_units` (with `available`) or `not_enough` (with
-  `missing`). It's recorded in `kingdom_actions` (kind `upgrade`) and the
-  ledger (reason `upgrade`), and retries with the same request id are
-  duplicates.
+  it recruits Tier I at the price it shows; those are promoted on the next
+  call, so such an app saves the difference (20 gold a Pikeman). Tier II fails
+  with `needs_building` or `ruler_level` until it's open.
+- `upgrade_units(p_unit, p_count, p_request_id)` stays for apps from before
+  free promotion: with no Tier I units left at home it fails with
+  `not_enough_units`.
 
-The app shows the tier a unit recruits at: the unit screen, its card on the
-Army tab and the building's "Trained here" row show Tier II stats and art once
-it's open. While Tier I units are home, the unit screen switches between
-recruiting and upgrading them (`mobile/src/lib/troops.ts`).
+The app shows the tier a unit recruits at, by its Tier II name: the unit
+screen, its card on the Army tab and the building's "Trained here" row show
+Tier II stats and art once it's open, with what Tier II adds (▲3) after Attack
+and Defense. The building level that opens a Tier II says so on the building's
+screen: "Pikemen become Shieldwardens, free", and their Attack / Defense
+2 / 6 → 3 / 9. When a Tier II opens, a card says so once ("Your Pikemen are
+now Shieldwardens!", `components/tier-up-card.tsx`, remembered in the
+`tier2_shown` key of the phone's store). Names and gains are in
+`mobile/src/lib/troops.ts`.
 
 ## Treasury caps
 

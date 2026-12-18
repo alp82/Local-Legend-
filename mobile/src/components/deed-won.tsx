@@ -134,10 +134,10 @@ export function DeedWonCard({ result, onClose }: { result: Claimed; onClose: () 
   const gleam = useValue();
   const [still, setStill] = useState(false);
 
-  // The fanfare as the card opens: the Ruler level's when the deed brought one.
+  // The fanfare as the card opens. A Ruler level it brought has its own card after (level-up-card.tsx).
   useEffect(() => {
-    celebrate(result.levelUp ? 'levelUp' : 'deed');
-  }, [result.levelUp]);
+    celebrate('deed');
+  }, []);
 
   useEffect(() => {
     let cancelled = false;

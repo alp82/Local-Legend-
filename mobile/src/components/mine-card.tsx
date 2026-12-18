@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import type { Economy } from '@/lib/economyApi';
 import type { HeroId } from '@/lib/heroes';
 import { formatResources } from '@/lib/kingdom';
-import { MINE_BLURBS, mineCard } from '@/lib/mines';
+import { MINE_BLURBS, mineCard, mineLook } from '@/lib/mines';
 import { fetchMine, type MineInfo, upgradeMine, type UpgradeMineResult } from '@/lib/minesApi';
 import type { MineId, Resources } from '@/lib/rules.generated';
 import { celebrate, tap } from '@/lib/feedback';
@@ -16,11 +16,29 @@ import { timeOf } from '@/lib/format';
 import { BuildingCard } from './building-card';
 import { RESOURCES } from './game-hud';
 
-export const MINE_ART = {
-  sawmill: require('@/assets/map/sawmill-1.png'),
-  quarry: require('@/assets/map/quarry-1.png'),
-  goldMine: require('@/assets/map/gold-mine-1.png'),
-} satisfies Record<MineId, number>;
+/** Each mine's three paintings; see mineLook. */
+const MINE_ART = {
+  sawmill: {
+    1: require('@/assets/map/sawmill-1.png'),
+    2: require('@/assets/map/sawmill-2.png'),
+    3: require('@/assets/map/sawmill-3.png'),
+  },
+  quarry: {
+    1: require('@/assets/map/quarry-1.png'),
+    2: require('@/assets/map/quarry-2.png'),
+    3: require('@/assets/map/quarry-3.png'),
+  },
+  goldMine: {
+    1: require('@/assets/map/gold-mine-1.png'),
+    2: require('@/assets/map/gold-mine-2.png'),
+    3: require('@/assets/map/gold-mine-3.png'),
+  },
+} satisfies Record<MineId, Record<1 | 2 | 3, number>>;
+
+/** A mine's painting at a level. */
+export function mineArt(mine: MineId, level = 1): number {
+  return MINE_ART[mine][mineLook(mine, level)];
+}
 
 function upgradeOutcome(r: UpgradeMineResult, name: string): string {
   if (r.ok) return `${name} level ${r.level}: +${r.outputPerDay} a day. +${r.xp} XP${r.levelUp ? ` · Ruler level ${r.rulerLevel}!` : ''}`;
@@ -51,7 +69,9 @@ export function MineCard({
   rulerLevel,
   hero,
   balances,
+  level,
   onEconomy,
+  onLevel,
   onClose,
 }: {
   mine: MineId;
@@ -61,8 +81,12 @@ export function MineCard({
   rulerLevel: number;
   hero?: HeroId | null;
   balances: Resources | undefined;
+  /** The level the map knows it at, until the server's answer comes. */
+  level: number;
   /** The economy after an upgrade spent from it. */
   onEconomy: (economy: Economy) => void;
+  /** The level after an upgrade, for the map to show its new look at once. */
+  onLevel: (level: number) => void;
   onClose: () => void;
 }) {
   const [info, setInfo] = useState<MineInfo | null>(null);
@@ -96,8 +120,9 @@ export function MineCard({
     tap();
     try {
       const r = await upgradeMine(siteId, level);
-      if (r.ok) celebrate(r.levelUp ? 'levelUp' : 'build');
+      if (r.ok) celebrate('build');
       setInfo(r.mineState);
+      if (r.ok) onLevel(r.level);
       onEconomy(r.economy);
       setMessage(upgradeOutcome(r, card.name));
     } catch (e) {
@@ -115,7 +140,7 @@ export function MineCard({
       title={card.name}
       levelLine={loading ? 'Yours' : card.levelLine}
       description={(siteName && owned ? `${siteName}. ` : '') + MINE_BLURBS[mine]}
-      art={MINE_ART[mine]}
+      art={mineArt(mine, info?.level ?? level)}
       cost={card.cost}
       balances={balances}
       xp={card.xp}

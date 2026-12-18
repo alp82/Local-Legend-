@@ -244,10 +244,23 @@ host), and the storage. A 2 km radius is about 120 to 170 z16 tiles plus 30 to 4
 `--at` and `--radius-km`.
 
 Pre-paint every tester's home area before step 8. It matters more because of the distance
-rule: the app only gets tiles painted within 2 km of the player's claimed cells or of the
-positions they uploaded in the last 7 days. A new player who hasn't walked yet gets
-painting only in pre-painted areas, and around themselves once their first walk is
-uploaded.
+rule: the app only gets tiles painted within 2 km of the player's own ground. That's their
+claimed cells, the positions they uploaded in the last 7 days, and, for a player with no
+land yet, where they start:
+
+- As soon as the app knows a new player's position, it calls `set_legend_map_start`
+  (migration `*_legend_map_start.sql`).
+- That position counts as their ground for 7 days, and the 3 × 3 z16 tiles around it are
+  queued on screen (priority 0) at once.
+- Players with land get none: their land is their ground.
+- A player may move their start to another z16 tile at most `start_positions` times (3), so
+  starts can't paint arbitrary places again and again.
+- The usual limits apply to every tile.
+
+So a new player's streets get painted before their first walk. The middle tiles take about
+10 to 25 s on the host, so they usually arrive just after the first-time map reveal
+([map-reveal.md](map-reveal.md)), not during it. Pre-painting still makes the first look
+instant.
 
 Ground nobody has painted yet took about
 25 s to fill a phone screen with one painter on a fast desktop, and will take longer on the
@@ -285,8 +298,9 @@ installed builds. The iOS fingerprint is `290857d25ef8e4ef500d44c44b43105e4625b2
 
 1. Open the app, close it and open it again: the update applies on the next launch.
 2. At walking zoom, the painted map shows under the Mist and territory. New ground near your
-   own territory or recent walks fills in a few seconds after the "Painting the map…" pill
-   appears. Ground farther away shows the street map unless it was pre-painted.
+   own territory, recent walks or (with no land yet) where you are fills in a few seconds
+   after the "Painting the map…" pill appears. Ground farther away shows the street map
+   unless it was pre-painted.
 3. **Debug > Legend map** switches it off and on.
 4. On the server, `src/status.mjs` shows `players_today` counting up.
 
@@ -916,6 +930,7 @@ The migrations set these launch values (November 26, 2026), with the map switche
 | `global_daily_tiles` | 2000 units | About 5 testers exploring use about 150 units a day each, 750 together: 2.5 times headroom, and at most about 2 hours 15 minutes of worker time a day |
 | `max_queue_depth` | 500 units | About 33 minutes of work at 4 s per tile. A deeper queue only means tiles painted long after the player has walked on |
 | `near_player_m` | 2000 m | A screen and its ring at walking zoom fit well inside it |
+| `start_positions` | 3 | Places a player with no land may start from (`set_legend_map_start`); 0 turns starts off |
 
 All limits count cost units: a z16 tile is 1 unit, a z15 tile 1 plus each of its four z16
 children not painted or queued yet (up to 5). Pre-painting (`queue_legend_map_tiles`) doesn't

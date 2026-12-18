@@ -13,11 +13,13 @@
 //   tile on screen becomes ready, `revision` changes and the layer is mounted afresh under a
 //   new source id (painted tiles come back from MapLibre's cache, without the network).
 // - Label files are loaded only for tiles the server reports painted.
+// - A new player has no ground yet, so nothing near them would be painted until their first
+//   walk. useLegendMapStart tells the server where they are as soon as the app knows.
 import { OfflineManager } from '@maplibre/maplibre-react-native';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { fetchLegendMapConfig, requestLegendMapTiles, type LegendMapConfig } from '@/lib/legendMapApi';
+import { fetchLegendMapConfig, requestLegendMapTiles, setLegendMapStart, type LegendMapConfig } from '@/lib/legendMapApi';
 import {
   legendMapLabelUrl,
   legendMapTileUrl,
@@ -61,6 +63,8 @@ export type LegendMapState = {
   /** A limit kept tiles from being queued (daily cap, global limit, full queue). */
   capped: boolean;
   error: string | null;
+  /** Asks for the tiles on screen again, with a fresh stall limit. */
+  refresh: () => void;
 };
 
 function storedConfig(): LegendMapConfig | null {
@@ -124,6 +128,10 @@ export function useLegendMap(
       (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
     );
   });
+  const refresh = () => {
+    poll.current = { key: '', state: null };
+    setPollTick((t) => t + 1);
+  };
   useEffect(() => {
     OfflineManager.setMaximumAmbientCacheSize(AMBIENT_CACHE_BYTES).catch(() => {});
     loadConfig();
@@ -204,5 +212,31 @@ export function useLegendMap(
     pendingOnScreen: on ? pendingOnScreen : 0,
     capped,
     error,
+    refresh,
   };
+}
+
+/**
+ * Tells the server where a player with no land is (set_legend_map_start, once per position):
+ * it counts as their own ground until their first walk, so the streets around them are painted
+ * before they've walked them, and the tiles around it are queued at once. Then `onSent` (the
+ * map's refresh) asks for the tiles on screen again, now near the player's ground.
+ * Pass null once they have land (their land is their ground), and while the position is unknown.
+ */
+export function useLegendMapStart(at: [number, number] | null, onSent: () => void) {
+  const key = at ? `${at[0].toFixed(4)},${at[1].toFixed(4)}` : '';
+  const send = useEffectEvent(() => {
+    if (!at) return undefined;
+    let cancelled = false;
+    setLegendMapStart(at).then(
+      (r) => {
+        if (!cancelled && r.ok) onSent();
+      },
+      () => {}, // offline: the app's next start sends it again
+    );
+    return () => {
+      cancelled = true;
+    };
+  });
+  useEffect(() => (key ? send() : undefined), [key]);
 }

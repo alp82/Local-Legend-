@@ -1,7 +1,8 @@
 // Contract between the app and the Legend map backend. The tiles themselves come straight
 // from the public Storage bucket; these calls only read the switches and queue tiles.
 // Server side: supabase/migrations/*_fantasy_tiles.sql (get_legend_map_config,
-// request_legend_map_tiles) and supabase/legend-map-renderer (painting).
+// request_legend_map_tiles), *_legend_map_start.sql (set_legend_map_start) and
+// supabase/legend-map-renderer (painting).
 import type { TileZXY } from './legendMapTiles';
 import { ensureSession } from './playerState';
 import { supabase, supabaseConfigError } from './supabase';
@@ -24,6 +25,12 @@ export type LegendMapRequest = {
   far: number;
 };
 
+/** Where a player with no land starts: their ground until their first walk. */
+export type LegendMapStart =
+  | ({ ok: true } & LegendMapRequest)
+  /** off: the Legend map is switched off; land: the player has land; used: they moved their start too often. */
+  | { ok: false; reason: 'off' | 'land' | 'used' };
+
 function client() {
   if (!supabase) throw new Error(supabaseConfigError ?? 'Supabase is not configured.');
   return supabase;
@@ -43,4 +50,15 @@ export async function requestLegendMapTiles(tiles: TileZXY[], visible: number): 
   const { data, error } = await client().rpc('request_legend_map_tiles', { p_tiles: tiles, p_visible: visible });
   if (error) throw error;
   return data as LegendMapRequest;
+}
+
+/**
+ * For a player with no land yet: where they stand counts as their own ground until their first
+ * walk, so the tiles around it may be painted, and the 3 × 3 tiles around it are queued at once.
+ */
+export async function setLegendMapStart([lng, lat]: [number, number]): Promise<LegendMapStart> {
+  await ensureSession();
+  const { data, error } = await client().rpc('set_legend_map_start', { p_lng: lng, p_lat: lat });
+  if (error) throw error;
+  return data as LegendMapStart;
 }

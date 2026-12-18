@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { buildFog, findGaps, retryDelayMs, revealArea, signedArea, type Position } from '../geo';
+import { buildFog, findGaps, retryDelayMs, signedArea, type Position } from '../geo';
 import type { TerritoryGeoJSON } from '../territoryApi';
 
 const square = (x: number, y: number, s = 0.001): Position[] => [
@@ -67,30 +67,6 @@ describe('buildFog', () => {
     const open = square(10, 50).slice(0, 4);
     const [world] = fogParts(fc([open]));
     expect(world[1][0]).toEqual(world[1][world[1].length - 1]);
-  });
-});
-
-describe('revealArea', () => {
-  it('is empty on first load', () => {
-    expect(revealArea(null, fc([square(10, 50)])).features).toHaveLength(0);
-  });
-
-  it('skips unchanged polygons and returns new ones', () => {
-    const a = square(10, 50);
-    const b = square(11, 50);
-    const reveal = revealArea(fc([a]), fc([a], [b]));
-    expect(reveal.features).toHaveLength(1);
-    expect((reveal.features[0].geometry as GeoJSON.Polygon).coordinates).toHaveLength(1);
-  });
-
-  it('cuts old land out of a grown polygon', () => {
-    const old = square(10.002, 50.002, 0.001);
-    const grown = square(10, 50, 0.01);
-    const reveal = revealArea(fc([old]), fc([grown]));
-    const rings = (reveal.features[0].geometry as GeoJSON.Polygon).coordinates as Position[][];
-    expect(rings).toHaveLength(2);
-    expect(signedArea(rings[0])).toBeGreaterThan(0);
-    expect(signedArea(rings[1])).toBeLessThan(0);
   });
 });
 

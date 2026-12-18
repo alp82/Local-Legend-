@@ -44,7 +44,7 @@ export function PreviewUpdate() {
   return (
     <SafeAreaView edges={['top']} style={styles.banner}>
       <Text style={styles.title}>A new Android preview is ready</Text>
-      <Text style={styles.body}>Download the APK and open it to update Local Legend.</Text>
+      <Text style={styles.body}>Download the APK and open it to update Sneakers & Swords.</Text>
       <View style={styles.actions}>
         <Pressable accessibilityRole="button" onPress={() => setDismissed(true)}>
           <Text style={styles.later}>Later</Text>

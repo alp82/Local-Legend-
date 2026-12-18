@@ -5,13 +5,13 @@
 //   the map shows as much as it can; the shoe starts and stops tracking in one tap, and pulses
 //   while it tracks. Tap the tab or swipe it up for the full panel: a title and a line about
 //   walking with the shoe beside them, today's walk, the week's next goal, today's detours, the
-//   lairs in the Mist, and the map's actions (Reclaim, Magic).
+//   lairs in the Mist, and the map's actions (Reclaim, Magic). During the first steps
+//   (docs/tutorial.md), a gold ring and a tag point at the shoe until the first walk.
 // Shows what the server returns; the app never computes a reward.
 
 import { useEffect, useMemo, useState } from 'react';
 import {
   AccessibilityInfo,
-  Alert,
   Animated,
   Easing,
   Image,
@@ -32,6 +32,8 @@ import type { DetourOffer } from '@/lib/detoursApi';
 import type { Economy, WeekGoals } from '@/lib/economyApi';
 import { acres, pitches } from '@/lib/format';
 
+import { DialogCard } from './dialog-card';
+import { TapHint } from './tap-hint';
 import { FONT, RADIUS, UI } from './theme';
 
 const ICON_SHOE = require('@/assets/hud/running-shoe.png');
@@ -57,6 +59,7 @@ export function MapStats({
   mistLabel: string;
   onMist: () => void;
 }) {
+  const [landOpen, setLandOpen] = useState(false);
   return (
     <View style={styles.stats} pointerEvents="box-none">
       <View style={styles.chip} accessible accessibilityLabel={`Walked today: ${todayKm === null ? 'loading' : `${km(todayKm)} kilometers`}`}>
@@ -70,13 +73,7 @@ export function MapStats({
         accessibilityLabel={`Land: ${landM2 === null ? 'under the Mist' : acres(landM2)}`}
         accessibilityHint="Says how big that is"
         disabled={landM2 === null}
-        onPress={() =>
-          landM2 !== null &&
-          Alert.alert(
-            `Your land: ${acres(landM2)}`,
-            `That's ${pitches(landM2)}. An acre is about half a football pitch.\n\nEvery street you walk for the first time claims a strip 60 m wide; walking it again keeps it yours.`,
-          )
-        }
+        onPress={() => setLandOpen(true)}
         style={({ pressed }) => [styles.chip, pressed && styles.pressed]}>
         <Image source={ICON_FLAG} style={styles.chipIcon} />
         <Text style={styles.chipText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
@@ -94,6 +91,18 @@ export function MapStats({
           {mistLabel}
         </Text>
       </Pressable>
+      {landOpen && landM2 !== null && (
+        <DialogCard
+          dialog={{
+            tone: 'gold',
+            kicker: 'Your realm',
+            icon: ICON_FLAG,
+            title: acres(landM2),
+            body: `That's ${pitches(landM2)}. An acre is about half a football pitch.\n\nEvery street you walk for the first time claims a strip 60 m wide; walking it again keeps it yours.`,
+          }}
+          onClose={() => setLandOpen(false)}
+        />
+      )}
     </View>
   );
 }
@@ -112,12 +121,14 @@ type Props = {
   camps: Camp[];
   onCamp: (id: number) => void;
   actions: WalkAction[];
+  /** The first steps point at the shoe. */
+  pointShoe?: boolean;
 };
 
 /** Below this drag, in dp, a swipe on the bar is a tap. */
 const SWIPE = 16;
 
-export function WalkBar({ tracking, onToggleTracking, open, onOpen, today, week, offers, onOffer, camps, onCamp, actions }: Props) {
+export function WalkBar({ tracking, onToggleTracking, open, onOpen, today, week, offers, onOffer, camps, onCamp, actions, pointShoe }: Props) {
   const { height } = useWindowDimensions();
   const setOpen = (next: boolean) => {
     if (next === open) return;
@@ -188,8 +199,9 @@ export function WalkBar({ tracking, onToggleTracking, open, onOpen, today, week,
           )}
         </Pressable>
         <View>
-          <Pulse on={tracking} />
+          <Pulse on={tracking || !!pointShoe} gold={!tracking} />
           {shoe(true)}
+          {pointShoe && !tracking && <TapHint text="Tap to walk" arrow="right" style={styles.shoeHint} />}
         </View>
       </View>
     );
@@ -318,8 +330,8 @@ export function WalkBar({ tracking, onToggleTracking, open, onOpen, today, week,
   );
 }
 
-/** A ring that swells and fades around the shoe while it tracks, so a glance tells it's on. */
-function Pulse({ on }: { on: boolean }) {
+/** A ring that swells and fades around the shoe while it tracks, so a glance tells it's on; gold when it calls for a first walk. */
+function Pulse({ on, gold }: { on: boolean; gold?: boolean }) {
   const [t] = useState(() => new Animated.Value(0));
   useEffect(() => {
     if (!on) return;
@@ -344,6 +356,7 @@ function Pulse({ on }: { on: boolean }) {
       pointerEvents="none"
       style={[
         styles.pulse,
+        gold && styles.pulseGold,
         {
           opacity: t.interpolate({ inputRange: [0, 1], outputRange: [0.7, 0] }),
           transform: [{ scale: t.interpolate({ inputRange: [0, 1], outputRange: [1, 1.45] }) }],
@@ -424,6 +437,9 @@ const styles = StyleSheet.create({
     borderWidth: 3,
     borderColor: UI.ember,
   },
+  pulseGold: { borderColor: UI.gold },
+  // To the left of the shoe, at its middle.
+  shoeHint: { position: 'absolute', right: SHOE_BUTTON + 6, top: SHOE_BUTTON / 2 - 15, width: 140, justifyContent: 'flex-end' },
 
   bar: {
     borderRadius: RADIUS.card + 2,

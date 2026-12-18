@@ -32,7 +32,7 @@ export function NamePlate({ text, color = MAROON }: { text: string; color?: stri
       <View style={[styles.plateEnd, { backgroundColor: color }]} />
       <View style={[styles.plate, { backgroundColor: color }]}>
         <Text style={styles.plateStar}>✦</Text>
-        <Text style={styles.plateText} numberOfLines={1} adjustsFontSizeToFit>
+        <Text style={[styles.plateText, text.length > 15 && styles.plateTextLong]} numberOfLines={1} adjustsFontSizeToFit>
           {text}
         </Text>
         <Text style={styles.plateStar}>✦</Text>
@@ -228,6 +228,8 @@ const styles = StyleSheet.create({
     textShadowRadius: 3,
     textShadowOffset: { width: 0, height: 1 },
   },
+  // Over 15 letters don't fit a phone's card at full size.
+  plateTextLong: { fontSize: 20 },
   sectionRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 18, paddingHorizontal: 22 },
   sectionLine: { flex: 1, height: 1.5, backgroundColor: UI.line },
   sectionText: { color: UI.goldText, fontFamily: FONT.title, fontSize: 14, fontWeight: '800', letterSpacing: 3 },

@@ -3,23 +3,38 @@
 // Tapping one opens its card (components/building-card.tsx): what it does, Lv. N → Lv. N+1,
 // the cost, and Build or Upgrade. The Barracks' card recruits Pikemen. Two pills under the top
 // bar give the day's construction and the Mist's forecast, which opens the weekly Mist surge.
+// A building's first level is followed by a card on what it lets the player do now
+// (components/building-unlock-card.tsx). During the first steps (docs/tutorial.md), the scene
+// points at the building to build.
 
+import { router, useIsFocused } from 'expo-router';
 import { type ReactNode, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, type ImageSourcePropType, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Image, type ImageSourcePropType, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { BuildingUnlockCard } from '@/components/building-unlock-card';
 import { type CombatRow, CombatBuildingScreen, type CombatStat, SCREEN_ICONS } from '@/components/combat-building-screen';
+import { type Dialog, DialogCard } from '@/components/dialog-card';
 import { GameHud } from '@/components/game-hud';
 import { BUILDING_ART, KingdomScene } from '@/components/kingdom-scene';
+import { LevelUpCard } from '@/components/level-up-card';
 import { UI } from '@/components/theme';
 import { DIRECTION_NAMES, reportLine, ScoutReportPopup, ScoutReportView, ScoutSend } from '@/components/scouts';
+import { TierUpCard } from '@/components/tier-up-card';
 import { unitArt } from '@/components/unit-art';
 import { PLAIN_GLYPH } from '@/components/unit-card';
 import { UnitScreen } from '@/components/unit-screen';
 import { useKingdom } from '@/hooks/use-kingdom';
+import { useLevelUps } from '@/hooks/use-level-ups';
+import { askMap, type MapAsk } from '@/hooks/use-map-ask';
+import { useMusic } from '@/hooks/use-music';
 import { useNews } from '@/hooks/use-news';
+import { useReportTutorial, useTutorialStep } from '@/hooks/use-tutorial';
 import { usePowers } from '@/hooks/use-powers';
-import { offerTitle, rewardText } from '@/lib/detours';
+import { useSettled } from '@/hooks/use-settled';
+import { useTierUps } from '@/hooks/use-tier-ups';
+import { unitCount } from '@/lib/army';
+import { buildingUnlock } from '@/lib/buildingUnlocks';
 import { celebrate, tap } from '@/lib/feedback';
 import { timeOf } from '@/lib/format';
 import { artTier, constructionsReady, formatResources, nextLevel, type Blocker, weeklyRecruits } from '@/lib/kingdom';
@@ -27,17 +42,17 @@ import {
   buildBuilding,
   recruitUnits,
   setRest,
-  upgradeUnits,
   type BuildResult,
   type KingdomState,
   type RecruitableUnit,
 } from '@/lib/kingdomApi';
 import { BUILDING_BLURBS, isPlot, SCENE, SPOTS, spotState, type SpotState } from '@/lib/kingdomScene';
-import { refusalText, SPELL_ORDER, SPELL_WHERE, spellRow, TRADES, tradeRow } from '@/lib/powers';
+import { castDialog, raiseBeaconDialog, removeBeaconDialog, spellDialog, tomorrowDialog, tradeDialog, tradedDialog } from '@/lib/powerDialogs';
+import { SPELL_ORDER, spellRow, TRADES, tradeRow } from '@/lib/powers';
 import { castSpell, type Powers, removeBeacon, trade, type TradeKind } from '@/lib/powersApi';
 import { type BuildingId, type Resources, rules, type SpellId, type UnitId } from '@/lib/rules.generated';
-import { openTier, type Tier, troopId, troopName, troopStats } from '@/lib/troops';
-import { garrisonAt, garrisonOf, isRecruitable, recruitOutcome, unitPlural, unitStatus, upgradeOutcome } from '@/lib/units';
+import { openTier, type Tier, TIER2_NAMES, tier2Gain, troopId, troopName, troopStats } from '@/lib/troops';
+import { garrisonOf, isRecruitable, recruitOutcome, unitPlural, unitStatus } from '@/lib/units';
 import { type Direction, type ScoutMission, type Scouts, sendScout } from '@/lib/scoutsApi';
 import { isThisWeeksResult, surgeSummary, type Surge } from '@/lib/surge';
 
@@ -232,13 +247,6 @@ function powerRows(building: BuildingId, level: number, powers: Powers | null, b
   return [];
 }
 
-/** Far Sight's list: tomorrow's detours, in words. */
-function tomorrowText(powers: Powers | null): string {
-  const offers = powers?.tomorrowOffers ?? [];
-  if (offers.length === 0) return 'No detours for tomorrow yet: walk your usual routes and they’ll appear around them.';
-  return offers.map((o) => `• ${offerTitle(o)}${o.name ? ` at ${o.name}` : ''}: ${rewardText(o)}, +${o.addedMin} min`).join('\n');
-}
-
 const WALLS_GATE = require('@/assets/kingdom/walls-gate.png');
 
 /** What a combat building does at `level` and at `nextLvl`. A building not built yet previews level 1. */
@@ -263,12 +271,17 @@ function combatStats(building: BuildingId, level: number, nextLvl: number | null
         now: String(weeklyRecruits(u, level)),
         next: nextLvl ? String(weeklyRecruits(u, nextLvl)) : null,
       }));
-    // The level that opens a unit's Tier II says so (it also needs the Ruler level).
+    // The level that opens a unit's Tier II says so, with the stronger stats: every unit of it the
+    // player has is promoted for free (it also needs the Ruler level).
     const tiers = units
       .filter((u) => nextLvl !== null && level < rules.units[u].tier2.buildingLevel && nextLvl >= rules.units[u].tier2.buildingLevel)
-      .map((u) => {
-        const ruler = rules.units[u].tier2.rulerLevel;
-        return { label: `${unitPlural(u)} recruit at`, now: 'Tier I', next: rulerLevel >= ruler ? 'Tier II' : `Tier II, Ruler ${ruler}` };
+      .flatMap((u) => {
+        const r = rules.units[u];
+        const name = TIER2_NAMES[u].many;
+        return [
+          { label: `${unitPlural(u)} become`, now: '—', next: rulerLevel >= r.tier2.rulerLevel ? `${name}, free` : `${name} at Ruler ${r.tier2.rulerLevel}` },
+          { label: 'Their Attack / Defense', now: `${r.attack} / ${r.defense}`, next: `${r.tier2.attack} / ${r.tier2.defense}` },
+        ];
       });
     return [...trained, ...tiers, ...extra];
   }
@@ -384,19 +397,19 @@ function unitRows(building: BuildingId, kingdom: KingdomState['kingdom'], rulerL
     const available = isRecruitable(id) ? (kingdom.recruits[id]?.available ?? 0) : 0;
     const tier: Tier = openTier(id, kingdom.buildings, rulerLevel);
     const stats = troopStats(troopId(id, tier));
-    const upgradable = tier === 2 ? garrisonAt(id, 1, kingdom) : 0;
+    const gain = tier === 2 ? tier2Gain(id) : null;
     return {
       key: id,
       title: troopName(troopId(id, tier)),
       thumb: unitArt(id, tier).thumb,
       glyph: PLAIN_GLYPH[id],
       pills: [
-        { icon: SCREEN_ICONS.swords, text: `Attack ${stats.attack}` },
-        { icon: SCREEN_ICONS.shield, text: `Defense ${stats.defense}` },
+        { icon: SCREEN_ICONS.swords, text: `Attack ${stats.attack}${gain ? ` ▲${gain.attack}` : ''}` },
+        { icon: SCREEN_ICONS.shield, text: `Defense ${stats.defense}${gain ? ` ▲${gain.defense}` : ''}` },
       ],
       note: `${garrisonOf(id, kingdom)} owned · ${
         status.kind === 'ready' ? `${available} ready to recruit` : `${status.building} level ${status.level} needed`
-      }${upgradable > 0 ? ` · ${upgradable} to upgrade` : ''}`,
+      }`,
       ready: status.kind === 'ready',
       onPress: () => onOpen(id),
     };
@@ -414,12 +427,13 @@ function KingdomBuildingCard({
   onClose,
   onBuild,
   onRecruit,
-  onUpgrade,
   onScout,
   onMist,
   scoutBack,
   onScoutBackSeen,
   powerRowsFor,
+  dialog,
+  onDialogClose,
 }: {
   building: BuildingId;
   state: KingdomState;
@@ -428,7 +442,6 @@ function KingdomBuildingCard({
   onClose: () => void;
   onBuild: (level: number) => void;
   onRecruit: (unit: RecruitableUnit, count: number, tier: Tier) => Promise<string | null>;
-  onUpgrade: (unit: RecruitableUnit, count: number) => Promise<string | null>;
   onScout: (direction: Direction) => Promise<string | null>;
   onMist: () => void;
   /** A scout just back, to show on the Watchtower's screen. */
@@ -436,6 +449,9 @@ function KingdomBuildingCard({
   onScoutBackSeen?: () => void;
   /** The trades, spells or beacons under Upgrade, at the building's level. */
   powerRowsFor?: (level: number) => CombatRow[];
+  /** A trade's, a spell's or a beacon's card, over the screen. */
+  dialog: Dialog | null;
+  onDialogClose: () => void;
 }) {
   const [unit, setUnit] = useState<UnitId | null>(null);
   const [scoutOpen, setScoutOpen] = useState(false);
@@ -518,7 +534,7 @@ function KingdomBuildingCard({
       rows={rows}
       overlay={
         unit ? (
-          <UnitScreen unit={unit} state={state} busy={busy} onRecruit={onRecruit} onUpgrade={onUpgrade} onClose={() => setUnit(null)} />
+          <UnitScreen unit={unit} state={state} busy={busy} onRecruit={onRecruit} onClose={() => setUnit(null)} />
         ) : scoutOpen && state.scouts ? (
           <ScoutSend
             scouts={state.scouts}
@@ -535,6 +551,8 @@ function KingdomBuildingCard({
           <ScoutReportView mission={report} onClose={() => setReport(null)} />
         ) : scoutBack && onScoutBackSeen ? (
           <ScoutReportView mission={scoutBack} onClose={onScoutBackSeen} />
+        ) : dialog ? (
+          <DialogCard dialog={dialog} onClose={onDialogClose} />
         ) : null
       }
     />
@@ -562,10 +580,16 @@ function Sheet({ visible, onClose, children }: { visible: boolean; onClose: () =
 const SCOUT_NEWS = ['scout'] as const;
 
 export default function KingdomScreen() {
+  useMusic();
   const { state, error, busy, run, reload } = useKingdom();
   const news = useNews(true, SCOUT_NEWS);
   const powersState = usePowers();
   const scoutBack = news.item?.kind === 'scout' ? news.item : null;
+  // A unit's Tier II just opened (building the level closes its screen first): its card.
+  const tierUp = useTierUps(state);
+  const focused = useIsFocused();
+  // A new Ruler level, congratulated after the other cards.
+  const levelUps = useLevelUps(state?.rulerLevel);
   /** Done with a scout's report: next one, and the kingdom again (the scout is home, the find paid). */
   function scoutSeen() {
     news.dismiss();
@@ -573,7 +597,19 @@ export default function KingdomScreen() {
   }
   const [notice, setNotice] = useState<string | null>(null);
   const [open, setOpen] = useState<BuildingId | 'mist' | null>(null);
+  /** A building whose first level was just built: its card says what it opens. */
+  const [unlocked, setUnlocked] = useState<BuildingId | null>(null);
+  const [dialog, setDialog] = useState<Dialog | null>(null);
   const [topHeight, setTopHeight] = useState(0);
+
+  // The first steps: what this screen shows done, and the building to point at.
+  const step = useTutorialStep();
+  const soldiers = state ? unitCount(state.kingdom.garrison) + unitCount(state.army?.away ?? {}) : 0;
+  useReportTutorial(
+    state ? { buildings: state.kingdom.buildings, soldiers } : null,
+    state ? `${state.kingdom.buildings.barracks}-${state.kingdom.buildings.walls}-${soldiers}` : '',
+  );
+  const pointAt: BuildingId | null = step?.id === 'barracks' ? 'barracks' : step?.id === 'walls' ? 'walls' : null;
   const { width } = useWindowDimensions();
   // Push the scene down just enough that the top bar and pills cover only sky, never the Keep.
   const sceneOffset = Math.max(0, topHeight - SKY_ABOVE_KEEP * (width / SCENE.width));
@@ -583,6 +619,8 @@ export default function KingdomScreen() {
     const t = setTimeout(() => setNotice(null), 5000);
     return () => clearTimeout(t);
   }, [notice]);
+
+  const showLevelUp = useSettled(focused && !scoutBack && open === null && !unlocked && !tierUp.unit && !!levelUps.up, 700);
 
   async function rest(on: boolean) {
     setNotice(null);
@@ -601,20 +639,17 @@ export default function KingdomScreen() {
     tap();
     const r = await run(() => buildBuilding(building, level));
     if (!r) return;
-    if (r.ok) celebrate(r.levelUp ? 'levelUp' : 'build');
+    if (r.ok) celebrate('build');
     setNotice(buildOutcome(r));
     // Close on success so the new building appears in the scene.
     if (r.ok) setOpen(null);
+    // A first level says what it opens, once the building's card has gone (one modal at a time).
+    if (r.ok && level === 1 && buildingUnlock(building)) setTimeout(() => setUnlocked(building), 450);
   }
 
   async function recruit(unit: RecruitableUnit, count: number, tier: Tier): Promise<string | null> {
     const r = await run(() => recruitUnits(unit, count, tier));
     return r ? recruitOutcome(r) : null;
-  }
-
-  async function upgrade(unit: RecruitableUnit, count: number): Promise<string | null> {
-    const r = await run(() => upgradeUnits(unit, count));
-    return r ? upgradeOutcome(r) : null;
   }
 
   /** Sends a scout, then reloads the kingdom (gold, and the scout out). A line on failure, null once sent. */
@@ -633,78 +668,80 @@ export default function KingdomScreen() {
     }
   }
 
-  /** After a trade or a spell: the new powers, and the kingdom (resources) again. */
-  function afterPower(r: { ok: boolean; reason?: string; powers: Powers } & Record<string, unknown>, done: string) {
-    powersState.set(r.powers);
-    reload();
-    Alert.alert(r.ok ? done : 'Not now', r.ok ? undefined : refusalText(r as { ok: false; reason: string }));
+  /** Goes to the map to aim a spell or a beacon there, or to pick a detour. */
+  function toMap(ask: MapAsk): null {
+    setOpen(null);
+    askMap(ask);
+    router.navigate('/');
+    return null;
   }
 
-  function failed(e: unknown) {
-    Alert.alert('Something went wrong', e instanceof Error ? e.message : String(e));
-  }
-
+  // A trade, a spell or a beacon asks on a card, which turns into what came of it.
   const powerActions: PowerActions = {
     trade(kind) {
       const p = powersState.powers;
       if (!p || !state) return;
-      const row = tradeRow(kind, p, state.resources);
-      Alert.alert(row.title, `Give ${row.give}, get ${row.get}. Uses one of your ${p.tradeTickets} trade tickets.`, [
-        { text: 'Not now', style: 'cancel' },
-        {
-          text: 'Trade',
-          onPress: () =>
-            trade(kind).then((r) => afterPower(r, r.ok && r.capped ? 'Traded. Your Treasury was full, so some was lost.' : 'Traded'), failed),
+      setDialog({
+        ...tradeDialog(kind, p, state.resources),
+        confirm: {
+          label: 'Trade',
+          disabled: !tradeRow(kind, p, state.resources).ready,
+          run: async () => {
+            const r = await trade(kind);
+            powersState.set(r.powers);
+            reload();
+            if (r.ok) celebrate('chest', 'common');
+            return tradedDialog(r);
+          },
         },
-      ]);
+      });
     },
     spell(spell) {
       const p = powersState.powers;
-      const def = rules.spells[spell];
-      if (!p || p.mageGuildLevel < def.mageGuildLevel) {
-        Alert.alert(def.name, `${def.effect}. Needs Mage Guild level ${def.mageGuildLevel}.`);
-        return;
-      }
+      if (!p || !state) return;
       if (spell === 'farSight' && p.farSightCastToday) {
-        Alert.alert('Tomorrow’s detours', tomorrowText(p));
+        setDialog(tomorrowDialog(p));
         return;
       }
-      if (SPELL_WHERE[spell] === 'map') {
-        Alert.alert(def.name, `${def.effect}. Cast it on the map: tap ✦ Magic, then the spot.`);
-        return;
+      const card = spellDialog(spell, p, state.resources);
+      if (card.note) setDialog(card);
+      else if (spell === 'scry' || spell === 'ward') {
+        setDialog({ ...card, note: 'You cast it on a spot on the map.', confirm: { label: 'Aim on the map', run: () => toMap(spell) } });
+      } else if (spell === 'lure') {
+        setDialog({ ...card, note: 'You cast it on a detour on the map.', confirm: { label: 'Pick a detour', run: () => toMap('detours') } });
+      } else {
+        setDialog({
+          ...card,
+          confirm: {
+            label: `Cast ${rules.spells[spell].name}`,
+            run: async () => {
+              const r = await castSpell(spell);
+              powersState.set(r.powers);
+              reload();
+              if (r.ok) celebrate('deed');
+              return castDialog(r);
+            },
+          },
+        });
       }
-      if (SPELL_WHERE[spell] === 'detour') {
-        Alert.alert(def.name, `${def.effect}. Open a detour on the map and tap Lure.`);
-        return;
-      }
-      Alert.alert(def.name, `${def.effect}. Costs ${formatResources(def.cost)}.`, [
-        { text: 'Not now', style: 'cancel' },
-        {
-          text: 'Cast',
-          onPress: () =>
-            castSpell(spell).then((r) => {
-              if (r.ok && spell === 'farSight') {
-                powersState.set(r.powers);
-                reload();
-                Alert.alert('Tomorrow’s detours', tomorrowText(r.powers));
-              } else afterPower(r, spell === 'rally' ? 'Rally cast: your next army marches 25% stronger' : `${def.name} cast`);
-            }, failed),
-        },
-      ]);
     },
     beacon(id) {
       if (id === null) {
-        Alert.alert('Raise a beacon', 'On the map, tap ✦ Magic, then a place you walked near this week. Land around it is safe from the surge in every week you walk near it.');
+        setDialog({ ...raiseBeaconDialog(), confirm: { label: 'Pick a spot', run: () => toMap('beacon') } });
         return;
       }
-      Alert.alert('Take this beacon down?', 'Then you can raise it somewhere else.', [
-        { text: 'Keep it', style: 'cancel' },
-        {
-          text: 'Take it down',
-          style: 'destructive',
-          onPress: () => removeBeacon(id).then((r) => powersState.set(r.powers), failed),
+      setDialog({
+        ...removeBeaconDialog(),
+        confirm: {
+          label: 'Put it out',
+          danger: true,
+          run: async () => {
+            const r = await removeBeacon(id);
+            powersState.set(r.powers);
+            return null;
+          },
         },
-      ]);
+      });
     },
   };
 
@@ -735,7 +772,7 @@ export default function KingdomScreen() {
           style={{ position: 'absolute', left: 0, top: sceneOffset - SKY_HEIGHT * (width / SCENE.width), width, height: SKY_HEIGHT * (width / SCENE.width) }}
           accessibilityIgnoresInvertColors
         />
-        <KingdomScene states={states} onSpotPress={setOpen} />
+        <KingdomScene states={states} onSpotPress={setOpen} pointAt={open === null ? pointAt : null} />
       </ScrollView>
 
       <SafeAreaView
@@ -779,16 +816,34 @@ export default function KingdomScreen() {
           onClose={() => setOpen(null)}
           onBuild={(level) => build(open, level)}
           onRecruit={recruit}
-          onUpgrade={upgrade}
           onScout={scout}
           onMist={() => setOpen('mist')}
           scoutBack={open === 'watchtower' ? scoutBack : null}
           onScoutBackSeen={scoutSeen}
           powerRowsFor={(level) => powerRows(open, level, powersState.powers, state.resources, powerActions)}
+          dialog={dialog}
+          onDialogClose={() => setDialog(null)}
         />
       )}
       {/* A scout back while no building is open; on the Watchtower's screen it shows there instead. */}
       {scoutBack && open === null && <ScoutReportPopup mission={scoutBack} onClose={scoutSeen} />}
+      {unlocked && open === null && !scoutBack && (
+        <BuildingUnlockCard
+          building={unlocked}
+          art={unlocked === 'walls' ? WALLS_GATE : BUILDING_ART[unlocked]?.[1]}
+          onClose={() => setUnlocked(null)}
+          onAction={() => {
+            setUnlocked(null);
+            // One modal at a time: the building's own card opens once this one has gone.
+            setTimeout(() => setOpen(unlocked === 'walls' ? 'mist' : unlocked), 350);
+          }}
+        />
+      )}
+      {/* One card at a time: a new building's card first, then a unit's new tier, then a new Ruler level. */}
+      {focused && !scoutBack && open === null && !unlocked && tierUp.unit && (
+        <TierUpCard key={tierUp.unit} unit={tierUp.unit} kingdom={state.kingdom} onClose={tierUp.dismiss} />
+      )}
+      {showLevelUp && levelUps.up && <LevelUpCard {...levelUps.up} ruler={state.ruler ?? null} onClose={levelUps.dismiss} />}
     </View>
   );
 }

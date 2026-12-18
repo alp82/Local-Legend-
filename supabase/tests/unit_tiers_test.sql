@@ -262,10 +262,10 @@ select pg_temp.built(pg_temp.u(5), 'barracks', 2);
 select pg_temp.act_as(pg_temp.u(5));
 select is(public.recruit_units('pikeman', 2, pg_temp.r(50)) -> 'kingdom' -> 'garrison', '{"pikeman": 2}'::jsonb,
   'recruit_units without a tier recruits Tier I');
-select is(public.recruit_units('pikeman', 1, pg_temp.r(51), 2) -> 'kingdom' -> 'garrison', '{"pikeman": 2, "pikeman-2": 1}'::jsonb,
-  'and with p_tier 2, Tier II');
-select is(public.upgrade_units('pikeman', 2, pg_temp.r(52)) -> 'kingdom' -> 'garrison', '{"pikeman": 0, "pikeman-2": 3}'::jsonb,
-  'upgrade_units returns the kingdom after it');
+select is(public.recruit_units('pikeman', 1, pg_temp.r(51), 2) -> 'kingdom' -> 'garrison', '{"pikeman-2": 3}'::jsonb,
+  'and with p_tier 2, Tier II; the next call promotes the Tier I ones for free (free_tier_two_test.sql)');
+select is(public.upgrade_units('pikeman', 2, pg_temp.r(52)) ->> 'reason', 'not_enough_units',
+  'so upgrade_units finds none left to upgrade');
 reset role;
 select ok(not has_function_privilege('anon', 'public.upgrade_units(text, int, uuid)', 'execute')
     and not has_function_privilege('anon', 'public.recruit_units(text, int, uuid, int)', 'execute'),

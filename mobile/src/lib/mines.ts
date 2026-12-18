@@ -6,7 +6,7 @@
 // The server (private.upgrade_mine in supabase/migrations/*_all_buildings.sql) has the last word.
 
 import { heroCost, type HeroId } from './heroes';
-import { formatResources, shortfall } from './kingdom';
+import { artTier, formatResources, shortfall } from './kingdom';
 import { type MineId, type ResourceId, type Resources, rules } from './rules.generated';
 
 /** Site subtypes from the sites function → mines in the rules. */
@@ -18,6 +18,11 @@ const SITE_MINES: Record<string, MineId> = {
 
 export function mineForSite(subtype: string): MineId | null {
   return SITE_MINES[subtype] ?? null;
+}
+
+/** Which of its three paintings a mine shows at a level. */
+export function mineLook(id: MineId, level: number): 1 | 2 | 3 {
+  return artTier(level, rules.mines.types[id].maxLevel);
 }
 
 export const MINE_BLURBS: Record<MineId, string> = {

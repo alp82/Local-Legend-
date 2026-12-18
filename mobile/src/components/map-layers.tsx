@@ -7,8 +7,8 @@
 // map screen renders them bottom to top:
 //   base map → Legend map (components/legend-map-layer.tsx: its parchment ground, the painting
 //   and the names, pinned under the parchment) →
-//   parchment → Mist (its base, textures and distance bands) → reveal → territory border →
-//   alignment grid → home castle → sites →
+//   parchment → Mist (its base, textures and distance bands) → the closing Mist's front (map
+//   reveal) → reveal → territory border → alignment grid → home castle → sites → "?" marks →
 //   detour offers → track → the hero (components/hero-map-marker.tsx, a native view over the map,
 //   always on top; the phone's own location dot only with the Debug screen's switch).
 //
@@ -16,8 +16,10 @@
 // the street map fades into parchment (0.9 opaque at z13), the inked border thickens, and
 // site icons shrink and stop overlapping.
 import { GeoJSONSource, Images, Layer, type PressEventWithFeatures } from '@maplibre/maplibre-react-native';
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { AppState, type NativeSyntheticEvent } from 'react-native';
+
+import { mineForSite, mineLook } from '@/lib/mines';
 
 import { OVERLAY_ICONS } from './overlay-icons';
 
@@ -209,8 +211,46 @@ export const FogLayer = memo(function FogLayer({ data, bands, level }: { data: s
   );
 });
 
-/** Newly claimed land, covered by Mist that fades out as `k` goes from 1 to 0. */
-export const RevealLayer = memo(function RevealLayer({ data, level, k }: { data: string; level: MistLevel; k: number }) {
+/**
+ * The front of the Mist closing in during the map reveal (lib/mapReveal.ts, `curtain`): bands
+ * just past the clear circle around the player, each thickening the Mist by its `t`, so it rolls
+ * in as a wall. The Mist itself is the FogLayer, drawn with the curtain's shape meanwhile.
+ */
+export const MistFrontLayer = memo(function MistFrontLayer({ data, level }: { data: string; level: MistLevel }) {
+  const on = level !== 'off';
+  return (
+    <GeoJSONSource id="mist-front" data={data}>
+      <Layer type="fill" id="mist-front-fill" paint={{ 'fill-antialias': false, 'fill-color': FOG_COLOR, 'fill-opacity': on ? ['get', 't'] : 0 }} />
+      <Layer
+        type="fill"
+        id="mist-front-clouds"
+        paint={{ 'fill-antialias': false, 'fill-pattern': 'mist-clouds', 'fill-opacity': on ? ['*', 1.6, ['get', 't']] : 0 }}
+      />
+    </GeoJSONSource>
+  );
+});
+
+const REVEAL_MS = 1800;
+
+/**
+ * Land that just opened, covered by Mist that fades away over REVEAL_MS from when `data` changes.
+ * It ticks by itself, so a fade doesn't render the whole map screen 20 times a second.
+ */
+export const RevealLayer = memo(function RevealLayer({ data, level }: { data: string; level: MistLevel }) {
+  const [tick, setTick] = useState({ data, k: 0 });
+  // New data starts covered, before its first tick.
+  const k = tick.data === data ? tick.k : 1;
+  const first = useRef(data);
+  useEffect(() => {
+    if (data === first.current) return;
+    const start = Date.now();
+    const timer = setInterval(() => {
+      const t = Math.min(1, (Date.now() - start) / REVEAL_MS);
+      setTick({ data, k: (1 - t) ** 2 });
+      if (t >= 1) clearInterval(timer);
+    }, 50);
+    return () => clearInterval(timer);
+  }, [data]);
   return (
     <GeoJSONSource id="reveal" data={data}>
       <Layer type="fill" id="reveal-fill" paint={{ 'fill-color': FOG_COLOR, 'fill-opacity': baseOpacity(level, k) }} />
@@ -285,8 +325,12 @@ const AT_FAR = 0.5;
 
 /** Full resolution (about 190 dp at 1x), so it stays sharp as the map draws it larger. */
 const HOME_ICONS = {
-  'home-castle': require('@/assets/map/home-castle.png'),
-  'home-castle-glow': require('@/assets/map/home-castle-glow.png'),
+  'home-castle-1': require('@/assets/map/home-castle-1.png'),
+  'home-castle-2': require('@/assets/map/home-castle-2.png'),
+  'home-castle-3': require('@/assets/map/home-castle-3.png'),
+  'home-castle-1-glow': require('@/assets/map/home-castle-1-glow.png'),
+  'home-castle-2-glow': require('@/assets/map/home-castle-2-glow.png'),
+  'home-castle-3-glow': require('@/assets/map/home-castle-3-glow.png'),
 };
 
 /**
@@ -314,10 +358,11 @@ function beaconOpacity(k: unknown): never {
 const CASTLE_SIZE = ['interpolate', ['exponential', 2], ['zoom'], 11, 0.34 * AT_FAR, MAP_SCALE_START, 0.34 * AT_START, MAP_SCALE_FROM, 0.34, MAP_SCALE_TO, 0.34 * GROWTH] as never;
 
 /**
- * The player's home as their castle (the Keep's painting), standing on the home point. A marker
- * when zoomed out, part of the map from street zoom (MAP_SCALE_FROM), and always drawn.
+ * The player's home as their castle (the Keep's painting, at the `look` of its level), standing on
+ * the home point. A marker when zoomed out, part of the map from street zoom (MAP_SCALE_FROM), and
+ * always drawn.
  */
-export const HomeLayer = memo(function HomeLayer({ lng, lat }: { lng: number; lat: number }) {
+export const HomeLayer = memo(function HomeLayer({ lng, lat, look }: { lng: number; lat: number; look: 1 | 2 | 3 }) {
   const data = JSON.stringify({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [lng, lat] } });
   const beat = usePulse(GLOW_PULSE_MS);
   return (
@@ -345,7 +390,7 @@ export const HomeLayer = memo(function HomeLayer({ lng, lat }: { lng: number; la
           type="symbol"
           id="home-castle-glow"
           layout={{
-            'icon-image': 'home-castle-glow',
+            'icon-image': `home-castle-${look}-glow`,
             'icon-anchor': 'bottom',
             'icon-size': CASTLE_SIZE,
             'icon-offset': [0, GLOW_PAD_BOTTOM],
@@ -360,7 +405,7 @@ export const HomeLayer = memo(function HomeLayer({ lng, lat }: { lng: number; la
           type="symbol"
           id="home-castle"
           layout={{
-            'icon-image': 'home-castle',
+            'icon-image': `home-castle-${look}`,
             'icon-anchor': 'bottom',
             // Grows with the map, doubling each zoom level like the streets around it (about 50 m
             // across); a small marker further out.
@@ -385,24 +430,43 @@ export const HomeLayer = memo(function HomeLayer({ lng, lat }: { lng: number; la
 
 /**
  * The painted mines from UI Assets/, used as their map icons (feature property `painted`).
- * Keyed by `mine-<site subtype>`; see `mineIcon`.
+ * Keyed by `mine-<site subtype>-<look>`; see `mineIcon`.
  */
 const MINE_ICONS = {
-  'mine-sawmill': require('@/assets/map/sawmill-1.png'),
-  'mine-quarry': require('@/assets/map/quarry-1.png'),
-  'mine-gold_mine': require('@/assets/map/gold-mine-1.png'),
+  'mine-sawmill-1': require('@/assets/map/sawmill-1.png'),
+  'mine-sawmill-2': require('@/assets/map/sawmill-2.png'),
+  'mine-sawmill-3': require('@/assets/map/sawmill-3.png'),
+  'mine-quarry-1': require('@/assets/map/quarry-1.png'),
+  'mine-quarry-2': require('@/assets/map/quarry-2.png'),
+  'mine-quarry-3': require('@/assets/map/quarry-3.png'),
+  'mine-gold_mine-1': require('@/assets/map/gold-mine-1.png'),
+  'mine-gold_mine-2': require('@/assets/map/gold-mine-2.png'),
+  'mine-gold_mine-3': require('@/assets/map/gold-mine-3.png'),
   // Gold light at the front of the base, and the flag of a captured mine (see GLOW_PAD_BOTTOM).
-  'mine-sawmill-glow': require('@/assets/map/sawmill-glow.png'),
-  'mine-quarry-glow': require('@/assets/map/quarry-glow.png'),
-  'mine-gold_mine-glow': require('@/assets/map/gold-mine-glow.png'),
-  'mine-sawmill-flag': require('@/assets/map/sawmill-flag.png'),
-  'mine-quarry-flag': require('@/assets/map/quarry-flag.png'),
-  'mine-gold_mine-flag': require('@/assets/map/gold-mine-flag.png'),
+  'mine-sawmill-1-glow': require('@/assets/map/sawmill-1-glow.png'),
+  'mine-sawmill-2-glow': require('@/assets/map/sawmill-2-glow.png'),
+  'mine-sawmill-3-glow': require('@/assets/map/sawmill-3-glow.png'),
+  'mine-quarry-1-glow': require('@/assets/map/quarry-1-glow.png'),
+  'mine-quarry-2-glow': require('@/assets/map/quarry-2-glow.png'),
+  'mine-quarry-3-glow': require('@/assets/map/quarry-3-glow.png'),
+  'mine-gold_mine-1-glow': require('@/assets/map/gold-mine-1-glow.png'),
+  'mine-gold_mine-2-glow': require('@/assets/map/gold-mine-2-glow.png'),
+  'mine-gold_mine-3-glow': require('@/assets/map/gold-mine-3-glow.png'),
+  'mine-sawmill-1-flag': require('@/assets/map/sawmill-1-flag.png'),
+  'mine-sawmill-2-flag': require('@/assets/map/sawmill-2-flag.png'),
+  'mine-sawmill-3-flag': require('@/assets/map/sawmill-3-flag.png'),
+  'mine-quarry-1-flag': require('@/assets/map/quarry-1-flag.png'),
+  'mine-quarry-2-flag': require('@/assets/map/quarry-2-flag.png'),
+  'mine-quarry-3-flag': require('@/assets/map/quarry-3-flag.png'),
+  'mine-gold_mine-1-flag': require('@/assets/map/gold-mine-1-flag.png'),
+  'mine-gold_mine-2-flag': require('@/assets/map/gold-mine-2-flag.png'),
+  'mine-gold_mine-3-flag': require('@/assets/map/gold-mine-3-flag.png'),
 };
 
-/** The painted icon for a mine site, or null to use its placeholder badge. */
-export function mineIcon(subtype: string): string | null {
-  const key = `mine-${subtype}`;
+/** The painted icon for a mine site at a level, or null to use its placeholder badge. */
+export function mineIcon(subtype: string, level = 1): string | null {
+  const mine = mineForSite(subtype);
+  const key = `mine-${subtype}-${mine ? mineLook(mine, level) : 1}`;
   return key in MINE_ICONS ? key : null;
 }
 
@@ -689,6 +753,72 @@ export const DetoursLayer = memo(function DetoursLayer({
             'icon-opacity': ['case', ['get', 'collected'], 0.7, 1],
             'text-color': '#F6E7C1',
             'text-opacity': ['case', ['get', 'collected'], 0.8, 1],
+          }}
+        />
+      </GeoJSONSource>
+    </>
+  );
+});
+
+/** The "?" over a new player's first mines (scripts/generate-mystery-mark.mjs). */
+const MYSTERY_ICONS = { 'mystery-mark': require('@/assets/map/mystery-mark.png') };
+/** One bob of the "?": up, then down. The map tweens it natively; JS only flips the target. */
+const MYSTERY_BOB_MS = 1300;
+
+/**
+ * A new player's first mines (docs/map-reveal.md): a gold "?" bobbing over each one, deep in the
+ * Mist, over a glow on the ground that breathes with it. Their kind stays hidden until the player
+ * walks near. Tapping one says what it is and how far.
+ */
+export const MysteryLayer = memo(function MysteryLayer({
+  data,
+  onPress,
+}: {
+  data: string;
+  onPress: (feature: GeoJSON.Feature) => void;
+}) {
+  const up = usePulse(MYSTERY_BOB_MS);
+  const bob = { duration: MYSTERY_BOB_MS, delay: 0 };
+  return (
+    <>
+      <Images images={MYSTERY_ICONS} />
+      <GeoJSONSource
+        id="mystery"
+        data={data}
+        hitbox={{ top: 40, right: 16, bottom: 8, left: 16 }}
+        onPress={(e: NativeSyntheticEvent<PressEventWithFeatures>) => {
+          e.stopPropagation();
+          const feature = e.nativeEvent.features[0];
+          if (feature) onPress(feature);
+        }}>
+        <Layer
+          type="circle"
+          id="mystery-glow"
+          paint={{
+            'circle-radius': byZoom([[11, 14], [14, 26], [17, 46]], up ? 1.15 : 0.85),
+            'circle-radius-transition': bob,
+            'circle-color': SITE_GLOW,
+            'circle-blur': 0.8,
+            'circle-opacity': up ? 0.9 : 0.5,
+            'circle-opacity-transition': bob,
+            'circle-pitch-alignment': 'map',
+          }}
+        />
+        <Layer
+          type="symbol"
+          id="mystery-mark"
+          layout={{
+            'icon-image': 'mystery-mark',
+            'icon-anchor': 'bottom',
+            'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.17, 14, 0.25, 17, 0.36],
+            'icon-pitch-alignment': 'viewport',
+            'icon-allow-overlap': true,
+            'icon-ignore-placement': true,
+          }}
+          paint={{
+            'icon-translate': up ? [0, -14] : [0, -4],
+            'icon-translate-anchor': 'viewport',
+            'icon-translate-transition': bob,
           }}
         />
       </GeoJSONSource>

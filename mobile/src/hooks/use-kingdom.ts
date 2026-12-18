@@ -2,8 +2,10 @@ import { useNavigation } from 'expo-router';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { fetchKingdom, type BuildResult, type KingdomState, type RecruitResult, type UpgradeResult } from '@/lib/kingdomApi';
+import { fetchKingdom, type BuildResult, type KingdomState, type RecruitResult } from '@/lib/kingdomApi';
 import { supabaseConfigError } from '@/lib/supabase';
+
+import { rememberBuildingLevels } from './use-building-levels';
 
 function message(error: unknown) {
   if (error instanceof Error) return error.message;
@@ -26,18 +28,20 @@ export function useKingdom() {
     fetchKingdom().then(
       (k) => {
         setState(k);
+        rememberBuildingLevels(k.kingdom.buildings);
         setError(null);
       },
       (e) => setError(message(e)),
     );
   }
 
-  /** Runs a build, recruit or upgrade call and applies the economy and kingdom it returns. Resolves with the result, or null on error. */
-  async function run<R extends BuildResult | RecruitResult | UpgradeResult>(call: () => Promise<R>): Promise<R | null> {
+  /** Runs a build or recruit call and applies the economy and kingdom it returns. Resolves with the result, or null on error. */
+  async function run<R extends BuildResult | RecruitResult>(call: () => Promise<R>): Promise<R | null> {
     setBusy(true);
     try {
       const r = await call();
       setState((s) => (s ? { ...s, ...r.economy, kingdom: r.kingdom } : s));
+      rememberBuildingLevels(r.kingdom.buildings);
       setError(null);
       return r;
     } catch (e) {

@@ -55,6 +55,11 @@ export type Camp = {
   scouted?: boolean;
   /** An army is marching on it or back from it. */
   targeted: boolean;
+  /**
+   * Its tier's renown when it was placed: Defense, gold, wood and stone × (1 + renownStep)^renown
+   * (docs/camps.md, "Renown"). Missing from a server before renown.
+   */
+  renown?: number;
 };
 
 export type BattleResult = {
@@ -115,6 +120,11 @@ export type ArmyRules = {
   lairIntel?: number[];
   /** The player's Watchtower level. */
   watchtower?: number;
+  /** What each point of renown adds (0.08), and where renown stops. */
+  renownStep?: number;
+  renownMax?: number;
+  /** The player's renown per lair tier now: the next lairs are placed with it. */
+  renown?: Partial<Record<'1' | '2' | '3', number>>;
 };
 
 export type Army = {

@@ -82,7 +82,7 @@ describe('spellRow', () => {
 
 describe('refusalText', () => {
   it('explains a refusal', () => {
-    expect(refusalText({ ok: false, reason: 'not_enough', missing: { gems: 1 } })).toBe('Missing 1 gems.');
+    expect(refusalText({ ok: false, reason: 'not_enough', missing: { gems: 1 } })).toBe('Missing 1 gem.');
     expect(refusalText({ ok: false, reason: 'not_visited', radiusM: 400 })).toContain('400 m');
   });
 });
