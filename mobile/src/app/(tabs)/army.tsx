@@ -11,8 +11,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GameHud } from '@/components/game-hud';
 import { TapHint } from '@/components/tap-hint';
-import { FONT, UI } from '@/components/theme';
+import { UI } from '@/components/theme';
 import { TierUpCard } from '@/components/tier-up-card';
+import { ErrorNote, Title } from '@/components/ui';
 import { type CardFooter, UnitCard } from '@/components/unit-card';
 import { UnitScreen } from '@/components/unit-screen';
 import { useKingdom } from '@/hooks/use-kingdom';
@@ -53,7 +54,7 @@ export default function ArmyScreen() {
     return (
       <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
         <GameHud economy={null} />
-        <View style={styles.center}>{error ? <Text style={styles.error}>{error}</Text> : <ActivityIndicator color="#fff" />}</View>
+        <View style={styles.center}>{error ? <ErrorNote>{error}</ErrorNote> : <ActivityIndicator color={UI.cream} />}</View>
       </SafeAreaView>
     );
   }
@@ -67,7 +68,7 @@ export default function ArmyScreen() {
       <GameHud economy={state} />
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.summary} accessible accessibilityLabel={`Garrison power ${power}.`}>
-          <Text style={styles.title}>Army</Text>
+          <Title size={26}>Army</Title>
           <Text style={styles.power}>{`Garrison power ${power}`}</Text>
           {state.army && unitCount(state.army.away) > 0 && (
             <Text style={styles.away}>{`⚔ ${unitsText(state.army.away)} ${unitCount(state.army.away) === 1 ? 'is' : 'are'} out on a march, and won’t defend until they’re home.`}</Text>
@@ -115,12 +116,10 @@ export default function ArmyScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: UI.ink },
+  screen: { flex: 1, backgroundColor: UI.night },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
-  error: { color: '#fff', backgroundColor: UI.ember, borderRadius: 8, padding: 10 },
   content: { padding: 12, gap: 14 },
   summary: { gap: 4, alignItems: 'center' },
-  title: { color: UI.cream, fontFamily: FONT.title, fontSize: 26, fontWeight: '700' },
   power: { color: UI.gold, fontSize: 17, fontWeight: '800' },
   muted: { color: UI.muted, fontSize: 13, textAlign: 'center' },
   away: { color: UI.gold, fontSize: 13, fontWeight: '700', textAlign: 'center' },

@@ -1,4 +1,4 @@
-// The screen for the buildings that fight the Mist (Barracks, Archery Range, Walls, Watchtower),
+// The screen every building of the kingdom opens,
 // on the painted template (UI Assets/Template - building screen.png, 941 × 1672): the building on
 // the plaza, its name and Lv. N → Lv. N+1, what it does now and next, the cost, Upgrade, and below
 // that the units it trains (or other rows, like the Walls' forecast), each opening its own screen.
@@ -27,7 +27,9 @@ import type { Resources } from '@/lib/rules.generated';
 
 import type { CardAction } from './building-card';
 import { RESOURCES } from './game-hud';
-import { UI } from './theme';
+import { LAIR_ART } from './lair-ui';
+import { FONT, UI } from './theme';
+import { BackButton } from './ui';
 
 const TOP = require('@/assets/kingdom/screens/building-top.jpg');
 const MID = require('@/assets/kingdom/screens/building-mid.jpg');
@@ -55,7 +57,6 @@ const SLOTS = {
   arrows: { x: 770, y: 716, w: 70, h: 84 },
   cost: { x: 92, y: 902, w: 758, h: 112 },
   button: { x: 172, y: 1062, w: 598, h: 102 },
-  hint: { x: 120, y: 1168, w: 700, h: 40 },
 } satisfies Record<string, Box>;
 
 export type CombatStat = { label: string; now: string; next?: string | null };
@@ -64,8 +65,9 @@ export type CombatStat = { label: string; now: string; next?: string | null };
 export type CombatRow = {
   key: string;
   title: string;
-  /** A framed picture on the left; a glyph when there's none. */
+  /** On the left: a picture filling its frame, an icon standing in it, or a glyph when there's no painting yet. */
   thumb?: ImageSourcePropType | null;
+  icon?: ImageSourcePropType;
   glyph?: string;
   pills: { icon: ImageSourcePropType; text: string }[];
   note?: string;
@@ -87,6 +89,7 @@ export function CombatBuildingScreen({
   xp,
   action,
   hint,
+  costNote = 'Nothing to pay',
   description,
   rowsTitle,
   rows,
@@ -104,7 +107,10 @@ export function CombatBuildingScreen({
   balances?: Resources;
   xp?: number;
   action?: CardAction;
+  /** Why it can't be built or upgraded now, under the button. */
   hint?: string | null;
+  /** In the price's place when there's none. */
+  costNote?: string;
   /** What the building does, under Upgrade. */
   description?: string;
   rowsTitle?: string;
@@ -178,7 +184,7 @@ export function CombatBuildingScreen({
             <View
               style={[at(SLOTS.statText), styles.stats, { gap: 6 * s }]}
               accessible
-              accessibilityLabel={stats.map((st) => `${st.label}: ${st.now}${st.next ? `, next level ${st.next}` : ''}`).join('. ')}>
+              accessibilityLabel={stats.map((st) => `${st.label}: ${[st.now, st.next && `next level ${st.next}`].filter(Boolean).join(', ')}`).join('. ')}>
               {stats.slice(0, 2).map((st) => (
                 <View key={st.label} style={styles.statRow}>
                   <Text style={[styles.statLabel, { fontSize: f(stats.length > 1 ? 26 : 30) }]} numberOfLines={1}>
@@ -193,7 +199,7 @@ export function CombatBuildingScreen({
 
             <View style={[at(SLOTS.cost), styles.costRow, { borderRadius: 26 * s }]}>
               {costItems.length === 0 && !xp ? (
-                <Text style={[styles.muted, { fontSize: f(28) }]}>Nothing to pay</Text>
+                <Text style={[styles.muted, { fontSize: f(28) }]}>{costNote}</Text>
               ) : (
                 <>
                   {costItems.map((r) => {
@@ -208,8 +214,8 @@ export function CombatBuildingScreen({
                   })}
                   {!!xp && (
                     <View style={[styles.costItem, { gap: 6 * s }]} accessible accessibilityLabel={`Gives ${xp} XP`}>
-                      <Text style={[styles.star, { fontSize: f(44) }]}>★</Text>
-                      <Text style={[styles.costText, { fontSize: f(30) }]}>{`+${xp} XP`}</Text>
+                      <Image source={LAIR_ART.xp} style={{ width: 76 * s, height: 66 * s }} resizeMode="contain" />
+                      <Text style={[styles.costText, { fontSize: f(32) }]}>{`+${fmt.format(xp)}`}</Text>
                     </View>
                   )}
                 </>
@@ -223,22 +229,16 @@ export function CombatBuildingScreen({
               onPress={action?.onPress}
               style={({ pressed }) => [at(SLOTS.button), styles.center, pressed && styles.pressed]}>
               {(!action || action.disabled) && <View style={[StyleSheet.absoluteFill, styles.buttonOff, { borderRadius: 16 * s }]} />}
-              <Text style={[styles.buttonText, { fontSize: f(46) }, (!action || action.disabled) && styles.buttonTextOff]}>
+              <Text style={[styles.buttonText, { fontSize: f(46) }, (!action || action.disabled) && styles.buttonTextOff]} numberOfLines={1} adjustsFontSizeToFit>
                 {action?.label ?? 'Upgrade'}
               </Text>
             </Pressable>
-            <View style={[at(SLOTS.hint), styles.center]}>
-              {hint ? (
-                <Text style={[styles.hint, { fontSize: f(24) }]} numberOfLines={1} adjustsFontSizeToFit>
-                  {hint}
-                </Text>
-              ) : null}
-            </View>
           </View>
 
           <View style={{ width, minHeight: fillH }}>
             <Image source={MID} style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]} resizeMode="stretch" />
             <View style={{ paddingHorizontal: 78 * s, paddingTop: 12 * s, paddingBottom: 24 * s, gap: 18 * s }}>
+              {hint ? <Text style={[styles.hint, { fontSize: f(28), lineHeight: f(38) }]}>{hint}</Text> : null}
               {description ? <Text style={[styles.description, { fontSize: f(30), lineHeight: f(42) }]}>{description}</Text> : null}
               {rowsTitle && rows.length > 0 && <Text style={[styles.rowsTitle, { fontSize: f(30) }]}>{rowsTitle}</Text>}
               {rows.map((row) => (
@@ -247,35 +247,41 @@ export function CombatBuildingScreen({
                   accessibilityRole="button"
                   accessibilityLabel={`${row.title}. ${row.pills.map((p) => p.text).join(', ')}${row.note ? `. ${row.note}` : ''}`}
                   onPress={row.onPress}
-                  style={({ pressed }) => [styles.row, { height: rowH, borderRadius: 26 * s, padding: 20 * s, gap: 26 * s }, pressed && styles.pressed]}>
+                  style={({ pressed }) => [styles.row, { minHeight: rowH, borderRadius: 26 * s, padding: 20 * s, gap: 26 * s }, pressed && styles.pressed]}>
                   {row.thumb ? (
                     <View style={[styles.thumbFrame, { width: 150 * s, height: 150 * s, borderRadius: 14 * s, overflow: 'hidden' }]}>
                       <Image source={row.thumb} style={{ width: '100%', height: '100%' }} />
                     </View>
                   ) : (
                     <View style={[styles.thumbFrame, styles.center, { width: 150 * s, height: 150 * s, borderRadius: 14 * s }]}>
-                      <Text style={{ fontSize: f(70) }}>{row.glyph ?? '❔'}</Text>
+                      {row.icon ? (
+                        <Image source={row.icon} style={{ width: 110 * s, height: 110 * s }} resizeMode="contain" />
+                      ) : (
+                        <Text style={{ fontSize: f(70) }}>{row.glyph ?? '❔'}</Text>
+                      )}
                     </View>
                   )}
                   <View style={[styles.flex, { gap: 12 * s }]}>
                     <Text style={[styles.rowTitle, { fontSize: f(36) }]} numberOfLines={1}>
                       {row.title}
                     </Text>
-                    <View style={[styles.pills, { gap: 14 * s }]}>
-                      {row.pills.map((p) => (
-                        <View key={p.text} style={[styles.pill, { paddingHorizontal: 16 * s, paddingVertical: 6 * s, gap: 8 * s, borderRadius: 24 * s }]}>
-                          <Image source={p.icon} style={{ width: 34 * s, height: 34 * s }} />
-                          <Text style={[styles.pillText, { fontSize: f(26) }]}>{p.text}</Text>
-                        </View>
-                      ))}
-                    </View>
+                    {row.pills.length > 0 && (
+                      <View style={[styles.pills, { gap: 14 * s }]}>
+                        {row.pills.map((p) => (
+                          <View key={p.text} style={[styles.pill, { paddingHorizontal: 16 * s, paddingVertical: 6 * s, gap: 8 * s, borderRadius: 24 * s }]}>
+                            <Image source={p.icon} style={{ width: 34 * s, height: 34 * s }} />
+                            <Text style={[styles.pillText, { fontSize: f(26) }]}>{p.text}</Text>
+                          </View>
+                        ))}
+                      </View>
+                    )}
                     {row.note ? (
-                      <Text style={[styles.rowNote, row.ready && styles.ready, { fontSize: f(24) }]} numberOfLines={1}>
+                      <Text style={[styles.rowNote, row.ready && styles.ready, { fontSize: f(24) }]} numberOfLines={3}>
                         {row.note}
                       </Text>
                     ) : null}
                   </View>
-                  <Text style={[styles.chevron, { fontSize: f(64) }]}>›</Text>
+                  <Text style={[styles.chevron, { fontSize: f(56) }]}>›</Text>
                 </Pressable>
               ))}
             </View>
@@ -285,14 +291,7 @@ export function CombatBuildingScreen({
           <View style={{ height: insets.bottom }} />
         </ScrollView>
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back to the kingdom"
-          onPress={onClose}
-          hitSlop={8}
-          style={({ pressed }) => [styles.back, { top: insets.top + 8 }, pressed && styles.pressed]}>
-          <Text style={styles.backText}>‹ Kingdom</Text>
-        </Pressable>
+        <BackButton label="Kingdom" accessibilityLabel="Back to the kingdom" onPress={onClose} />
         {overlay}
       </View>
     </Modal>
@@ -306,6 +305,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.75 },
   title: {
     color: CREAM,
+    fontFamily: FONT.title,
     fontWeight: '800',
     letterSpacing: 0.5,
     textShadowColor: 'rgba(0,0,0,0.6)',
@@ -330,18 +330,18 @@ const styles = StyleSheet.create({
   costItem: { flexDirection: 'row', alignItems: 'center' },
   costText: { color: CREAM, fontWeight: '800', fontVariant: ['tabular-nums'] },
   short: { color: UI.bad },
-  star: { color: UI.gold },
   muted: { color: UI.muted },
   buttonOff: { backgroundColor: UI.panel },
   buttonText: {
-    color: UI.text,
+    color: CREAM,
+    fontFamily: FONT.title,
     fontWeight: '800',
     textShadowColor: 'rgba(0,0,0,0.5)',
     textShadowRadius: 2,
     textShadowOffset: { width: 0, height: 1 },
   },
   buttonTextOff: { color: UI.muted, textShadowRadius: 0 },
-  hint: { color: UI.muted, textAlign: 'center' },
+  hint: { color: UI.goldText, fontWeight: '700', textAlign: 'center', paddingHorizontal: 8 },
   description: { color: UI.text, textAlign: 'center', paddingHorizontal: 8 },
   rowsTitle: { color: UI.goldText, fontWeight: '800', letterSpacing: 1 },
   row: {
@@ -352,23 +352,11 @@ const styles = StyleSheet.create({
     borderColor: UI.line,
   },
   thumbFrame: { backgroundColor: UI.raised, borderWidth: 1.5, borderColor: UI.goldLine },
-  rowTitle: { color: CREAM, fontWeight: '800' },
+  rowTitle: { color: CREAM, fontFamily: FONT.title, fontWeight: '800' },
   pills: { flexDirection: 'row', flexWrap: 'wrap' },
   pill: { flexDirection: 'row', alignItems: 'center', backgroundColor: UI.well, borderWidth: 1, borderColor: UI.lineSoft },
   pillText: { color: CREAM, fontWeight: '800', fontVariant: ['tabular-nums'] },
   rowNote: { color: UI.muted, fontWeight: '600' },
   ready: { color: UI.good },
-  chevron: { color: UI.gold, fontWeight: '300', marginTop: -6 },
-  back: {
-    position: 'absolute',
-    left: 12,
-    minHeight: 40,
-    paddingHorizontal: 14,
-    borderRadius: 20,
-    backgroundColor: UI.panel,
-    borderWidth: 1,
-    borderColor: UI.line,
-    justifyContent: 'center',
-  },
-  backText: { color: UI.text, fontSize: 15, fontWeight: '700' },
+  chevron: { color: UI.gold, fontWeight: '700', marginTop: -4 },
 });

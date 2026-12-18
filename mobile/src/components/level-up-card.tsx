@@ -11,7 +11,7 @@ import type { Ruler } from '@/lib/rulerApi';
 
 import { Burst, Celebration, type Moment, Pop, Rays, Rise } from './celebration';
 import { HERO_ART } from './hero-art';
-import { LAIR_NAVY, lairStyles, SectionTitle } from './lair-ui';
+import { LAIR_NAVY, lairStyles, PLATE, SectionTitle } from './lair-ui';
 import { FONT, UI } from './theme';
 import { unlockArt } from './unlock-art';
 
@@ -34,7 +34,7 @@ export function LevelUpCard({ from, to, ruler, onClose }: { from: number; to: nu
     <Celebration
       id={`level:${to}`}
       title={`Level ${to}!`}
-      plate="#1F4E8C"
+      plate={PLATE.proud}
       chargeMs={320}
       onBurst={() => celebrate('levelUp')}
       picture={(m) => <HeroPicture m={m} ruler={ruler} level={to} />}

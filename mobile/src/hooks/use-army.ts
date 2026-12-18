@@ -4,13 +4,8 @@ import { AppState } from 'react-native';
 
 import type { Units } from '@/lib/army';
 import { type Army, fetchArmy, sendArmy, sendReclaim, type SendResult } from '@/lib/armyApi';
+import { errorText } from '@/lib/errors';
 import { supabaseConfigError } from '@/lib/supabase';
-
-function message(error: unknown) {
-  if (error instanceof Error) return error.message;
-  if (typeof error === 'object' && error && 'message' in error) return String((error as { message: unknown }).message);
-  return String(error);
-}
 
 /** How often the marching army moves along its route on the map. */
 const TICK_MS = 5_000;
@@ -34,7 +29,7 @@ export function useArmy(enabled: boolean) {
         setArmy(a);
         setError(null);
       },
-      (e) => setError(message(e)),
+      (e) => setError(errorText(e)),
     );
   }
 
@@ -56,7 +51,7 @@ export function useArmy(enabled: boolean) {
       setError(null);
       return r;
     } catch (e) {
-      setError(message(e));
+      setError(errorText(e));
       return null;
     } finally {
       setBusy(false);

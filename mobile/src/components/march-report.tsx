@@ -16,7 +16,6 @@ import {
   Animated,
   Easing,
   Image,
-  type ImageSourcePropType,
   Modal,
   Pressable,
   ScrollView,
@@ -30,10 +29,9 @@ import { CAMP_NAMES, campPlace, LAIR_SCENARIOS, unitCount, unitsText } from '@/l
 import type { Camp, March } from '@/lib/armyApi';
 import { twinkleAt } from '@/lib/deeds';
 import { celebrate } from '@/lib/feedback';
-import { RESOURCE_IDS } from '@/lib/kingdom';
 
-import { LOOT } from './cache-card';
-import { CARD_HERO_RATIO, CardFrame, LAIR_ART, LAIR_RADIUS, lairStyles, NamePlate, SectionTitle, Versus, VICTORY_HERO_RATIO } from './lair-ui';
+import { LootTiles } from './celebration';
+import { CARD_HERO_RATIO, CardFrame, LAIR_ART, LAIR_RADIUS, lairStyles, MainButton, NamePlate, PLATE, SectionTitle, Versus, VICTORY_HERO_RATIO } from './lair-ui';
 import { FONT, UI } from './theme';
 
 const CREAM = UI.cream;
@@ -80,8 +78,6 @@ const HALO: [number, number][] = [
 ];
 /** The chest picture's shape (scripts/cut-lair-art.mjs). */
 const CHEST_RATIO = 178 / 842;
-
-type Spoil = { key: string; icon: ImageSourcePropType; amount: number; label: string };
 
 function useValue(start = 0) {
   return useState(() => new Animated.Value(start))[0];
@@ -183,8 +179,7 @@ export function MarchReport({ march, camp, onClose }: { march: March; camp: Camp
     Object.entries(march.units).map(([u, n]) => [u, (n ?? 0) - ((r.lost as Record<string, number>)[u] ?? 0)]),
   );
   const home = march.status === 'home';
-  const back = new Date(march.returnAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  const loot = r.loot ? RESOURCE_IDS.filter((id) => (r.loot?.[id] ?? 0) > 0) : [];
+  const back = new Date(march.returnAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const reclaim = march.kind === 'reclaim';
   const scenario = !reclaim && r.scenario ? LAIR_SCENARIOS[r.scenario] : null;
   const lost = unitCount(r.lost);
@@ -200,8 +195,9 @@ export function MarchReport({ march, camp, onClose }: { march: March; camp: Camp
         ? `${scenario ? scenario.name : 'The lair'} cleared. The road is safe again.`
         : `The monsters held their lair.${scenario ? ` It was: ${scenario.name}.` : ''}`;
   const badge = !won ? null : r.led ? 'Led the charge · +25%' : lost === 0 ? 'Clean Victory' : 'Hard-won Victory';
-  const spoils: Spoil[] = loot.map((id) => ({ key: id, icon: LOOT[id].icon, amount: r.loot?.[id] ?? 0, label: LOOT[id].label.toLowerCase() }));
-  spoils.push({ key: 'xp', icon: LAIR_ART.xp, amount: r.loot?.xp ?? 0, label: 'XP' });
+  // A reclaim pays in land, and may bring nothing else home.
+  const spoils = { ...r.loot, xp: r.loot?.xp ?? 0 };
+  const anySpoils = Object.values(spoils).some((n) => n > 0);
 
   const heroH = heroW / (victory ? VICTORY_HERO_RATIO : CARD_HERO_RATIO);
   const lairX = heroW * LAIR.x;
@@ -212,16 +208,6 @@ export function MarchReport({ march, camp, onClose }: { march: March; camp: Camp
     opacity: v,
     transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [by, 0] }) }],
   });
-  /** The spoils pop in one after another as `tiles` runs from 0 to 1. */
-  const pop = (i: number, n: number) => {
-    const start = (i / Math.max(n, 1)) * 0.6;
-    const input = [0, start, Math.min(1, start + 0.25), Math.min(1, start + 0.4), 1];
-    return {
-      opacity: tiles.interpolate({ inputRange: input, outputRange: [0, 0, 1, 1, 1] }),
-      transform: [{ scale: tiles.interpolate({ inputRange: input, outputRange: [0.4, 0.4, 1.15, 1, 1] }) }],
-    };
-  };
-
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={styles.root}>
@@ -342,7 +328,7 @@ export function MarchReport({ march, camp, onClose }: { march: March; camp: Camp
                   {title}
                 </Text>
               ) : (
-                <NamePlate text={title} color={won ? '#1F6A3A' : '#6A1E28'} />
+                <NamePlate text={title} color={won ? PLATE.won : PLATE.danger} />
               )}
 
               <Animated.View style={rise(words)}>
@@ -372,19 +358,8 @@ export function MarchReport({ march, camp, onClose }: { march: March; camp: Camp
 
               {won && (
                 <>
-                  <SectionTitle text="SPOILS" />
-                  <View style={styles.tiles}>
-                    {spoils.map((s, i) => (
-                      <Animated.View
-                        key={s.key}
-                        style={[styles.tile, pop(i, spoils.length)]}
-                        accessible
-                        accessibilityLabel={`${fmt.format(s.amount)} ${s.label}`}>
-                        <Image source={s.icon} style={s.key === 'xp' ? styles.tileXp : styles.tileIcon} />
-                        <Text style={styles.tileAmount} numberOfLines={1} adjustsFontSizeToFit>{`+${fmt.format(s.amount)}`}</Text>
-                      </Animated.View>
-                    ))}
-                  </View>
+                  {anySpoils && <SectionTitle text="SPOILS" />}
+                  {anySpoils && <LootTiles m={{ tiles }} loot={spoils} />}
                   {!reclaim && (
                     <Animated.View style={[styles.chestBox, { opacity: tiles }]}>
                       <Image source={LAIR_ART.chest} style={{ width: heroW, height: chestH }} />
@@ -402,7 +377,7 @@ export function MarchReport({ march, camp, onClose }: { march: March; camp: Camp
                 </>
               )}
 
-              <Pressable accessibilityRole="button" onPress={onClose} style={({ pressed }) => [lairStyles.button, pressed && lairStyles.buttonPressed]}>
+              <MainButton label={won ? (reclaim ? 'Glory to the realm' : 'Claim Spoils') : 'Regroup'} onPress={onClose}>
                 {won && (
                   <Animated.View
                     pointerEvents="none"
@@ -412,8 +387,7 @@ export function MarchReport({ march, camp, onClose }: { march: March; camp: Camp
                     ]}
                   />
                 )}
-                <Text style={lairStyles.buttonText}>{won ? (reclaim ? 'Glory to the realm' : 'Claim Spoils') : 'Regroup'}</Text>
-              </Pressable>
+              </MainButton>
               {victory && <Text style={styles.footer}>◆ Glory to the realm ◆</Text>}
             </ScrollView>
 
@@ -456,7 +430,7 @@ export function MarchReport({ march, camp, onClose }: { march: March; camp: Camp
 
 const styles = StyleSheet.create({
   root: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(2,7,16,0.8)' },
+  scrim: { ...StyleSheet.absoluteFill, backgroundColor: UI.scrim },
   halo: { position: 'absolute' },
   scroll: { paddingBottom: 16 },
   clip: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
@@ -472,27 +446,13 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 8,
     borderWidth: 1.5,
-    borderColor: '#E8C46A',
+    borderColor: UI.goldText,
     backgroundColor: '#1F5C3A',
   },
   badgeText: { color: CREAM, fontFamily: FONT.title, fontSize: 15, fontWeight: '800' },
   lines: { marginTop: 10, gap: 4, paddingHorizontal: 18 },
   armyLine: { color: UI.text, fontFamily: FONT.title, fontSize: 15, fontWeight: '600', textAlign: 'center' },
   fallen: { color: UI.bad },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 10, paddingHorizontal: 10 },
-  tile: {
-    width: 72,
-    height: 84,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: UI.goldLine,
-    backgroundColor: 'rgba(6,18,34,0.85)',
-  },
-  tileIcon: { width: 46, height: 46 },
-  tileXp: { width: 52, height: 46 },
-  tileAmount: { color: CREAM, fontFamily: FONT.title, fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'], marginTop: 2 },
   chestBox: { marginTop: 10 },
   gleam: { position: 'absolute', top: -10, bottom: -10, left: 0, width: 46, backgroundColor: 'rgba(255,255,255,0.22)' },
   footer: { color: UI.goldText, fontFamily: FONT.title, fontSize: 14, fontWeight: '700', textAlign: 'center', marginTop: 12, letterSpacing: 1 },

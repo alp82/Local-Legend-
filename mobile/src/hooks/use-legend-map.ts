@@ -19,6 +19,7 @@ import { OfflineManager } from '@maplibre/maplibre-react-native';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
+import { errorText } from '@/lib/errors';
 import { fetchLegendMapConfig, requestLegendMapTiles, setLegendMapStart, type LegendMapConfig } from '@/lib/legendMapApi';
 import {
   legendMapLabelUrl,
@@ -125,7 +126,7 @@ export function useLegendMap(
         setConfig(c);
         globalThis.localStorage?.setItem(CONFIG_KEY, JSON.stringify(c));
       },
-      (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
+      (e: unknown) => setError(errorText(e)),
     );
   });
   const refresh = () => {
@@ -191,7 +192,7 @@ export function useLegendMap(
         },
         (e: unknown) => {
           if (cancelled) return;
-          setError(e instanceof Error ? e.message : String(e));
+          setError(errorText(e));
           showLabels(tileUrl, tiles, []); // offline: the label files loaded before still show
         },
       );

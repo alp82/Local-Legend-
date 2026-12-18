@@ -5,6 +5,7 @@
 import { useEffect, useState } from 'react';
 
 import type { Economy } from '@/lib/economyApi';
+import { errorText } from '@/lib/errors';
 import type { HeroId } from '@/lib/heroes';
 import { formatResources } from '@/lib/kingdom';
 import { MINE_BLURBS, mineCard, mineLook } from '@/lib/mines';
@@ -98,7 +99,7 @@ export function MineCard({
     let alive = true;
     fetchMine(siteId)
       .then((m) => alive && setInfo(m))
-      .catch((e: unknown) => alive && setMessage(e instanceof Error ? e.message : String(e)));
+      .catch((e: unknown) => alive && setMessage(errorText(e)));
     return () => {
       alive = false;
     };
@@ -126,7 +127,7 @@ export function MineCard({
       onEconomy(r.economy);
       setMessage(upgradeOutcome(r, card.name));
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : String(e));
+      setMessage(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -135,7 +136,6 @@ export function MineCard({
   const to = card.upgradeTo;
   return (
     <BuildingCard
-      visible
       onClose={onClose}
       title={card.name}
       levelLine={loading ? 'Yours' : card.levelLine}
@@ -150,7 +150,8 @@ export function MineCard({
         onPress: () => to !== null && upgrade(to),
         disabled: busy || loading || to === null,
       }}
-      hint={[message, `${card.captureLine}. ${card.hint}`].filter(Boolean).join('\n')}
+      message={message}
+      hint={`${card.captureLine}. ${card.hint}`}
     />
   );
 }

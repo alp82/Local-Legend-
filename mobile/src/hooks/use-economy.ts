@@ -4,14 +4,11 @@ import { AppState } from 'react-native';
 
 import { onQueueEvent } from '@/lib/db';
 import { classifyTerrain, fetchEconomy, type Economy } from '@/lib/economyApi';
+import { errorText } from '@/lib/errors';
 import { supabaseConfigError } from '@/lib/supabase';
 
 /** Wait before asking again for terrain that was still loading. */
 const TERRAIN_RETRY_MS = 20_000;
-
-function message(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
-}
 
 /**
  * The player's economy, loaded whenever the screen gains focus (so it shows
@@ -41,7 +38,7 @@ export function useEconomy() {
         }
       }
     } catch (e) {
-      setError(message(e));
+      setError(errorText(e));
     }
   }
 

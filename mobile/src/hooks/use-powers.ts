@@ -2,6 +2,7 @@ import { useNavigation } from 'expo-router';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { AppState } from 'react-native';
 
+import { errorText } from '@/lib/errors';
 import { fetchPowers, type Powers } from '@/lib/powersApi';
 import { supabaseConfigError } from '@/lib/supabase';
 
@@ -20,7 +21,7 @@ export function usePowers(enabled = true) {
         setPowers(p);
         setError(null);
       },
-      (e) => setError(e instanceof Error ? e.message : String(e)),
+      (e) => setError(errorText(e)),
     );
   }
 

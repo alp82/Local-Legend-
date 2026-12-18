@@ -30,23 +30,15 @@ import { twinkleAt } from '@/lib/deeds';
 import { REWARD_COLORS } from '@/lib/detours';
 import type { DetourOffer, RewardKind } from '@/lib/detoursApi';
 import { RESOURCE_IDS } from '@/lib/kingdom';
-import type { Resources } from '@/lib/rules.generated';
 
-import { CardFrame, CloseButton, LAIR_ART, LAIR_RADIUS, lairStyles, NamePlate, SectionTitle } from './lair-ui';
+import { CardFrame, CloseButton, LAIR_ART, LAIR_RADIUS, lairStyles, NamePlate, PLATE, SectionTitle, StatusBox } from './lair-ui';
+import { LOOT } from './loot-art';
 import { FONT, UI } from './theme';
 
 /** The hidden chest on the map (UI Assets/Cache - Hidden chest.png). */
 export const CACHE_ART: Record<'chest' | 'collected', ImageSourcePropType> = {
   chest: require('@/assets/map/cache-chest.png'),
   collected: require('@/assets/map/cache-chest-collected.png'),
-};
-
-export const LOOT: Record<keyof Resources, { label: string; icon: ImageSourcePropType }> = {
-  gold: { label: 'Gold', icon: require('@/assets/ui/loot-gold.png') },
-  wood: { label: 'Wood', icon: require('@/assets/ui/loot-wood.png') },
-  stone: { label: 'Stone', icon: require('@/assets/ui/loot-stone.png') },
-  crystal: { label: 'Crystal', icon: require('@/assets/ui/loot-crystal.png') },
-  gems: { label: 'Gems', icon: require('@/assets/ui/loot-gems.png') },
 };
 
 /** The card's painting (scripts/cut-lair-art.mjs) and its shape. */
@@ -101,8 +93,6 @@ const HALO: [number, number][] = [
 ];
 
 const CREAM = UI.cream;
-const GOLD_RIM = '#E8C46A';
-const NAVY_PLATE = '#16365A';
 const fmt = new Intl.NumberFormat('en-US');
 
 type Reward = { key: string; icon: ImageSourcePropType; amount: number; label: string; xp?: boolean };
@@ -336,7 +326,7 @@ export function CacheCard({
                 <CloseButton onPress={onClose} />
               </View>
 
-              <NamePlate text={CHEST_NAMES[offer.rewardKind]} color={NAVY_PLATE} />
+              <NamePlate text={CHEST_NAMES[offer.rewardKind]} color={PLATE.info} />
 
               <Animated.View style={rise(words)}>
                 <Text style={styles.place}>
@@ -377,9 +367,7 @@ export function CacheCard({
               </View>
 
               {collected ? (
-                <View style={styles.done}>
-                  <Text style={styles.doneText}>✓ Collected: it’s in your treasury</Text>
-                </View>
+                <StatusBox good text="✓ Collected: it’s in your Treasury" />
               ) : (
                 <>
                   {/* How to open it. Tapping it closes the card, back to the map and the walk. */}
@@ -432,7 +420,7 @@ export function CacheCard({
 
 const styles = StyleSheet.create({
   root: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(2,7,16,0.78)' },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: UI.scrim },
   scroll: { paddingBottom: 18 },
   abs: { position: 'absolute' },
   heroCollected: { opacity: 0.45 },
@@ -452,15 +440,18 @@ const styles = StyleSheet.create({
     marginTop: 8,
     paddingHorizontal: 24,
   },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 12, paddingHorizontal: 12 },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 12, paddingHorizontal: 10 },
+  // Four share one row, on narrow phones too.
   tile: {
-    width: 92,
+    flex: 1,
+    minWidth: 62,
+    maxWidth: 92,
     paddingTop: 10,
     paddingBottom: 8,
     alignItems: 'center',
     borderRadius: 14,
     borderWidth: 1.5,
-    borderColor: GOLD_RIM,
+    borderColor: UI.goldLine,
     backgroundColor: 'rgba(6,18,34,0.85)',
     overflow: 'hidden',
   },
@@ -468,10 +459,10 @@ const styles = StyleSheet.create({
   tileIcon: { width: 52, height: 52 },
   tileXp: { width: 58, height: 52 },
   faded: { opacity: 0.6 },
-  tileAmount: { color: CREAM, fontFamily: FONT.title, fontSize: 24, fontWeight: '800', fontVariant: ['tabular-nums'], marginTop: 2 },
+  tileAmount: { color: CREAM, fontFamily: FONT.title, fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'], marginTop: 2 },
   tileLabel: { color: UI.text, fontFamily: FONT.title, fontSize: 14, fontWeight: '700' },
   walk: { marginTop: 18 },
-  walkRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 18 },
+  walkRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4 },
   walkIcon: { width: 26, height: 26, tintColor: UI.goldText },
   walkText: { fontSize: 20, flexShrink: 1 },
   gleam: { position: 'absolute', top: -10, bottom: -10, left: 0, width: 46, backgroundColor: 'rgba(255,255,255,0.2)' },
@@ -492,15 +483,4 @@ const styles = StyleSheet.create({
   },
   lurePressed: { backgroundColor: 'rgba(76,52,128,0.75)' },
   lureText: { color: CREAM, fontFamily: FONT.title, fontSize: 17, fontWeight: '700' },
-  done: {
-    marginTop: 18,
-    marginHorizontal: 16,
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: 'rgba(140,224,138,0.55)',
-    backgroundColor: 'rgba(30,84,52,0.5)',
-  },
-  doneText: { color: UI.good, fontFamily: FONT.title, fontSize: 16, fontWeight: '800', textAlign: 'center' },
 });

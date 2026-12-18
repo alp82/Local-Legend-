@@ -8,7 +8,7 @@
 // everything again and fights the real battle on arrival. Close with ✕ or by tapping outside.
 
 import { useState } from 'react';
-import { Image, type ImageSourcePropType, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, type ImageSourcePropType, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import {
   attackOf,
@@ -29,14 +29,14 @@ import {
   type Units,
   unitsText,
 } from '@/lib/army';
-import type { Army, Camp, CampKind, Loot, SendResult } from '@/lib/armyApi';
+import type { Army, Camp, CampKind, SendResult } from '@/lib/armyApi';
 import { tap } from '@/lib/feedback';
-import { RESOURCE_IDS } from '@/lib/kingdom';
 import { TROOP_IDS, type TroopId, troopName, troopStats } from '@/lib/troops';
 
-import { LOOT } from './cache-card';
-import { CARD_HERO_RATIO, CardFrame, CloseButton, LAIR_ART, lairStyles, NamePlate, RuledLine, SectionTitle, Versus } from './lair-ui';
+import { LootTiles } from './celebration';
+import { CARD_HERO_RATIO, LAIR_ART, lairStyles, MainButton, NamePlate, popupWidth, PopupCard, RuledLine, SectionTitle, StatusBox, Versus } from './lair-ui';
 import { FONT, UI } from './theme';
+import { TEXT } from './ui';
 import { troopArt } from './unit-art';
 
 // A cleared lair's ruin, over the card's painting (UI Assets/Camp - Monster lair.png).
@@ -56,7 +56,7 @@ const fmt = new Intl.NumberFormat('en-US');
 
 const FAILURES: Record<string, string> = {
   no_camp: 'This lair is gone: lairs change every day.',
-  camp_defeated: 'This camp is already defeated.',
+  camp_defeated: 'This lair is already cleared.',
   army_away: 'Your army is out. Send it again when it’s home.',
   no_units: 'Choose some units to send.',
   not_enough_units: 'Some of those units aren’t in the garrison any more.',
@@ -76,7 +76,7 @@ export function CampCard({
   onClose: () => void;
 }) {
   const { width } = useWindowDimensions();
-  const cardW = Math.min(width - 28, 400);
+  const heroW = popupWidth(width);
   const garrison = army.garrison ?? {};
   const available = TROOP_IDS.filter((u) => (garrison[u] ?? 0) > 0);
   const [units, setUnits] = useState<Units>({});
@@ -108,118 +108,102 @@ export function CampCard({
   let status: string | null = null;
   if (camp.defeated && trapped) status = 'The trap is sprung. A new lair appears tomorrow.';
   else if (camp.defeated) status = atCap ? '✓ Defeated. A new lair appears tomorrow.' : '✓ Defeated. Your renown grows: tomorrow’s lair is stronger, and richer.';
-  else if (camp.targeted) status = 'Your army is on its way to this camp.';
+  else if (camp.targeted) status = 'Your army is on its way to this lair.';
   else if (out) status = 'Your army is out. Send it here when it’s home.';
   else if (available.length === 0) status = 'Your garrison is empty. Recruit units first.';
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <View style={styles.root}>
-        <Pressable style={styles.backdrop} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} />
-        <View style={[lairStyles.card, styles.card]} accessibilityViewIsModal>
-          <ScrollView bounces={false} contentContainerStyle={styles.scroll}>
-            <View>
-              <Image
-                source={LAIR_ART.cardHero}
-                style={[{ width: cardW - 4, height: (cardW - 4) / CARD_HERO_RATIO }, camp.defeated && styles.heroDefeated]}
-                accessibilityIgnoresInvertColors
-              />
-              {camp.defeated && <Image source={DEFEATED_ART[camp.kind]} style={styles.defeatedLair} />}
-              <CloseButton onPress={onClose} />
-            </View>
-            <NamePlate text={CAMP_NAMES[camp.kind]} />
-            <RuledLine>{`${campPlace(camp).replace(/^./, (c) => c.toUpperCase())} · ${(camp.distanceM / 1000).toFixed(1)} km from home`}</RuledLine>
-            <Text style={lairStyles.blurb}>{CAMP_BLURBS[camp.kind]}</Text>
-
-            <SectionTitle text={camp.defeated && !trapped ? 'DRIVEN OUT' : 'WHO LIVES HERE'} />
-            <View style={styles.monsters}>
-              {CAMP_MONSTERS[camp.kind].map((m) => (
-                <View key={m} style={styles.monster} accessible accessibilityLabel={`${MONSTERS[m].name}: ${MONSTERS[m].line}`}>
-                  <View style={styles.monsterRing}>
-                    <Image source={MONSTER_ART[m]} style={[styles.monsterFace, camp.defeated && !trapped && styles.monsterGone]} />
-                  </View>
-                  <Text style={styles.monsterName} numberOfLines={2}>
-                    {MONSTERS[m].name}
-                  </Text>
-                </View>
-              ))}
-            </View>
-
-            {known && (
-              <View style={[styles.verdict, known.scenario === 'trap' && styles.verdictTrap]}>
-                <Text style={styles.verdictLabel}>{camp.scenario ? 'IT WAS' : 'YOUR WATCHTOWER SEES'}</Text>
-                <Text style={styles.verdictName}>{LAIR_SCENARIOS[known.scenario].name}</Text>
-                <Text style={styles.verdictLine}>{LAIR_SCENARIOS[known.scenario].line}</Text>
-              </View>
-            )}
-
-            <SectionTitle text="DEFENSE" />
-            <View style={styles.defense} accessible accessibilityLabel={`Defense ${defense.replace('–', ' to ')}`}>
-              <Image source={LAIR_ART.defense} style={styles.defenseIcon} />
-              <Text style={styles.defenseValue}>{defense}</Text>
-            </View>
-            {renown > 0 && (
-              <Text style={styles.renown}>{`Renown ${renown}: ${renownShare}% stronger and richer, for the lairs you’ve beaten.`}</Text>
-            )}
-
-            {/* What an unseen lair could hide stays under the hood: it shapes the Defense range and the odds, not a list. */}
-            {known && (
-              <>
-                <SectionTitle text={camp.defeated && !trapped ? 'YOU TOOK' : 'SPOILS'} />
-                <LootTiles loot={known.loot} />
-              </>
-            )}
-
-            {status ? (
-              <View style={[styles.status, camp.defeated && !trapped && styles.statusDone]}>
-                <Text style={[styles.statusText, camp.defeated && !trapped && { color: GREEN }]}>{status}</Text>
-              </View>
-            ) : (
-              <>
-                <SectionTitle text="SEND YOUR ARMY" />
-                <UnitRows garrison={garrison} units={units} onChange={setUnits} />
-
-                <Versus
-                  attack={fmt.format(attack)}
-                  defense={defense}
-                  attackColor={sending ? (good ? GREEN : UI.bad) : UI.muted}
-                  attackLabel="Your Attack"
-                  defenseLabel="Enemy Defense"
-                  tone={!sending ? 'plain' : good ? 'good' : 'bad'}>
-                  {outcome && (
-                    <Text style={[styles.outcome, { color: good ? GREEN : known ? UI.bad : UI.goldText }]} accessibilityLiveRegion="polite">
-                      {good ? `✓ ${outcome}` : outcome}
-                    </Text>
-                  )}
-                </Versus>
-                <Text style={styles.tip}>
-                  {`Walk within ${army.rules.leadRadiusM} m of the camp while they march there to lead the charge: +${Math.round(army.rules.leadBonus * 100)}% Attack. Units out on a march don’t defend in Sunday’s surge.`}
-                </Text>
-
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: !canSend }}
-                  disabled={!canSend}
-                  onPress={async () => {
-                    tap();
-                    const r = await onSend(units);
-                    if (!r) return;
-                    if (r.ok) onClose();
-                    else setMessage(FAILURES[r.reason] ?? 'The army couldn’t march.');
-                  }}
-                  style={({ pressed }) => [lairStyles.button, !canSend && lairStyles.buttonOff, pressed && lairStyles.buttonPressed]}>
-                  <Text style={[lairStyles.buttonText, !canSend && lairStyles.buttonTextOff]} numberOfLines={1} adjustsFontSizeToFit>
-                    {minutes === null ? 'March out' : `March out · ${minutes} min each way`}
-                  </Text>
-                </Pressable>
-                {message && <Text style={styles.message}>{message}</Text>}
-              </>
-            )}
-          </ScrollView>
-          <CardFrame />
-        </View>
+    <PopupCard onClose={onClose}>
+      <View>
+        <Image
+          source={LAIR_ART.cardHero}
+          style={[{ width: heroW, height: heroW / CARD_HERO_RATIO }, camp.defeated && styles.heroDefeated]}
+          accessibilityIgnoresInvertColors
+        />
+        {camp.defeated && <Image source={DEFEATED_ART[camp.kind]} style={styles.defeatedLair} />}
       </View>
-    </Modal>
+      <NamePlate text={CAMP_NAMES[camp.kind]} />
+      <RuledLine>{`${campPlace(camp).replace(/^./, (c) => c.toUpperCase())} · ${(camp.distanceM / 1000).toFixed(1)} km from home`}</RuledLine>
+      <Text style={lairStyles.blurb}>{CAMP_BLURBS[camp.kind]}</Text>
+
+      <SectionTitle text={camp.defeated && !trapped ? 'DRIVEN OUT' : 'WHO LIVES HERE'} />
+      <View style={styles.monsters}>
+        {CAMP_MONSTERS[camp.kind].map((m) => (
+          <View key={m} style={styles.monster} accessible accessibilityLabel={`${MONSTERS[m].name}: ${MONSTERS[m].line}`}>
+            <View style={styles.monsterRing}>
+              <Image source={MONSTER_ART[m]} style={[styles.monsterFace, camp.defeated && !trapped && styles.monsterGone]} />
+            </View>
+            <Text style={styles.monsterName} numberOfLines={2}>
+              {MONSTERS[m].name}
+            </Text>
+          </View>
+        ))}
+      </View>
+
+      {known && (
+        <View style={[styles.verdict, known.scenario === 'trap' && styles.verdictTrap]}>
+          <Text style={TEXT.label}>{camp.scenario ? 'IT WAS' : 'YOUR WATCHTOWER SEES'}</Text>
+          <Text style={styles.verdictName}>{LAIR_SCENARIOS[known.scenario].name}</Text>
+          <Text style={styles.verdictLine}>{LAIR_SCENARIOS[known.scenario].line}</Text>
+        </View>
+      )}
+
+      <SectionTitle text="DEFENSE" />
+      <View style={styles.defense} accessible accessibilityLabel={`Defense ${defense.replace('–', ' to ')}`}>
+        <Image source={LAIR_ART.defense} style={styles.defenseIcon} />
+        <Text style={styles.defenseValue}>{defense}</Text>
+      </View>
+      {renown > 0 && (
+        <Text style={styles.renown}>{`Renown ${renown}: ${renownShare}% stronger and richer, for the lairs you’ve beaten.`}</Text>
+      )}
+
+      {/* What an unseen lair could hide stays under the hood: it shapes the Defense range and the odds, not a list. */}
+      {known && (
+        <>
+          <SectionTitle text={camp.defeated && !trapped ? 'YOU TOOK' : 'SPOILS'} />
+          {Object.values(known.loot).some((n) => n > 0) ? <LootTiles loot={known.loot} /> : <Text style={styles.nothing}>Nothing to take.</Text>}
+        </>
+      )}
+
+      {status ? (
+        <StatusBox text={status} good={camp.defeated && !trapped} />
+      ) : (
+        <>
+          <SectionTitle text="SEND YOUR ARMY" />
+          <UnitRows garrison={garrison} units={units} onChange={setUnits} />
+
+          <Versus
+            attack={fmt.format(attack)}
+            defense={defense}
+            attackColor={sending ? (good ? GREEN : UI.bad) : UI.muted}
+            attackLabel="Your Attack"
+            defenseLabel="Enemy Defense"
+            tone={!sending ? 'plain' : good ? 'good' : 'bad'}>
+            {outcome && (
+              <Text style={[lairStyles.outcome, { color: good ? GREEN : known ? UI.bad : UI.goldText }]} accessibilityLiveRegion="polite">
+                {good ? `✓ ${outcome}` : outcome}
+              </Text>
+            )}
+          </Versus>
+          <Text style={lairStyles.tip}>
+            {`Walk within ${army.rules.leadRadiusM} m of the lair while they march there to lead the charge: +${Math.round(army.rules.leadBonus * 100)}% Attack. Units out on a march don’t defend in Sunday’s surge.`}
+          </Text>
+
+          <MainButton
+            label={minutes === null ? 'March out' : `March out · ${minutes} min each way`}
+            disabled={!canSend}
+            onPress={async () => {
+              tap();
+              const r = await onSend(units);
+              if (!r) return;
+              if (r.ok) onClose();
+              else setMessage(FAILURES[r.reason] ?? 'The army couldn’t march.');
+            }}
+          />
+          {message && <Text style={lairStyles.message}>{message}</Text>}
+        </>
+      )}
+    </PopupCard>
   );
 }
 
@@ -244,26 +228,6 @@ function outlookText(outlook: LairPreview[], led: LairPreview[]): string {
   return parts.join(' ');
 }
 
-/** The spoils as tiles, or a line when there are none. */
-function LootTiles({ loot }: { loot: Loot }) {
-  const ids = RESOURCE_IDS.filter((r) => (loot[r] ?? 0) > 0);
-  if (ids.length === 0 && !loot.xp) return <Text style={styles.nothing}>Nothing to take.</Text>;
-  return (
-    <View style={styles.loot}>
-      {ids.map((r) => (
-        <View key={r} style={styles.tile} accessible accessibilityLabel={`${fmt.format(loot[r])} ${LOOT[r].label.toLowerCase()}`}>
-          <Image source={LOOT[r].icon} style={styles.lootIcon} />
-          <Text style={styles.amount}>{`+${fmt.format(loot[r])}`}</Text>
-        </View>
-      ))}
-      <View style={styles.tile} accessible accessibilityLabel={`${loot.xp} XP`}>
-        <Text style={styles.star}>★</Text>
-        <Text style={styles.amount}>{`+${fmt.format(loot.xp)}`}</Text>
-      </View>
-    </View>
-  );
-}
-
 /** One row per troop in the garrison (each unit's tiers apart): its picture, Attack, how many are home, and −, count, +, All. */
 export function UnitRows({ garrison, units, onChange }: { garrison: Units; units: Units; onChange: (next: (prev: Units) => Units) => void }) {
   const available = TROOP_IDS.filter((u) => (garrison[u] ?? 0) > 0);
@@ -276,10 +240,10 @@ export function UnitRows({ garrison, units, onChange }: { garrison: Units; units
           <View key={u} style={styles.unitRow}>
             <Image source={troopArt(u).thumb} style={styles.thumb} />
             <View style={styles.flex}>
-              <Text style={styles.unitName} numberOfLines={1}>
+              <Text style={[styles.unitName, troopName(u).length > 9 && styles.unitNameLong]} numberOfLines={1} adjustsFontSizeToFit>
                 {troopName(u)}
               </Text>
-              <Text style={styles.unitNote} numberOfLines={1}>{`⚔ ${troopStats(u).attack} each  |  ${garrison[u]} at home`}</Text>
+              <Text style={styles.unitNote} numberOfLines={1}>{`⚔ ${troopStats(u).attack} · ${garrison[u]} home`}</Text>
             </View>
             <Step label="−" a11y={`Fewer ${troopName(u, 2)}`} onPress={() => set(u, n - 1)} />
             <Text style={styles.count} accessibilityLabel={`${n} ${troopName(u, n)} to send`}>
@@ -303,10 +267,6 @@ function Step({ label, a11y, onPress, wide }: { label: string; a11y: string; onP
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 14 },
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: UI.scrim },
-  card: { maxHeight: '94%' },
-  scroll: { paddingBottom: 20 },
   flex: { flex: 1 },
   pressed: { opacity: 0.7 },
   heroDefeated: { opacity: 0.45 },
@@ -326,7 +286,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   verdictTrap: { borderColor: 'rgba(255,138,117,0.6)', backgroundColor: 'rgba(255,138,117,0.12)' },
-  verdictLabel: { color: UI.gold, fontSize: 11, fontWeight: '800', letterSpacing: 2 },
   verdictName: { color: CREAM, fontFamily: FONT.title, fontSize: 20, fontWeight: '800', marginTop: 2 },
   verdictLine: { color: UI.muted, fontSize: 12, textAlign: 'center', marginTop: 2 },
   nothing: { color: UI.muted, fontSize: 13, fontWeight: '700', textAlign: 'center', marginTop: 6 },
@@ -336,7 +295,7 @@ const styles = StyleSheet.create({
     padding: 3,
     borderRadius: 46,
     borderWidth: 2,
-    borderColor: '#E8C46A',
+    borderColor: UI.goldText,
     backgroundColor: '#5A3A12',
     shadowColor: UI.gold,
     shadowOpacity: 0.4,
@@ -346,30 +305,6 @@ const styles = StyleSheet.create({
   monsterFace: { width: 78, height: 78, borderRadius: 39 },
   monsterGone: { opacity: 0.45 },
   monsterName: { color: CREAM, fontFamily: FONT.title, fontSize: 15, fontWeight: '800', lineHeight: 18, textAlign: 'center', marginTop: 6 },
-  loot: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 8, paddingHorizontal: 10 },
-  tile: {
-    width: 56,
-    alignItems: 'center',
-    paddingVertical: 6,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: UI.line,
-    backgroundColor: UI.well,
-  },
-  lootIcon: { width: 40, height: 40 },
-  star: { color: UI.gold, fontSize: 30, lineHeight: 40 },
-  amount: { color: CREAM, fontSize: 14, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  status: {
-    marginTop: 16,
-    marginHorizontal: 16,
-    padding: 12,
-    borderRadius: 12,
-    backgroundColor: 'rgba(232,178,58,0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(232,178,58,0.45)',
-  },
-  statusDone: { backgroundColor: 'rgba(140,224,138,0.12)', borderColor: 'rgba(140,224,138,0.5)' },
-  statusText: { color: UI.text, fontSize: 14, fontWeight: '700', textAlign: 'center' },
   unitRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -382,23 +317,22 @@ const styles = StyleSheet.create({
     borderColor: UI.line,
     backgroundColor: 'rgba(6,18,34,0.6)',
   },
-  thumb: { width: 46, height: 46, borderRadius: 9, borderWidth: 1.5, borderColor: '#E8C46A', backgroundColor: UI.raised },
-  unitName: { color: CREAM, fontFamily: FONT.title, fontSize: 18, fontWeight: '800' },
-  unitNote: { color: UI.muted, fontSize: 11, fontWeight: '600', marginTop: 1 },
+  thumb: { width: 46, height: 46, borderRadius: 9, borderWidth: 1.5, borderColor: UI.goldText, backgroundColor: UI.raised },
+  unitName: { color: CREAM, fontFamily: FONT.title, fontSize: 17, fontWeight: '800' },
+  // Over 9 letters don't fit beside the buttons at full size.
+  unitNameLong: { fontSize: 13.5 },
+  unitNote: { color: UI.muted, fontSize: 12, fontWeight: '600', marginTop: 1 },
   count: { color: CREAM, fontFamily: FONT.title, fontSize: 20, fontWeight: '800', minWidth: 28, textAlign: 'center', fontVariant: ['tabular-nums'] },
   step: {
     minWidth: 32,
     height: 32,
     borderRadius: 8,
     borderWidth: 1.5,
-    borderColor: '#E8C46A',
+    borderColor: UI.goldText,
     backgroundColor: 'rgba(10,26,46,0.9)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   stepWide: { paddingHorizontal: 8 },
   stepText: { color: UI.cream, fontFamily: FONT.title, fontSize: 16, fontWeight: '800' },
-  outcome: { fontFamily: FONT.title, fontSize: 15, fontStyle: 'italic', fontWeight: '700', textAlign: 'center', marginTop: 8, paddingHorizontal: 8 },
-  tip: { color: UI.muted, fontSize: 12, textAlign: 'center', marginTop: 8, paddingHorizontal: 18 },
-  message: { color: UI.bad, fontSize: 13, fontWeight: '700', textAlign: 'center', marginTop: 8, paddingHorizontal: 16 },
 });

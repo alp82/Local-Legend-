@@ -2,6 +2,7 @@
 // cached per grid tile, and refetched when the territory changes (visibility depends on it).
 import { useEffect, useRef, useState } from 'react';
 
+import { errorText } from '@/lib/errors';
 import { padBBox } from '@/lib/geo';
 import { bboxOfTiles, SiteCache } from '@/lib/siteCache';
 import { fetchSites, type BBox, type Site } from '@/lib/sitesApi';
@@ -75,7 +76,7 @@ export function useSites(view: { bounds: BBox; zoom: number } | null, territoryK
         },
         (e: unknown) => {
           if (!done()) return;
-          const error = e instanceof Error ? e.message : String(e);
+          const error = errorText(e);
           setState((s) => ({ ...s, loading: pending.current.size > 0, error }));
         },
       );

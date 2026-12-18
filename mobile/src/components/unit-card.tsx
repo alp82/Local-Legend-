@@ -10,8 +10,9 @@ import type { UnitId } from '@/lib/rules.generated';
 import { type Tier, tierNumeral, troopId, troopName, troopStats } from '@/lib/troops';
 import { UNIT_INFO } from '@/lib/units';
 
-import { UI } from './theme';
+import { FONT, UI } from './theme';
 import { unitArt } from './unit-art';
+
 /** The card pictures' shape (180 × 133). */
 const PICTURE_RATIO = 133 / 180;
 
@@ -195,6 +196,7 @@ const styles = StyleSheet.create({
   },
   name: {
     color: CREAM,
+    fontFamily: FONT.title,
     fontSize: 16,
     fontWeight: '800',
     letterSpacing: 0.5,

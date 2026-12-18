@@ -35,6 +35,7 @@ import { acres, pitches } from '@/lib/format';
 import { DialogCard } from './dialog-card';
 import { TapHint } from './tap-hint';
 import { FONT, RADIUS, UI } from './theme';
+import { Chip, SectionLabel } from './ui';
 
 const ICON_SHOE = require('@/assets/hud/running-shoe.png');
 const ICON_STEPS = require('@/assets/ui/icon-steps.png');
@@ -62,35 +63,22 @@ export function MapStats({
   const [landOpen, setLandOpen] = useState(false);
   return (
     <View style={styles.stats} pointerEvents="box-none">
-      <View style={styles.chip} accessible accessibilityLabel={`Walked today: ${todayKm === null ? 'loading' : `${km(todayKm)} kilometers`}`}>
-        <Image source={ICON_STEPS} style={styles.chipIcon} />
-        <Text style={styles.chipText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-          {`Today: ${todayKm === null ? '…' : `${km(todayKm)} km`}`}
-        </Text>
-      </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Land: ${landM2 === null ? 'under the Mist' : acres(landM2)}`}
-        accessibilityHint="Says how big that is"
+      <Chip
+        icon={ICON_STEPS}
+        text={`Today: ${todayKm === null ? '…' : `${km(todayKm)} km`}`}
+        style={styles.chip}
+        accessibilityLabel={`Walked today: ${todayKm === null ? 'loading' : `${km(todayKm)} kilometers`}`}
+      />
+      <Chip
+        icon={ICON_FLAG}
+        text={`Land: ${landM2 === null ? '…' : acres(landM2)}`}
+        style={styles.chip}
         disabled={landM2 === null}
         onPress={() => setLandOpen(true)}
-        style={({ pressed }) => [styles.chip, pressed && styles.pressed]}>
-        <Image source={ICON_FLAG} style={styles.chipIcon} />
-        <Text style={styles.chipText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-          {`Land: ${landM2 === null ? '…' : acres(landM2)}`}
-        </Text>
-      </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={mistLabel}
-        accessibilityHint="Changes how thick the Mist is"
-        onPress={onMist}
-        style={({ pressed }) => [styles.chip, styles.mistChip, pressed && styles.pressed]}>
-        <Image source={ICON_MIST} style={styles.chipIcon} />
-        <Text style={styles.chipText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-          {mistLabel}
-        </Text>
-      </Pressable>
+        accessibilityLabel={`Land: ${landM2 === null ? 'under the Mist' : acres(landM2)}`}
+        accessibilityHint="Says how big that is"
+      />
+      <Chip icon={ICON_MIST} text={mistLabel} tone="magic" style={styles.chip} onPress={onMist} accessibilityHint="Changes how thick the Mist is" />
       {landOpen && landM2 !== null && (
         <DialogCard
           dialog={{
@@ -249,7 +237,7 @@ export function WalkBar({ tracking, onToggleTracking, open, onOpen, today, week,
 
           {week && goal && (
             <View style={styles.section}>
-              <Text style={styles.heading}>This week</Text>
+              <SectionLabel>This week</SectionLabel>
               <View style={styles.goalRow}>
                 <View style={styles.track}>
                   <View style={[styles.fill, { width: `${Math.round(Math.min(1, week.km / goal.km) * 100)}%` }]} />
@@ -263,7 +251,7 @@ export function WalkBar({ tracking, onToggleTracking, open, onOpen, today, week,
 
           {offers.length > 0 && (
             <View style={styles.section}>
-              <Text style={styles.heading}>{`Detours today · ${collected} of ${offers.length}`}</Text>
+              <SectionLabel>{`Detours today · ${collected} of ${offers.length}`}</SectionLabel>
               {offers.map((o) => (
                 <Pressable
                   key={o.id}
@@ -288,7 +276,7 @@ export function WalkBar({ tracking, onToggleTracking, open, onOpen, today, week,
 
           {lairs.length > 0 && (
             <View style={styles.section}>
-              <Text style={styles.heading}>Lairs in the Mist</Text>
+              <SectionLabel>Lairs in the Mist</SectionLabel>
               {lairs.map((c) => (
                 <Pressable
                   key={c.id}
@@ -386,23 +374,7 @@ const styles = StyleSheet.create({
 
   stats: { flexDirection: 'row', gap: 6, paddingHorizontal: 12 },
   // Each chip as wide as its text, the room left shared out.
-  chip: {
-    flexGrow: 1,
-    flexShrink: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    height: 36,
-    paddingHorizontal: 5,
-    borderRadius: 18,
-    borderWidth: 1.5,
-    borderColor: UI.goldLine,
-    backgroundColor: UI.panel,
-  },
-  mistChip: { borderColor: UI.magic, backgroundColor: 'rgba(52,30,84,0.88)' },
-  chipIcon: { width: 20, height: 20 },
-  chipText: { flexShrink: 1, color: UI.cream, fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  chip: { flexGrow: 1, flexShrink: 1, alignSelf: 'auto', paddingHorizontal: 5 },
 
   // Closed: the tab on the left, the shoe on the right, the map between.
   closed: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10 },
@@ -442,7 +414,7 @@ const styles = StyleSheet.create({
   shoeHint: { position: 'absolute', right: SHOE_BUTTON + 6, top: SHOE_BUTTON / 2 - 15, width: 140, justifyContent: 'flex-end' },
 
   bar: {
-    borderRadius: RADIUS.card + 2,
+    borderRadius: RADIUS.card,
     borderWidth: 1.5,
     borderColor: UI.goldLine,
     backgroundColor: 'rgba(16,36,58,0.95)',
@@ -509,7 +481,6 @@ const styles = StyleSheet.create({
   boxLabel: { color: UI.muted, fontSize: 12 },
   boxValue: { color: UI.cream, fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'], marginTop: 2 },
   section: { gap: 6 },
-  heading: { color: UI.goldText, fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase' },
   goalRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   track: { flex: 1, height: 8, borderRadius: 4, borderWidth: 1, borderColor: UI.line, backgroundColor: 'rgba(255,255,255,0.1)', overflow: 'hidden' },
   fill: { height: '100%', minWidth: 3, backgroundColor: UI.gold },
@@ -517,7 +488,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: UI.raised, borderRadius: RADIUS.box, paddingVertical: 8, paddingHorizontal: 10 },
   dot: { width: 12, height: 12, borderRadius: 6, borderWidth: 1, borderColor: 'rgba(0,0,0,0.35)' },
   lairDot: { backgroundColor: UI.ember },
-  rowTitle: { color: UI.cream, fontSize: 15, fontWeight: '700' },
+  rowTitle: { color: UI.cream, fontFamily: FONT.title, fontSize: 16, fontWeight: '700' },
   rowLine: { color: UI.muted, fontSize: 12, marginTop: 1 },
   tag: { color: UI.cream, fontSize: 13, fontWeight: '700', backgroundColor: UI.well, borderRadius: RADIUS.pill, overflow: 'hidden', paddingHorizontal: 9, paddingVertical: 3 },
   tagDone: { color: UI.good },

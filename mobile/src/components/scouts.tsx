@@ -1,20 +1,21 @@
-// The Watchtower's scouts, as overlays on its building screen (plain views, not Modals, so they
+// The Watchtower's scouts, as cards on its building screen (plain views, not Modals, so they
 // open on top of it): a compass to send a scout in one of 8 directions (each once a week), and a
-// scout's report under the scout's painting: the camps they found (now on the map), the mines
+// scout's report under the scout's painting: the lairs they found (now on the map), the mines
 // they saw, and their find. ScoutReportPopup shows a report on its own, when a scout comes back.
 // docs/scouts.md.
 
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { Image, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { CAMP_NAMES } from '@/lib/army';
 import { DIRECTIONS, type Direction, type ScoutMission, type Scouts } from '@/lib/scoutsApi';
 
-import { LOOT } from './cache-card';
-import { UI } from './theme';
+import { LootTiles } from './celebration';
+import { Medallion } from './dialog-card';
+import { lairStyles, MainButton, NamePlate, PLATE, PopupCardView, popupWidth, RuledLine, SectionTitle } from './lair-ui';
+import { FONT, UI } from './theme';
 
-const CREAM = UI.cream;
-const GREEN = UI.good;
+const COMPASS = require('@/assets/ui/icon-compass.png');
 const fmt = new Intl.NumberFormat('en-US');
 
 export const DIRECTION_NAMES: Record<Direction, string> = {
@@ -34,15 +35,12 @@ const MINE_NAMES: Record<string, string> = { gold_mine: 'Gold Mine', quarry: 'Qu
 const SCOUT_ART = require('@/assets/scouts/scout-report.webp');
 /** The painting's shape (1199 × 1312); the report shows its top part: the scout's face and the castle. */
 const ART_RATIO = 1312 / 1199;
-const ART_HEIGHT = 210;
-/** The card's widest (styles.card) and the screen margin around it (styles.overlay). */
-const CARD_MAX = 380;
-const MARGIN = 18;
+const ART_HEIGHT = 220;
 
 const weekday = (iso: string) => new Date(iso).toLocaleDateString('en-US', { weekday: 'short' });
 
 const km = (m: number) => `${(m / 1000).toFixed(1)} km`;
-const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
 /** One line on what a report found, for the Watchtower's rows. */
 export function reportLine(m: ScoutMission): string {
@@ -54,20 +52,6 @@ export function reportLine(m: ScoutMission): string {
   if (r.mines.length > 0) parts.push(`${r.mines.length} mine${r.mines.length === 1 ? '' : 's'}`);
   if (r.found) parts.push(`${fmt.format(r.found.gold)} gold${r.found.crystal > 0 ? ` + ${r.found.crystal} crystal` : ''}`);
   return parts.join(' · ') || 'Nothing but Mist';
-}
-
-function Overlay({ children, onClose, flush }: { children: ReactNode; onClose: () => void; flush?: boolean }) {
-  return (
-    <View style={styles.overlay} accessibilityViewIsModal>
-      <Pressable style={styles.backdrop} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} />
-      <View style={[styles.card, flush && styles.cardFlush]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={8} style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
-          <Text style={styles.closeText}>✕</Text>
-        </Pressable>
-        {children}
-      </View>
-    </View>
-  );
 }
 
 /** The compass: pick a direction to send a scout. */
@@ -85,6 +69,7 @@ export function ScoutSend({
   onSend: (direction: Direction) => Promise<string | null>;
   onClose: () => void;
 }) {
+  const { width } = useWindowDimensions();
   const [message, setMessage] = useState<string | null>(null);
   const home = scouts.total - scouts.out;
   const short = gold < scouts.costGold;
@@ -97,20 +82,19 @@ export function ScoutSend({
   else if (used.length === DIRECTIONS.length) why = 'Every direction was scouted this week.';
 
   return (
-    <Overlay onClose={onClose}>
-      <Text style={styles.title} accessibilityRole="header">
-        Send a scout
+    <PopupCardView onClose={onClose}>
+      <Medallion tone="calm" kicker="Watchtower" icon={COMPASS} width={popupWidth(width)} />
+      <NamePlate text="Send a scout" color={PLATE.proud} />
+      <RuledLine>{`${home} of ${scouts.total} home · ${fmt.format(scouts.costGold)} gold each`}</RuledLine>
+      <Text style={lairStyles.blurb}>
+        {`A scout walks ${km(scouts.rangeM)} into the Mist and back in ${scouts.tripMinutes} min, and reports the lairs and mines that way. Some never come back.`}
       </Text>
-      <Text style={styles.sub}>
-        {`${home} of ${scouts.total} scout${scouts.total === 1 ? '' : 's'} home · ${fmt.format(scouts.costGold)} gold each`}
-      </Text>
-      <Text style={styles.body}>
-        {`A scout walks ${km(scouts.rangeM)} into the Mist and back (${scouts.tripMinutes} min) and reports the camps and mines in that direction, and whatever they find on the way. Each direction once a week: nothing new turns up sooner. Some scouts never come back.`}
-      </Text>
+
+      <SectionTitle text="WHICH WAY?" />
 
       <View style={styles.compass}>
         <View style={styles.rose}>
-          <Text style={styles.roseText}>✦</Text>
+          <Image source={COMPASS} style={styles.roseIcon} />
         </View>
         {DIRECTIONS.map((d, i) => {
           const a = (i * Math.PI) / 4;
@@ -126,9 +110,9 @@ export function ScoutSend({
               onPress={async () => setMessage(await onSend(d))}
               style={({ pressed }) => [
                 styles.dir,
-                { left: 100 + 78 * Math.sin(a) - 26, top: 100 - 78 * Math.cos(a) - 26 },
+                { left: 104 + 78 * Math.sin(a) - 26, top: 104 - 78 * Math.cos(a) - 26 },
                 off && styles.dirOff,
-                pressed && styles.pressed,
+                pressed && styles.dirPressed,
               ]}>
               <Text style={[styles.dirText, off && styles.dirTextOff]}>{d}</Text>
               {until && <Text style={styles.dirUntil}>{weekday(until)}</Text>}
@@ -136,21 +120,23 @@ export function ScoutSend({
           );
         })}
       </View>
-      {used.length > 0 && used.length < DIRECTIONS.length && (
-        <Text style={styles.usedLine}>Grey directions were scouted this week; each opens again on the day shown.</Text>
-      )}
-      {(message ?? why) && <Text style={styles.why}>{message ?? why}</Text>}
-    </Overlay>
+      <Text style={lairStyles.tip}>
+        {used.length > 0 && used.length < DIRECTIONS.length
+          ? 'Each way once a week. The grey ones open again on the day shown.'
+          : 'Each way once a week: nothing new turns up sooner.'}
+      </Text>
+      {(message ?? why) && <Text style={lairStyles.message}>{message ?? why}</Text>}
+    </PopupCardView>
   );
 }
 
 /** A scout's report, under the scout's painting. */
-export function ScoutReportView({ mission, onClose, footer }: { mission: ScoutMission; onClose: () => void; footer?: ReactNode }) {
+export function ScoutReportView({ mission, onClose }: { mission: ScoutMission; onClose: () => void }) {
   const r = mission.result;
-  const { width } = useWindowDimensions();
-  const artWidth = Math.min(CARD_MAX, width - 2 * MARGIN);
+  const artWidth = popupWidth(useWindowDimensions().width);
+  const way = DIRECTION_NAMES[mission.direction];
   return (
-    <Overlay onClose={onClose} flush>
+    <PopupCardView onClose={onClose}>
       <View style={styles.banner}>
         <Image
           source={SCOUT_ART}
@@ -159,28 +145,24 @@ export function ScoutReportView({ mission, onClose, footer }: { mission: ScoutMi
           accessibilityIgnoresInvertColors
         />
         {r?.lost && <View style={styles.bannerLost} />}
-        <View style={styles.bannerFade} />
       </View>
-      <View style={styles.reportBody}>
-      <Text style={styles.title} accessibilityRole="header">
-        {r?.lost ? 'Lost in the Mist' : `Report from the ${DIRECTION_NAMES[mission.direction]}`}
-      </Text>
-      <Text style={styles.sub}>{`Back at ${time(mission.returnAt)} · ${km(mission.rangeM)} out`}</Text>
+      <NamePlate text={r?.lost ? 'Lost in the Mist' : 'Scout’s report'} color={r?.lost ? PLATE.danger : PLATE.proud} />
+      <RuledLine>{`${r?.lost ? 'To' : 'From'} the ${way} · back ${time(mission.returnAt)}`}</RuledLine>
       {!r ? (
-        <Text style={styles.body}>The scout is still out.</Text>
+        <Text style={lairStyles.blurb}>The scout is still out.</Text>
       ) : r.lost ? (
-        <Text style={styles.body}>Your scout walked into the Mist and never came back. No report, no find.</Text>
+        <Text style={lairStyles.blurb}>Your scout walked into the Mist and never came back. No report, no find.</Text>
       ) : (
         <>
-          <Text style={styles.section}>CAMPS</Text>
+          <SectionTitle text="LAIRS" />
           {r.camps.length === 0 ? (
-            <Text style={styles.line}>No camps that way.</Text>
+            <Text style={styles.line}>No lairs that way.</Text>
           ) : (
             r.camps.map((c) => (
-              <Text key={c.id} style={[styles.line, { color: GREEN }]}>{`${CAMP_NAMES[c.kind]}, ${km(c.distanceM)} out · now on your map`}</Text>
+              <Text key={c.id} style={[styles.line, styles.found]}>{`${CAMP_NAMES[c.kind]}, ${km(c.distanceM)} out · now on your map`}</Text>
             ))
           )}
-          <Text style={styles.section}>MINES</Text>
+          <SectionTitle text="MINES" />
           {r.mines.length === 0 ? (
             <Text style={styles.line}>No mines that way.</Text>
           ) : (
@@ -190,26 +172,14 @@ export function ScoutReportView({ mission, onClose, footer }: { mission: ScoutMi
           )}
           {r.found && (
             <>
-              <Text style={styles.section}>FOUND ON THE WAY</Text>
-              <View style={styles.loot}>
-                <View style={styles.tile}>
-                  <Image source={LOOT.gold.icon} style={styles.lootIcon} />
-                  <Text style={styles.amount}>{`+${fmt.format(r.found.gold)}`}</Text>
-                </View>
-                {r.found.crystal > 0 && (
-                  <View style={styles.tile}>
-                    <Image source={LOOT.crystal.icon} style={styles.lootIcon} />
-                    <Text style={styles.amount}>{`+${r.found.crystal}`}</Text>
-                  </View>
-                )}
-              </View>
+              <SectionTitle text="FOUND ON THE WAY" />
+              <LootTiles loot={{ gold: r.found.gold, crystal: r.found.crystal, xp: 0 }} />
             </>
           )}
         </>
       )}
-      {footer}
-      </View>
-    </Overlay>
+      <MainButton label={r?.lost ? 'Farewell, friend' : 'Well done'} onPress={onClose} />
+    </PopupCardView>
   );
 }
 
@@ -217,116 +187,47 @@ export function ScoutReportView({ mission, onClose, footer }: { mission: ScoutMi
 export function ScoutReportPopup({ mission, onClose }: { mission: ScoutMission; onClose: () => void }) {
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <ScoutReportView
-        mission={mission}
-        onClose={onClose}
-        footer={
-          <Pressable accessibilityRole="button" onPress={onClose} style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
-            <Text style={styles.buttonText}>{mission.result?.lost ? 'Farewell, friend' : 'Well done'}</Text>
-          </Pressable>
-        }
-      />
+      <ScoutReportView mission={mission} onClose={onClose} />
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', padding: 18 },
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: UI.scrim },
-  card: {
-    width: '100%',
-    maxWidth: 380,
-    borderRadius: 22,
-    borderWidth: 1.5,
-    borderColor: UI.goldLine,
-    backgroundColor: UI.ink,
-    paddingTop: 18,
-    paddingBottom: 20,
-    paddingHorizontal: 16,
-    alignItems: 'center',
-  },
-  close: {
-    position: 'absolute',
-    top: 10,
-    right: 10,
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: UI.panel,
-    borderWidth: 1,
-    borderColor: UI.line,
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 1,
-  },
-  closeText: { color: UI.text, fontSize: 15, fontWeight: '700' },
-  cardFlush: { paddingTop: 0, paddingHorizontal: 0, overflow: 'hidden' },
-  banner: { alignSelf: 'stretch', height: ART_HEIGHT, overflow: 'hidden' },
+  banner: { height: ART_HEIGHT, overflow: 'hidden' },
   bannerArt: { position: 'absolute', left: 0 },
   // A lost scout's painting sinks into the Mist.
   bannerLost: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(200,200,220,0.55)' },
-  bannerFade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 36, backgroundColor: 'rgba(20,26,51,0.6)' },
-  reportBody: { alignSelf: 'stretch', alignItems: 'center', paddingHorizontal: 16, paddingTop: 12 },
-  button: {
-    alignSelf: 'stretch',
-    marginTop: 16,
-    minHeight: 48,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: UI.goldLine,
-    backgroundColor: UI.action,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  buttonText: { color: UI.text, fontSize: 17, fontWeight: '800' },
-  dirUntil: { color: UI.muted, fontSize: 9, fontWeight: '800', marginTop: -2 },
-  usedLine: { color: UI.muted, fontSize: 12, textAlign: 'center', marginTop: 8 },
-  pressed: { opacity: 0.7 },
-  title: { color: CREAM, fontSize: 22, fontWeight: '800', textAlign: 'center', paddingHorizontal: 30 },
-  sub: { color: UI.gold, fontSize: 13, fontWeight: '800', marginTop: 4, textAlign: 'center' },
-  body: { color: UI.muted, fontSize: 13, textAlign: 'center', marginTop: 10 },
-  compass: { width: 200, height: 200, marginTop: 14 },
+  compass: { alignSelf: 'center', width: 208, height: 208, marginTop: 12 },
   rose: {
     position: 'absolute',
-    left: 70,
-    top: 70,
+    left: 74,
+    top: 74,
     width: 60,
     height: 60,
     borderRadius: 30,
     borderWidth: 1.5,
     borderColor: UI.goldLine,
-    backgroundColor: UI.raised,
+    backgroundColor: UI.well,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  roseText: { color: UI.gold, fontSize: 26 },
+  roseIcon: { width: 44, height: 44 },
   dir: {
     position: 'absolute',
     width: 52,
     height: 52,
     borderRadius: 26,
     borderWidth: 1.5,
-    borderColor: UI.goldLine,
+    borderColor: UI.goldText,
     backgroundColor: UI.action,
     alignItems: 'center',
     justifyContent: 'center',
   },
   dirOff: { backgroundColor: UI.raised, borderColor: UI.faint },
-  dirText: { color: UI.text, fontSize: 15, fontWeight: '800' },
+  dirPressed: { backgroundColor: UI.actionPressed },
+  dirText: { color: UI.cream, fontFamily: FONT.title, fontSize: 17, fontWeight: '800' },
   dirTextOff: { color: UI.muted },
-  why: { color: UI.text, fontSize: 13, fontWeight: '700', textAlign: 'center', marginTop: 12 },
-  section: { color: UI.gold, fontSize: 12, fontWeight: '800', letterSpacing: 2, marginTop: 14 },
-  line: { color: UI.text, fontSize: 14, fontWeight: '600', textAlign: 'center', marginTop: 4 },
-  loot: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  tile: {
-    width: 64,
-    alignItems: 'center',
-    paddingVertical: 6,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: UI.line,
-    backgroundColor: UI.well,
-  },
-  lootIcon: { width: 42, height: 42 },
-  amount: { color: CREAM, fontSize: 14, fontWeight: '800' },
+  dirUntil: { color: UI.muted, fontSize: 10, fontWeight: '800', marginTop: -2 },
+  line: { color: UI.text, fontSize: 15, lineHeight: 21, textAlign: 'center', marginTop: 6, paddingHorizontal: 18 },
+  found: { color: UI.good },
 });

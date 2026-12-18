@@ -5,6 +5,7 @@ import { AppState } from 'react-native';
 
 import { onQueueEvent } from '@/lib/db';
 import { fetchDetours, type Detours } from '@/lib/detoursApi';
+import { errorText } from '@/lib/errors';
 import { supabaseConfigError } from '@/lib/supabase';
 
 /** Wait before asking again for spot areas that were still loading. */
@@ -17,10 +18,6 @@ const PENDING_RETRY_MS = 20_000;
 const MAX_RETRIES = 6;
 /** A position older than this isn't worth sending. */
 const POSITION_MAX_AGE_MS = 30 * 60 * 1000;
-
-function message(error: unknown) {
-  return error instanceof Error ? error.message : String(error);
-}
 
 /** The phone's last known position, if location access is granted. Never prompts. */
 async function lastPosition(): Promise<{ lat: number; lng: number } | null> {
@@ -61,7 +58,7 @@ export function useDetours(enabled: boolean) {
         }, d.pending > 0 ? PENDING_RETRY_MS : 1_000);
       }
     } catch (e) {
-      setError(message(e));
+      setError(errorText(e));
     }
   }
 

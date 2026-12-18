@@ -16,8 +16,8 @@ export const UI = {
   well: '#0D1F33',
   /** Pills and bars floating over the map or the kingdom scene. */
   panel: 'rgba(16,36,58,0.86)',
-  /** Behind a card or sheet that covers the screen. */
-  scrim: 'rgba(4,10,20,0.62)',
+  /** Behind every card that opens over a screen. */
+  scrim: 'rgba(2,7,16,0.78)',
 
   // Frames.
   /** Thin gold frames and dividers. */
@@ -43,7 +43,7 @@ export const UI = {
   actionPressed: '#0A4686',
   /** Rewards, XP, and the selected tab. */
   gold: '#E8B23A',
-  /** Levels and section labels. */
+  /** Levels and section labels; the bright rim of the cards' main button, plate and ✕. */
   goldText: '#E8C46A',
   /** Can do now, the next level, a surge held. */
   good: '#8CE08A',

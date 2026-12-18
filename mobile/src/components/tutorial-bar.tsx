@@ -17,7 +17,7 @@ import { currentStep, TUTORIAL_PATHS, TUTORIAL_STEPS, type TutorialStep, WALKING
 
 import { DialogCard } from './dialog-card';
 import { FONT, RADIUS, UI } from './theme';
-import { Button } from './ui';
+import { Button, TEXT, Title } from './ui';
 
 const ICONS: Record<TutorialStep['icon'], ImageSourcePropType> = {
   hammer: require('@/assets/ui/icon-hammer.png'),
@@ -88,7 +88,7 @@ export function TutorialBar() {
           <Text style={styles.tick}>✓</Text>
         </View>
         <View style={styles.body}>
-          <Text style={styles.kicker}>{`STEP ${TUTORIAL_STEPS.indexOf(ticked) + 1} OF ${TUTORIAL_STEPS.length} DONE`}</Text>
+          <Text style={[TEXT.label, styles.kicker]}>{`STEP ${TUTORIAL_STEPS.indexOf(ticked) + 1} OF ${TUTORIAL_STEPS.length} DONE`}</Text>
           <Text style={styles.title}>{ticked.done}</Text>
         </View>
       </View>
@@ -98,10 +98,8 @@ export function TutorialBar() {
   if (allDone) {
     return (
       <View style={[styles.bar, styles.finish]} accessibilityLiveRegion="polite">
-        <Text style={styles.kicker}>FIRST STEPS DONE</Text>
-        <Text style={styles.finishTitle} accessibilityRole="header">
-          Your realm is founded!
-        </Text>
+        <Text style={[TEXT.label, styles.kicker]}>FIRST STEPS DONE</Text>
+        <Title size={22}>Your realm is founded!</Title>
         {NEXT.map((n) => (
           <View key={n.text} style={styles.nextRow}>
             <Image source={n.icon} style={styles.nextIcon} />
@@ -124,7 +122,7 @@ export function TutorialBar() {
         <Image source={ICONS[step.icon]} style={styles.icon} />
       </View>
       <View style={styles.body} accessible accessibilityLabel={`First steps, step ${TUTORIAL_STEPS.indexOf(step) + 1} of ${TUTORIAL_STEPS.length}: ${step.title}. ${walking ? WALKING_HINT : step.hint}`}>
-        <Text style={styles.kicker}>{`FIRST STEPS · ${TUTORIAL_STEPS.indexOf(step) + 1} OF ${TUTORIAL_STEPS.length}`}</Text>
+        <Text style={[TEXT.label, styles.kicker]}>{`FIRST STEPS · ${TUTORIAL_STEPS.indexOf(step) + 1} OF ${TUTORIAL_STEPS.length}`}</Text>
         <Text style={styles.title} numberOfLines={1}>
           {step.title}
         </Text>
@@ -172,7 +170,7 @@ const styles = StyleSheet.create({
     paddingLeft: 10,
     paddingRight: 26,
     backgroundColor: UI.ink,
-    borderTopWidth: 1,
+    borderTopWidth: 1.5,
     borderTopColor: UI.goldLine,
   },
   barDone: { backgroundColor: '#173A2E' },
@@ -188,10 +186,10 @@ const styles = StyleSheet.create({
   },
   iconDone: { backgroundColor: UI.good, borderColor: UI.cream },
   icon: { width: 28, height: 28 },
-  tick: { color: UI.night, fontSize: 22, fontWeight: '900' },
+  tick: { color: UI.night, fontSize: 22, fontWeight: '800' },
   body: { flex: 1, gap: 1 },
-  kicker: { color: UI.goldText, fontSize: 10, fontWeight: '800', letterSpacing: 1.2 },
-  title: { color: UI.cream, fontSize: 15, fontWeight: '800' },
+  kicker: { fontSize: 10 },
+  title: { color: UI.cream, fontFamily: FONT.title, fontSize: 16, fontWeight: '700' },
   hint: { color: UI.muted, fontSize: 12, lineHeight: 16 },
   go: {
     paddingHorizontal: 14,
@@ -202,11 +200,10 @@ const styles = StyleSheet.create({
     borderColor: UI.goldLine,
   },
   goPressed: { backgroundColor: UI.actionPressed },
-  goText: { color: UI.cream, fontSize: 14, fontWeight: '800' },
+  goText: { color: UI.cream, fontFamily: FONT.title, fontSize: 15, fontWeight: '700' },
   close: { position: 'absolute', top: 4, right: 6, padding: 2 },
-  closeText: { color: UI.faint, fontSize: 13, fontWeight: '800' },
+  closeText: { color: UI.cream, fontSize: 14, fontWeight: '800' },
   finish: { flexDirection: 'column', alignItems: 'stretch', gap: 8, paddingHorizontal: 16, paddingRight: 16, paddingVertical: 14 },
-  finishTitle: { color: UI.cream, fontFamily: FONT.title, fontSize: 22, fontWeight: '700' },
   nextRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   nextIcon: { width: 24, height: 24 },
   nextText: { flex: 1, color: UI.text, fontSize: 13, lineHeight: 18 },

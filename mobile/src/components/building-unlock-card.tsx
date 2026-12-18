@@ -3,13 +3,13 @@
 // to do that, like "Send a scout" for the Watchtower.
 
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Image, type ImageSourcePropType, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Image, type ImageSourcePropType, StyleSheet, Text, View } from 'react-native';
 
 import { buildingUnlock } from '@/lib/buildingUnlocks';
 import { type BuildingId, rules } from '@/lib/rules.generated';
 
-import { FONT, RADIUS, UI } from './theme';
-import { Button } from './ui';
+import { MainButton, NamePlate, PLATE, PopupCard, QuietButton, RuledLine, SectionTitle } from './lair-ui';
+import { UI } from './theme';
 
 const RAYS = require('@/assets/deeds/rays.png');
 const GLOW = require('@/assets/deeds/glow.png');
@@ -58,70 +58,48 @@ export function BuildingUnlockCard({
   const scale = rise.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] });
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <View style={styles.root}>
-        <Pressable style={styles.backdrop} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} />
-        <View style={styles.card} accessibilityViewIsModal>
-          <Text style={styles.kicker}>NEW BUILDING</Text>
-          <View style={styles.stage}>
-            <Animated.Image source={RAYS} style={[styles.rays, { transform: [{ rotate }] }]} />
-            <Image source={GLOW} style={styles.glow} />
-            <Animated.View style={{ transform: [{ scale }] }}>
-              <Image source={art ?? CASTLE} style={art ? styles.art : styles.icon} resizeMode="contain" />
-            </Animated.View>
-          </View>
-          <Text style={styles.title} accessibilityRole="header">{`${name} built!`}</Text>
-          <Text style={styles.now}>NOW YOU CAN</Text>
-          <View style={styles.lines}>
-            {unlock.lines.map((line) => (
-              <View key={line} style={styles.line}>
-                <Text style={styles.bullet}>◆</Text>
-                <Text style={styles.lineText}>{line}</Text>
-              </View>
-            ))}
-          </View>
-          {unlock.action ? (
-            <View style={styles.buttons}>
-              <Button label={unlock.action} onPress={onAction} />
-              <Button label="Later" kind="secondary" onPress={onClose} />
-            </View>
-          ) : (
-            <Button label="Splendid" onPress={onClose} style={styles.single} />
-          )}
-        </View>
+    <PopupCard onClose={onClose}>
+      <View style={styles.stage}>
+        <Animated.Image source={RAYS} style={[styles.rays, { transform: [{ rotate }] }]} />
+        <Image source={GLOW} style={styles.glow} />
+        <Animated.View style={{ transform: [{ scale }] }}>
+          <Image source={art ?? CASTLE} style={art ? styles.art : styles.icon} resizeMode="contain" />
+        </Animated.View>
       </View>
-    </Modal>
+      <NamePlate text={name} color={PLATE.info} />
+      <RuledLine>Your new building stands!</RuledLine>
+      <SectionTitle text="NOW YOU CAN" />
+      <View style={styles.lines}>
+        {unlock.lines.map((line) => (
+          <View key={line} style={styles.line}>
+            <Text style={styles.bullet}>◆</Text>
+            <Text style={styles.lineText}>{line}</Text>
+          </View>
+        ))}
+      </View>
+      {unlock.action ? (
+        <>
+          <MainButton label={unlock.action} onPress={onAction} />
+          <QuietButton label="Later" onPress={onClose} />
+        </>
+      ) : (
+        <MainButton label="Splendid" onPress={onClose} />
+      )}
+    </PopupCard>
   );
 }
 
 const STAGE = 170;
 
 const styles = StyleSheet.create({
-  root: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: UI.scrim },
-  card: {
-    width: '100%',
-    maxWidth: 380,
-    backgroundColor: UI.ink,
-    borderRadius: RADIUS.card,
-    borderWidth: 2,
-    borderColor: UI.goldLine,
-    padding: 18,
-    alignItems: 'center',
-    overflow: 'hidden',
-  },
-  kicker: { color: UI.goldText, fontSize: 12, fontWeight: '800', letterSpacing: 2 },
-  stage: { width: STAGE, height: STAGE, alignItems: 'center', justifyContent: 'center', marginVertical: 4 },
-  rays: { position: 'absolute', width: STAGE * 1.6, height: STAGE * 1.6, opacity: 0.55 },
+  // Room under the painting for the name plate, which reaches up over it.
+  stage: { height: STAGE + 48, paddingBottom: 22, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  rays: { position: 'absolute', width: STAGE * 1.8, height: STAGE * 1.8, opacity: 0.55 },
   glow: { position: 'absolute', width: STAGE, height: STAGE, opacity: 0.8 },
-  art: { width: STAGE * 0.85, height: STAGE * 0.85 },
+  art: { width: STAGE * 0.9, height: STAGE * 0.9 },
   icon: { width: 88, height: 88 },
-  title: { color: UI.cream, fontFamily: FONT.title, fontSize: 26, fontWeight: '700', textAlign: 'center' },
-  now: { color: UI.goldText, fontSize: 11, fontWeight: '800', letterSpacing: 1.5, marginTop: 12 },
-  lines: { alignSelf: 'stretch', gap: 8, marginTop: 8 },
+  lines: { gap: 8, marginTop: 10, paddingHorizontal: 22 },
   line: { flexDirection: 'row', gap: 8 },
-  bullet: { color: UI.gold, fontSize: 12, lineHeight: 20 },
-  lineText: { flex: 1, color: UI.text, fontSize: 15, lineHeight: 20 },
-  buttons: { alignSelf: 'stretch', gap: 8, marginTop: 16 },
-  single: { alignSelf: 'stretch', marginTop: 16 },
+  bullet: { color: UI.gold, fontSize: 12, lineHeight: 21 },
+  lineText: { flex: 1, color: UI.text, fontSize: 15, lineHeight: 21 },
 });

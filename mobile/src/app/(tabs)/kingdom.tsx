@@ -1,26 +1,29 @@
 // The kingdom screen: the painted town (components/kingdom-scene.tsx) under the shared top
 // bar. Each building spot shows a glowing + to build, the building with its level, or a lock.
-// Tapping one opens its card (components/building-card.tsx): what it does, Lv. N → Lv. N+1,
-// the cost, and Build or Upgrade. The Barracks' card recruits Pikemen. Two pills under the top
+// Tapping one opens its screen (components/combat-building-screen.tsx): what it does, Lv N → Lv N+1,
+// the cost, Build or Upgrade, and what it trains, casts or sends. Two chips under the top
 // bar give the day's construction and the Mist's forecast, which opens the weekly Mist surge.
 // A building's first level is followed by a card on what it lets the player do now
 // (components/building-unlock-card.tsx). During the first steps (docs/tutorial.md), the scene
 // points at the building to build.
 
 import { router, useIsFocused } from 'expo-router';
-import { type ReactNode, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, type ImageSourcePropType, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Image, type ImageSourcePropType, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BuildingUnlockCard } from '@/components/building-unlock-card';
 import { type CombatRow, CombatBuildingScreen, type CombatStat, SCREEN_ICONS } from '@/components/combat-building-screen';
-import { type Dialog, DialogCard } from '@/components/dialog-card';
-import { GameHud } from '@/components/game-hud';
+import { type Dialog, DialogCard, Medallion } from '@/components/dialog-card';
+import { GameHud, RESOURCES } from '@/components/game-hud';
 import { BUILDING_ART, KingdomScene } from '@/components/kingdom-scene';
+import { lairStyles, NamePlate, PLATE, PopupCard, PopupCardView, popupWidth, RuledLine, SectionTitle, StatusBox, Versus } from '@/components/lair-ui';
 import { LevelUpCard } from '@/components/level-up-card';
-import { UI } from '@/components/theme';
+import { LOOT } from '@/components/loot-art';
+import { RADIUS, UI } from '@/components/theme';
 import { DIRECTION_NAMES, reportLine, ScoutReportPopup, ScoutReportView, ScoutSend } from '@/components/scouts';
 import { TierUpCard } from '@/components/tier-up-card';
+import { Button, Chip, ErrorNote } from '@/components/ui';
 import { unitArt } from '@/components/unit-art';
 import { PLAIN_GLYPH } from '@/components/unit-card';
 import { UnitScreen } from '@/components/unit-screen';
@@ -35,6 +38,7 @@ import { useSettled } from '@/hooks/use-settled';
 import { useTierUps } from '@/hooks/use-tier-ups';
 import { unitCount } from '@/lib/army';
 import { buildingUnlock } from '@/lib/buildingUnlocks';
+import { errorText } from '@/lib/errors';
 import { celebrate, tap } from '@/lib/feedback';
 import { timeOf } from '@/lib/format';
 import { artTier, constructionsReady, formatResources, nextLevel, type Blocker, weeklyRecruits } from '@/lib/kingdom';
@@ -48,9 +52,9 @@ import {
 } from '@/lib/kingdomApi';
 import { BUILDING_BLURBS, isPlot, SCENE, SPOTS, spotState, type SpotState } from '@/lib/kingdomScene';
 import { castDialog, raiseBeaconDialog, removeBeaconDialog, spellDialog, tomorrowDialog, tradeDialog, tradedDialog } from '@/lib/powerDialogs';
-import { SPELL_ORDER, spellRow, TRADES, tradeRow } from '@/lib/powers';
+import { SPELL_ORDER, spellRow, tradeGet, TRADES, tradeRow, tradeTerms } from '@/lib/powers';
 import { castSpell, type Powers, removeBeacon, trade, type TradeKind } from '@/lib/powersApi';
-import { type BuildingId, type Resources, rules, type SpellId, type UnitId } from '@/lib/rules.generated';
+import { type BuildingId, type ResourceId, type Resources, rules, type SpellId, type UnitId } from '@/lib/rules.generated';
 import { openTier, type Tier, TIER2_NAMES, tier2Gain, troopId, troopName, troopStats } from '@/lib/troops';
 import { garrisonOf, isRecruitable, recruitOutcome, unitPlural, unitStatus } from '@/lib/units';
 import { type Direction, type ScoutMission, type Scouts, sendScout } from '@/lib/scoutsApi';
@@ -108,45 +112,77 @@ function mistForecast(surge: Surge): { text: string; warn: boolean } {
   return next.held ? { text: 'Mist: holding', warn: false } : { text: 'Mist: at risk', warn: true };
 }
 
-function SurgeCard({ surge, gameDay, busy, onRest }: { surge: Surge; gameDay: string; busy: boolean; onRest: (on: boolean) => void }) {
+/**
+ * The weekly Mist surge: last Sunday's result on the days after it, this Sunday's forecast, and
+ * Rest. `over`: as a plain view, over the Walls' screen.
+ */
+function SurgeCard({
+  surge,
+  gameDay,
+  busy,
+  over,
+  onRest,
+  onClose,
+}: {
+  surge: Surge;
+  gameDay: string;
+  busy: boolean;
+  over?: boolean;
+  onRest: (on: boolean) => void;
+  onClose: () => void;
+}) {
+  const { width } = useWindowDimensions();
   // A not_yet result only says the first surge is still to come, which the forecast already says.
   const last = isThisWeeksResult(surge.last, gameDay) && surge.last?.outcome !== 'not_yet' ? surge.last : null;
   const summary = last ? surgeSummary(last) : null;
   const next = surge.next;
   const rest = surge.rest;
-  let forecast: string;
-  if (next.notYet) forecast = 'No surge this Sunday. Your first surge comes the Sunday after, at half strength.';
-  else if (rest.on || next.rested) forecast = 'You\'re resting: this Sunday\'s surge will pass you by.';
-  else {
-    forecast = `This Sunday night: strength ${Math.round(next.strength)} against your defense ${Math.round(next.defense)}`
-      + `${next.gentle ? ' (gentle first surge)' : ''}. `
-      + (next.held ? 'Your defense would hold.' : 'The Mist would break through.');
-  }
+  const Frame = over ? PopupCardView : PopupCard;
   return (
-    <View style={styles.section}>
-      <Text style={styles.title}>The Mist</Text>
+    <Frame onClose={onClose}>
+      <Medallion tone="magic" kicker={`Season ${next.season}, week ${next.seasonWeek}`} icon={MIST_ICON} width={popupWidth(width)} />
+      <NamePlate text="The Mist" color={PLATE.magic} />
+      <RuledLine>{`The next surge comes ${timeOf(next.dueAt)}`}</RuledLine>
       {summary && (
-        <View accessibilityLiveRegion="polite" style={styles.surgeResult}>
-          <Text style={styles.statusText}>{summary.title}</Text>
-          {summary.lines.map((line) => (
-            <Text key={line} style={styles.muted}>
-              {line}
-            </Text>
-          ))}
-        </View>
+        <>
+          <SectionTitle text="LAST SUNDAY" />
+          <View accessibilityLiveRegion="polite">
+            <Text style={styles.surgeTitle}>{summary.title}</Text>
+            {summary.lines.map((line) => (
+              <Text key={line} style={styles.surgeLine}>
+                {line}
+              </Text>
+            ))}
+          </View>
+        </>
       )}
-      <Text style={styles.body}>{forecast}</Text>
-      <Text style={styles.muted}>{`Season ${next.season}, week ${next.seasonWeek} · surge due ${timeOf(next.dueAt)}`}</Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ disabled: busy || (!rest.on && rest.left < 1) }}
+      <SectionTitle text="THIS SUNDAY" />
+      {next.notYet ? (
+        <StatusBox text="No surge yet. Your first one comes the Sunday after, at half strength." />
+      ) : rest.on || next.rested ? (
+        <StatusBox good text="You’re resting: the surge will pass you by." />
+      ) : (
+        <Versus
+          attack={fmt.format(Math.round(next.strength))}
+          defense={fmt.format(Math.round(next.defense))}
+          attackColor={UI.cream}
+          attackLabel="The Mist"
+          defenseLabel="Your Defense"
+          tone={next.held ? 'good' : 'bad'}>
+          <Text style={[lairStyles.outcome, { color: next.held ? UI.good : UI.bad }]}>
+            {`${next.held ? '✓ Your defense would hold.' : 'The Mist would break through.'}${next.gentle ? ' A gentle first surge.' : ''}`}
+          </Text>
+        </Versus>
+      )}
+      <Button
+        label={rest.on ? 'Stop resting' : 'Rest'}
+        kind="secondary"
         disabled={busy || (!rest.on && rest.left < 1)}
         onPress={() => onRest(!rest.on)}
-        style={({ pressed }) => [styles.button, styles.secondaryButton, (busy || (!rest.on && rest.left < 1)) && styles.buttonOff, pressed && styles.pressed]}>
-        <Text style={styles.secondaryText}>{rest.on ? 'Stop resting' : 'Rest'}</Text>
-      </Pressable>
-      <Text style={styles.hint}>{`${rest.left} of ${rest.perSeason} Rest days left this season. While you rest, surges skip you.`}</Text>
-    </View>
+        style={styles.rest}
+      />
+      <Text style={lairStyles.tip}>{`While you rest, surges skip you. ${rest.left} of ${rest.perSeason} Rest days left this season.`}</Text>
+    </Frame>
   );
 }
 
@@ -183,7 +219,17 @@ const COMING_NEXT: Partial<Record<BuildingId, string>> = {
   stable: 'Coming later: bike rides that claim more land. It trains Knights now.',
 };
 
-const COINS = require('@/assets/ui/icon-coins.png');
+const COMPASS_ICON = require('@/assets/ui/icon-compass.png');
+const STEPS_ICON = require('@/assets/ui/icon-steps.png');
+const MAP_ICON = require('@/assets/ui/tab-map.png');
+const HAMMER_ICON = require('@/assets/ui/icon-hammer.png');
+const MIST_ICON = require('@/assets/ui/icon-mist.png');
+
+/** A pill with the picture of the resource it's about. */
+function resourcePill(amounts: Partial<Resources>, text: string): CombatRow['pills'][number] {
+  const id = Object.keys(amounts).find((k) => (amounts[k as ResourceId] ?? 0) > 0);
+  return { icon: (RESOURCES.find((r) => r.key === id) ?? RESOURCES[0]).icon, text };
+}
 
 /** What the rows of the Trading Post, the Mage Guild and the Order of the Dawn do when tapped. */
 type PowerActions = { trade: (kind: TradeKind) => void; spell: (spell: SpellId) => void; beacon: (id: number | null) => void };
@@ -194,14 +240,12 @@ function powerRows(building: BuildingId, level: number, powers: Powers | null, b
   if (building === 'tradingPost') {
     return TRADES.map(({ kind }) => {
       const row = tradeRow(kind, powers, balances);
+      const terms = tradeTerms(kind, level);
       return {
         key: kind,
         title: row.title,
-        glyph: row.glyph,
-        pills: [
-          { icon: COINS, text: `Give ${row.give}` },
-          { icon: COINS, text: `Get ${row.get}` },
-        ],
+        icon: LOOT[tradeGet(kind)].icon,
+        pills: [resourcePill(terms.give, `Give ${row.give}`), resourcePill(terms.get, `Get ${row.get}`)],
         note: row.note,
         ready: row.ready,
         onPress: () => act.trade(kind),
@@ -215,7 +259,7 @@ function powerRows(building: BuildingId, level: number, powers: Powers | null, b
         key: `spell-${spell}`,
         title: row.title,
         glyph: row.glyph,
-        pills: [{ icon: COINS, text: row.cost }],
+        pills: [resourcePill(rules.spells[spell].cost, row.cost)],
         note: row.note,
         ready: row.ready,
         onPress: () => act.spell(spell),
@@ -249,6 +293,11 @@ function powerRows(building: BuildingId, level: number, powers: Powers | null, b
 
 const WALLS_GATE = require('@/assets/kingdom/walls-gate.png');
 
+/** A unit's name in the plural, as it goes by now: Pikemen, or Shieldwardens once Tier II is open. */
+function unitsNow(unit: UnitId, buildings: Partial<Record<string, number>>, rulerLevel: number): string {
+  return openTier(unit, buildings, rulerLevel) === 2 ? TIER2_NAMES[unit].many : unitPlural(unit);
+}
+
 /** What a combat building does at `level` and at `nextLvl`. A building not built yet previews level 1. */
 function combatStats(building: BuildingId, level: number, nextLvl: number | null, rulerLevel: number): CombatStat[] {
   const preview = nextLvl ?? (level === 0 ? 1 : null);
@@ -267,27 +316,23 @@ function combatStats(building: BuildingId, level: number, nextLvl: number | null
     const trained = units
       .filter((u) => rules.units[u].buildingLevel <= Math.max(level, nextLvl ?? 1))
       .map((u) => ({
-        label: `${unitPlural(u)} a week`,
+        label: `${unitsNow(u, { [building]: level }, rulerLevel)} a week`,
         now: String(weeklyRecruits(u, level)),
         next: nextLvl ? String(weeklyRecruits(u, nextLvl)) : null,
       }));
-    // The level that opens a unit's Tier II says so, with the stronger stats: every unit of it the
-    // player has is promoted for free (it also needs the Ruler level).
+    // The level that opens a unit's Tier II says so: every unit of it the player has is promoted for
+    // free (it also needs the Ruler level).
     const tiers = units
       .filter((u) => nextLvl !== null && level < rules.units[u].tier2.buildingLevel && nextLvl >= rules.units[u].tier2.buildingLevel)
-      .flatMap((u) => {
-        const r = rules.units[u];
-        const name = TIER2_NAMES[u].many;
-        return [
-          { label: `${unitPlural(u)} become`, now: '—', next: rulerLevel >= r.tier2.rulerLevel ? `${name}, free` : `${name} at Ruler ${r.tier2.rulerLevel}` },
-          { label: 'Their Attack / Defense', now: `${r.attack} / ${r.defense}`, next: `${r.tier2.attack} / ${r.tier2.defense}` },
-        ];
+      .map((u) => {
+        const needed = rules.units[u].tier2.rulerLevel;
+        return { label: rulerLevel >= needed ? 'Tier II opens' : `Tier II at Ruler ${needed}`, now: '', next: TIER2_NAMES[u].many };
       });
     return [...trained, ...tiers, ...extra];
   }
   if (building === 'walls') {
     const def = (l: number) => (l > 0 ? fmt.format(rules.buildings.walls.levels[l - 1].effects.defense) : '0');
-    return [{ label: 'Defense against the Mist', now: def(level), next: nextLvl ? def(nextLvl) : null }];
+    return [{ label: 'Surge defense', now: def(level), next: nextLvl ? def(nextLvl) : null }];
   }
   const pct = (v: number) => `+${Math.round(v * 100)}%`;
   if (building === 'keep') {
@@ -357,15 +402,15 @@ function combatStats(building: BuildingId, level: number, nextLvl: number | null
 /** The Watchtower's rows: send a scout, the scouts out, and the latest reports. */
 function scoutRows(scouts: Scouts, onSend: () => void, onReport: (m: ScoutMission) => void): CombatRow[] {
   const home = scouts.total - scouts.out;
-  const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   return [
     {
       key: 'send',
       title: 'Send a scout',
-      glyph: '🧭',
+      icon: COMPASS_ICON,
       pills: [
         { icon: SCREEN_ICONS.castle, text: `${home} of ${scouts.total} home` },
-        { icon: SCREEN_ICONS.swords, text: `${fmt.format(scouts.costGold)} gold` },
+        resourcePill({ gold: scouts.costGold }, `${fmt.format(scouts.costGold)} gold`),
       ],
       note: `${(scouts.rangeM / 1000).toFixed(1)} km out and back · ${scouts.tripMinutes} min`,
       ready: home > 0,
@@ -374,7 +419,7 @@ function scoutRows(scouts: Scouts, onSend: () => void, onReport: (m: ScoutMissio
     ...scouts.missions.map((m) => ({
       key: `out-${m.id}`,
       title: `Scout heading ${DIRECTION_NAMES[m.direction]}`,
-      glyph: '🥾',
+      icon: STEPS_ICON,
       pills: [],
       note: `Back at ${time(m.returnAt)}`,
       onPress: () => {},
@@ -382,7 +427,7 @@ function scoutRows(scouts: Scouts, onSend: () => void, onReport: (m: ScoutMissio
     ...scouts.reports.map((m) => ({
       key: `report-${m.id}`,
       title: `Report from the ${DIRECTION_NAMES[m.direction]}`,
-      glyph: m.result?.lost ? '💀' : '📜',
+      icon: m.result?.lost ? MIST_ICON : MAP_ICON,
       pills: [],
       note: reportLine(m),
       onPress: () => onReport(m),
@@ -418,7 +463,7 @@ function unitRows(building: BuildingId, kingdom: KingdomState['kingdom'], rulerL
 
 const fmt = new Intl.NumberFormat('en-US');
 
-/** The building's card: its painting, Lv. N → Lv. N+1, the cost, and Build or Upgrade. */
+/** The building's screen: its painting, Lv N → Lv N+1, the cost, Build or Upgrade, and its rows. */
 function KingdomBuildingCard({
   building,
   state,
@@ -428,7 +473,7 @@ function KingdomBuildingCard({
   onBuild,
   onRecruit,
   onScout,
-  onMist,
+  onRest,
   scoutBack,
   onScoutBackSeen,
   powerRowsFor,
@@ -443,7 +488,7 @@ function KingdomBuildingCard({
   onBuild: (level: number) => void;
   onRecruit: (unit: RecruitableUnit, count: number, tier: Tier) => Promise<string | null>;
   onScout: (direction: Direction) => Promise<string | null>;
-  onMist: () => void;
+  onRest: (on: boolean) => void;
   /** A scout just back, to show on the Watchtower's screen. */
   scoutBack?: ScoutMission | null;
   onScoutBackSeen?: () => void;
@@ -455,6 +500,7 @@ function KingdomBuildingCard({
 }) {
   const [unit, setUnit] = useState<UnitId | null>(null);
   const [scoutOpen, setScoutOpen] = useState(false);
+  const [mistOpen, setMistOpen] = useState(false);
   const [report, setReport] = useState<ScoutMission | null>(null);
   const def = rules.buildings[building];
   const level = isPlot(building) ? (state.kingdom.buildings[building] ?? 0) : 0;
@@ -462,7 +508,7 @@ function KingdomBuildingCard({
 
   let hint: string | null = null;
   if (spot.kind === 'locked') {
-    hint = `Unlocks at Ruler level ${spot.required}. You're level ${state.rulerLevel}: walk, take detours and build to level up.`;
+    hint = `Unlocks at Ruler level ${spot.required}. You’re level ${state.rulerLevel}: walk, take detours and build to level up.`;
   } else if (next?.blocker) hint = blockerText(next.blocker);
   else if (!next) hint = 'At its top level.';
   const later = COMING_NEXT[building];
@@ -471,9 +517,11 @@ function KingdomBuildingCard({
   const cost = spot.kind === 'locked' ? undefined : next?.cost;
   const xp = spot.kind === 'locked' ? undefined : next?.constructionXp;
   const action =
-    spot.kind === 'locked' || !next
-      ? undefined
-      : { label: level === 0 ? 'Build' : 'Upgrade', onPress: () => onBuild(next.level), disabled: busy || next.blocker !== null };
+    spot.kind === 'locked'
+      ? { label: 'Build', onPress: () => {}, disabled: true }
+      : !next
+        ? undefined
+        : { label: level === 0 ? 'Build' : 'Upgrade', onPress: () => onBuild(next.level), disabled: busy || next.blocker !== null };
 
   let levelFrom: string;
   let levelTo: string;
@@ -481,6 +529,11 @@ function KingdomBuildingCard({
   else if (!next) [levelFrom, levelTo] = [`Lv ${level}`, 'MAX'];
   else if (level === 0) [levelFrom, levelTo] = ['Empty', 'Lv 1'];
   else [levelFrom, levelTo] = [`Lv ${level}`, `Lv ${next.level}`];
+  // Units go by their Tier II name here too, once it's open.
+  const blurb = unitsTrainedAt(building).reduce(
+    (text, u) => text.replace(unitPlural(u), unitsNow(u, state.kingdom.buildings, state.rulerLevel)),
+    BUILDING_BLURBS[building],
+  );
   const surge = state.surge.next;
   const rows: CombatRow[] =
     building === 'walls'
@@ -488,7 +541,7 @@ function KingdomBuildingCard({
           {
             key: 'mist',
             title: 'This Sunday’s surge',
-            glyph: '⚔️',
+            icon: MIST_ICON,
             pills: surge.notYet
               ? [{ icon: SCREEN_ICONS.shield, text: 'First surge next week' }]
               : [
@@ -497,7 +550,7 @@ function KingdomBuildingCard({
                 ],
             note: surge.notYet ? 'Tap for the forecast and Rest' : surge.held ? 'Your defense would hold' : 'The Mist would break through',
             ready: !surge.notYet && surge.held,
-            onPress: onMist,
+            onPress: () => setMistOpen(true),
           },
         ]
       : building === 'watchtower' && state.scouts && level > 0
@@ -509,7 +562,7 @@ function KingdomBuildingCard({
       : building === 'orderOfTheDawn' && level > 0
         ? 'BEACONS'
         : building === 'mageGuild' && level > 0
-          ? 'TRAINED HERE AND SPELLS'
+          ? 'UNITS AND SPELLS'
           : unitsTrainedAt(building).length > 0
             ? 'TRAINED HERE'
             : building === 'watchtower' && level > 0
@@ -529,7 +582,8 @@ function KingdomBuildingCard({
       xp={xp}
       action={action}
       hint={hint}
-      description={BUILDING_BLURBS[building]}
+      costNote={spot.kind === 'locked' ? 'You’ll see its price once it unlocks' : undefined}
+      description={blurb}
       rowsTitle={rowsTitle}
       rows={rows}
       overlay={
@@ -547,6 +601,8 @@ function KingdomBuildingCard({
             }}
             onClose={() => setScoutOpen(false)}
           />
+        ) : mistOpen ? (
+          <SurgeCard over surge={state.surge} gameDay={state.gameDay} busy={busy} onRest={onRest} onClose={() => setMistOpen(false)} />
         ) : report ? (
           <ScoutReportView mission={report} onClose={() => setReport(null)} />
         ) : scoutBack && onScoutBackSeen ? (
@@ -556,23 +612,6 @@ function KingdomBuildingCard({
         ) : null
       }
     />
-  );
-}
-
-function Sheet({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: ReactNode }) {
-  return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <View style={styles.sheetRoot}>
-        <Pressable style={styles.backdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
-        <SafeAreaView edges={['bottom']} style={styles.panel}>
-          <View style={styles.grabber} />
-          <ScrollView contentContainerStyle={styles.panelScroll}>{children}</ScrollView>
-          <Pressable accessibilityRole="button" onPress={onClose} style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
-            <Text style={styles.secondaryText}>Close</Text>
-          </Pressable>
-        </SafeAreaView>
-      </View>
-    </Modal>
   );
 }
 
@@ -629,7 +668,7 @@ export default function KingdomScreen() {
       if (!r.ok) setNotice('You have no Rest days left this season.');
       reload();
     } catch (e) {
-      setNotice(e instanceof Error ? e.message : String(e));
+      setNotice(errorText(e));
     }
   }
 
@@ -664,7 +703,7 @@ export default function KingdomScreen() {
       if (r.reason === 'no_home') return 'Claim some land on foot first.';
       return 'Build a Watchtower first.';
     } catch (e) {
-      return e instanceof Error ? e.message : 'The scout couldn’t leave.';
+      return errorText(e);
     }
   }
 
@@ -750,7 +789,7 @@ export default function KingdomScreen() {
       <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
         <GameHud economy={null} />
         <View style={styles.center}>
-          {error ? <Text style={styles.error}>{error}</Text> : <ActivityIndicator color="#fff" />}
+          {error ? <ErrorNote>{error}</ErrorNote> : <ActivityIndicator color={UI.cream} />}
         </View>
       </SafeAreaView>
     );
@@ -782,30 +821,31 @@ export default function KingdomScreen() {
         onLayout={(e) => setTopHeight(e.nativeEvent.layout.height)}>
         <GameHud economy={state} />
         <View style={styles.pills} pointerEvents="box-none">
-          <View style={styles.pill}>
-            <Text style={styles.pillText}>{ready ?? `Next construction ${timeOf(k.nextBuildAt)}`}</Text>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityHint="Opens this week's Mist surge"
+          <Chip icon={HAMMER_ICON} text={ready ?? `Next construction ${timeOf(k.nextBuildAt)}`} />
+          <Chip
+            icon={MIST_ICON}
+            text={`${mist.text} ›`}
+            tone={mist.warn ? 'bad' : 'magic'}
             onPress={() => setOpen('mist')}
-            style={({ pressed }) => [styles.pill, mist.warn && styles.pillWarn, pressed && styles.pressed]}>
-            <Text style={styles.pillText}>{`${mist.text} ›`}</Text>
-          </Pressable>
+            accessibilityLabel={mist.text}
+            accessibilityHint="Opens this week's Mist surge"
+          />
         </View>
       </SafeAreaView>
 
       {(notice || error) && (
         <View style={styles.toastWrap} pointerEvents="none">
-          <Text style={[styles.toast, !notice && styles.toastError]} accessibilityLiveRegion="polite">
-            {notice ?? error}
-          </Text>
+          {notice ? (
+            <Text style={styles.toast} accessibilityLiveRegion="polite">
+              {notice}
+            </Text>
+          ) : (
+            <ErrorNote>{error}</ErrorNote>
+          )}
         </View>
       )}
 
-      <Sheet visible={open === 'mist'} onClose={() => setOpen(null)}>
-        <SurgeCard surge={state.surge} gameDay={state.gameDay} busy={busy} onRest={rest} />
-      </Sheet>
+      {open === 'mist' && <SurgeCard surge={state.surge} gameDay={state.gameDay} busy={busy} onRest={rest} onClose={() => setOpen(null)} />}
       {open && open !== 'mist' && openSpot && (
         <KingdomBuildingCard
           key={open}
@@ -817,7 +857,7 @@ export default function KingdomScreen() {
           onBuild={(level) => build(open, level)}
           onRecruit={recruit}
           onScout={scout}
-          onMist={() => setOpen('mist')}
+          onRest={rest}
           scoutBack={open === 'watchtower' ? scoutBack : null}
           onScoutBackSeen={scoutSeen}
           powerRowsFor={(level) => powerRows(open, level, powersState.powers, state.resources, powerActions)}
@@ -849,65 +889,25 @@ export default function KingdomScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: UI.ink },
+  screen: { flex: 1, backgroundColor: UI.night },
   sky: { backgroundColor: SKY },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
   top: { position: 'absolute', top: 0, left: 0, right: 0 },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 12, paddingTop: 8 },
-  pill: {
-    backgroundColor: UI.panel,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: UI.line,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  pillWarn: { borderColor: UI.ember, backgroundColor: 'rgba(110,30,20,0.85)' },
-  pillText: { color: UI.text, fontSize: 12, fontWeight: '600' },
   toastWrap: { position: 'absolute', left: 12, right: 12, bottom: 12 },
   toast: {
     color: UI.text,
     backgroundColor: UI.panel,
     borderColor: UI.goldLine,
-    borderWidth: 1,
-    borderRadius: 10,
-    padding: 10,
+    borderWidth: 1.5,
+    borderRadius: RADIUS.box,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
     fontSize: 14,
+    lineHeight: 19,
     overflow: 'hidden',
   },
-  toastError: { backgroundColor: UI.ember, borderColor: UI.ember },
-  error: { color: '#fff', backgroundColor: UI.ember, borderRadius: 8, padding: 10 },
-  sheetRoot: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(8,10,20,0.45)' },
-  panel: {
-    maxHeight: '80%',
-    backgroundColor: UI.ink,
-    borderTopLeftRadius: 18,
-    borderTopRightRadius: 18,
-    borderTopWidth: 2,
-    borderColor: UI.goldLine,
-    paddingHorizontal: 16,
-  },
-  grabber: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.25)', marginTop: 8 },
-  panelScroll: { paddingVertical: 12, gap: 14 },
-  section: { gap: 8 },
-  title: { color: UI.text, fontSize: 20, fontWeight: '800' },
-  subtitle: { color: UI.gold, fontSize: 15, fontWeight: '700' },
-  body: { color: UI.text, fontSize: 15, lineHeight: 21 },
-  statusText: { color: UI.text, fontSize: 15, fontWeight: '600' },
-  muted: { color: UI.muted, fontSize: 13 },
-  hint: { color: UI.muted, fontSize: 12, textAlign: 'center' },
-  surgeResult: { gap: 4, backgroundColor: 'rgba(120,130,160,0.2)', borderRadius: 8, padding: 10 },
-  button: { backgroundColor: UI.gold, borderRadius: 12, minHeight: 48, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
-  buttonOff: { backgroundColor: UI.raised },
-  secondaryButton: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: UI.goldLine },
-  secondaryText: { color: UI.gold, fontSize: 15, fontWeight: '700' },
-  pressed: { opacity: 0.7 },
-  stepper: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  stepButton: { backgroundColor: UI.raised, borderRadius: 8, minWidth: 44, minHeight: 40, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
-  stepText: { color: UI.text, fontSize: 16, fontWeight: '700' },
-  count: { color: UI.text, fontSize: 18, fontWeight: '700', minWidth: 36, textAlign: 'center' },
-  link: { paddingVertical: 8 },
-  linkText: { color: UI.gold, fontSize: 15, fontWeight: '600' },
-  close: { alignItems: 'center', justifyContent: 'center', minHeight: 48, marginBottom: 4 },
+  surgeTitle: { color: UI.cream, fontSize: 16, fontWeight: '700', textAlign: 'center', marginTop: 8, paddingHorizontal: 18 },
+  surgeLine: { color: UI.text, fontSize: 14, lineHeight: 20, textAlign: 'center', marginTop: 2, paddingHorizontal: 18 },
+  rest: { marginTop: 16, marginHorizontal: 16 },
 });

@@ -4,7 +4,6 @@
 
 import { useState } from 'react';
 import {
-  ActivityIndicator,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -18,13 +17,16 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HERO_ART } from '@/components/hero-art';
-import { UI } from '@/components/theme';
+import { CloseButton, MainButton } from '@/components/lair-ui';
+import { FONT, RADIUS, UI } from '@/components/theme';
+import { BackButton, TEXT, Title } from '@/components/ui';
 import { saveRuler } from '@/hooks/use-ruler';
+import { errorText } from '@/lib/errors';
 import { HERO_IDS, HEROES, type HeroId, nameProblem, rulerTitle } from '@/lib/heroes';
 import type { Ruler } from '@/lib/rulerApi';
 
 const CREAM = UI.cream;
-const BG = UI.ink;
+const BG = UI.night;
 
 function dateText(day: string) {
   return new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
@@ -64,30 +66,21 @@ export function HeroPicker({ current, onDone, onCancel, startWith }: Props) {
       else if (r.reason === 'bad_name') setError('That name can’t be used. Letters, spaces, apostrophes and hyphens only.');
       else setError(`You can change your hero again on ${dateText(r.nextHeroChangeOn)}.`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Couldn’t reach the kingdom. Try again.');
+      setError(errorText(e));
     } finally {
       setBusy(false);
     }
   }
 
-  const close = onCancel && (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Close"
-      onPress={onCancel}
-      hitSlop={8}
-      style={({ pressed }) => [styles.topButton, styles.close, { top: insets.top + 8 }, pressed && styles.pressed]}>
-      <Text style={styles.topButtonText}>✕</Text>
-    </Pressable>
-  );
+  const close = onCancel && <CloseButton onPress={onCancel} style={{ top: insets.top + 8 }} />;
 
   if (!hero) {
     return (
       <View style={styles.screen}>
         <ScrollView contentContainerStyle={[styles.gridPage, { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 24 }]}>
-          <Text style={styles.heading} accessibilityRole="header">
+          <Title size={26} style={styles.heading}>
             {current ? 'Change your hero' : 'Choose your hero'}
-          </Text>
+          </Title>
           <Text style={styles.lead}>
             {current
               ? 'You can change your hero once a season. Your name stays.'
@@ -104,7 +97,9 @@ export function HeroPicker({ current, onDone, onCancel, startWith }: Props) {
                   accessibilityLabel={`${h.title}: ${h.ability}${mine ? ', your hero now' : ''}`}
                   onPress={() => setHero(id)}
                   style={({ pressed }) => [styles.card, mine && styles.cardMine, pressed && styles.pressed]}>
-                  <Image source={HERO_ART[id].card} style={styles.cardArt} resizeMode="cover" />
+                  <View style={styles.cardArt}>
+                    <Image source={HERO_ART[id].card} style={styles.bigArt} resizeMode="cover" />
+                  </View>
                   <View style={styles.cardText}>
                     <Text style={styles.cardTitle}>{h.title}</Text>
                     <Text style={styles.cardAbility} numberOfLines={2}>
@@ -141,7 +136,7 @@ export function HeroPicker({ current, onDone, onCancel, startWith }: Props) {
             <View key={o} style={[styles.fade, { height: 70 - i * 16, opacity: o }]} />
           ))}
           <View style={styles.titleOver}>
-            <Text style={styles.forWho}>{h.forWho}</Text>
+            <Text style={TEXT.label}>{h.forWho.toUpperCase()}</Text>
             <Text style={styles.bigTitle} accessibilityRole="header">
               {`The ${h.title}`}
             </Text>
@@ -164,7 +159,7 @@ export function HeroPicker({ current, onDone, onCancel, startWith }: Props) {
           onBlur={() => setTouched(true)}
           onSubmitEditing={submit}
           placeholder="Your first name"
-          placeholderTextColor="#7F86A0"
+          placeholderTextColor={UI.faint}
           maxLength={24}
           autoCapitalize="words"
           autoCorrect={false}
@@ -182,24 +177,14 @@ export function HeroPicker({ current, onDone, onCancel, startWith }: Props) {
         {!current && <Text style={styles.note}>You can rename any time, and change your hero once a season.</Text>}
         {error && <Text style={[styles.note, styles.problem]}>{error}</Text>}
 
-        <Pressable
-          accessibilityRole="button"
-          disabled={busy}
-          onPress={submit}
-          style={({ pressed }) => [styles.go, (pressed || busy) && styles.pressed, (problem || busy) && styles.goOff]}>
-          {busy ? <ActivityIndicator color={UI.ink} /> : <Text style={styles.goText}>{button}</Text>}
-        </Pressable>
+        {/* Its own margins come off: the page has them. */}
+        <View style={styles.go}>
+          <MainButton label={button} onPress={submit} busy={busy} />
+        </View>
       </ScrollView>
 
       {!heroLocked && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="All heroes"
-          onPress={() => setHero(null)}
-          hitSlop={8}
-          style={({ pressed }) => [styles.topButton, styles.back, { top: insets.top + 8 }, pressed && styles.pressed]}>
-          <Text style={styles.topButtonText}>‹ All heroes</Text>
-        </Pressable>
+        <BackButton label="All heroes" onPress={() => setHero(null)} />
       )}
       {close}
     </KeyboardAvoidingView>
@@ -210,12 +195,13 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: BG },
   pressed: { opacity: 0.75 },
   gridPage: { paddingHorizontal: 16 },
-  heading: { color: CREAM, fontSize: 26, fontWeight: '800', textAlign: 'center' },
+  // Clear of the ✕ at the top right.
+  heading: { textAlign: 'center', paddingHorizontal: 44 },
   lead: { color: UI.muted, fontSize: 14, textAlign: 'center', marginTop: 6, marginBottom: 18, paddingHorizontal: 12 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 12 },
   card: {
     width: '48.5%',
-    borderRadius: 14,
+    borderRadius: RADIUS.card,
     overflow: 'hidden',
     backgroundColor: UI.ink,
     borderWidth: 1.5,
@@ -224,27 +210,26 @@ const styles = StyleSheet.create({
   cardMine: { borderColor: UI.gold, borderWidth: 2.5 },
   cardArt: { width: '100%', aspectRatio: 3 / 4 },
   cardText: { paddingHorizontal: 10, paddingVertical: 8, minHeight: 58 },
-  cardTitle: { color: CREAM, fontSize: 16, fontWeight: '800' },
-  cardAbility: { color: UI.gold, fontSize: 12.5, fontWeight: '600', marginTop: 2 },
+  cardTitle: { color: CREAM, fontFamily: FONT.title, fontSize: 17, fontWeight: '700' },
+  cardAbility: { color: UI.goldText, fontSize: 12.5, fontWeight: '600', marginTop: 2 },
   mineTag: { position: 'absolute', top: 8, left: 8, backgroundColor: UI.gold, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 },
   mineTagText: { color: UI.ink, fontSize: 11, fontWeight: '800' },
 
   detailPage: { paddingHorizontal: 20 },
-  portraitWrap: { alignSelf: 'center', width: '82%', maxWidth: 340, aspectRatio: 3 / 4, borderRadius: 18, overflow: 'hidden', marginTop: 32 },
+  portraitWrap: { alignSelf: 'center', width: '82%', maxWidth: 340, aspectRatio: 3 / 4, borderRadius: RADIUS.card, overflow: 'hidden', marginTop: 44 },
   bigArt: { width: '100%', height: '100%' },
   fade: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: BG },
   titleOver: { position: 'absolute', left: 0, right: 0, bottom: 10, alignItems: 'center' },
-  forWho: { color: UI.gold, fontSize: 12, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' },
-  bigTitle: { color: CREAM, fontSize: 28, fontWeight: '800' },
+  bigTitle: { color: CREAM, fontFamily: FONT.title, fontSize: 28, fontWeight: '700' },
   ability: {
     marginTop: 14,
     padding: 14,
-    borderRadius: 12,
+    borderRadius: RADIUS.box,
     backgroundColor: UI.ink,
     borderWidth: 1,
     borderColor: UI.line,
   },
-  abilityHead: { color: UI.gold, fontSize: 16, fontWeight: '800' },
+  abilityHead: { color: UI.goldText, fontFamily: FONT.title, fontSize: 17, fontWeight: '700' },
   abilityText: { color: UI.text, fontSize: 14, lineHeight: 20, marginTop: 4 },
   quote: { color: UI.muted, fontSize: 13, fontStyle: 'italic', marginTop: 8 },
   label: { color: CREAM, fontSize: 14, fontWeight: '700', marginTop: 20, marginBottom: 6 },
@@ -252,20 +237,14 @@ const styles = StyleSheet.create({
     backgroundColor: UI.well,
     color: UI.text,
     fontSize: 18,
-    borderRadius: 10,
-    borderWidth: 1,
+    borderRadius: RADIUS.box,
+    borderWidth: 1.5,
     borderColor: UI.goldLine,
     paddingHorizontal: 14,
     paddingVertical: 12,
   },
   preview: { color: CREAM, fontSize: 14, marginTop: 8, fontWeight: '600' },
-  problem: { color: UI.ember },
+  problem: { color: UI.bad },
   note: { color: UI.muted, fontSize: 12.5, marginTop: 8 },
-  go: { marginTop: 20, backgroundColor: UI.gold, borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
-  goOff: { opacity: 0.55 },
-  goText: { color: UI.ink, fontSize: 17, fontWeight: '800' },
-  topButton: { position: 'absolute', backgroundColor: UI.panel, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6 },
-  topButtonText: { color: UI.text, fontSize: 14, fontWeight: '700' },
-  back: { left: 12 },
-  close: { right: 12 },
+  go: { marginTop: 4, marginHorizontal: -16 },
 });

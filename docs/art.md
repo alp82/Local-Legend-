@@ -72,8 +72,25 @@ in it (`GAPS` in `mobile/scripts/cut-ui-assets.mjs`).
 Every screen and card takes its colors from the painted building screen
 (`UI Assets/Template - building screen.png`): deep blue-navy panels, thin gold frames, cream
 titles in the serif, and one blue button with a gold rim for the thing to do. The colors live in
-`mobile/src/components/theme.ts`, and the shared pieces (card, button, pill, section label,
-title) in `mobile/src/components/ui.tsx`. A new screen uses those instead of its own colors.
+`mobile/src/components/theme.ts`. A new screen or card is put together from these pieces instead of
+its own colors, buttons and frames:
+
+- **On a screen** (`mobile/src/components/ui.tsx`): `Card`, `Title`, `SectionLabel`, `Button`, the
+  `Chip` (a small pill with a picture, a spinner, or a ✕ when tapping it cancels), `BackButton` at
+  the top left, `SkipButton` at the top right, and `ErrorNote`.
+- **In a pop-up** (`mobile/src/components/lair-ui.tsx`): `PopupCard` (or `PopupCardView` over a
+  screen that's already a pop-up, as iOS shows one at a time), `NamePlate` in one of the `PLATE`
+  colors, `RuledLine`, `SectionTitle`, `MainButton`, `QuietButton` for the way out, `StatusBox`, and
+  `CloseButton`, the ✕ in a gold ring at the top right. Every pop-up darkens what's behind it by the
+  same `UI.scrim`.
+- **On the map** (`mobile/src/components/map-panel.tsx`): `MapPanel`, a small panel at the bottom for
+  what was tapped or asked, with the map still in reach.
+- **Rewards** are `LootTiles` (`mobile/src/components/celebration.tsx`), up to five in one row. The
+  pictures of the resources are in `mobile/src/components/loot-art.ts`. Use them, not an emoji.
+- **What went wrong** goes through `errorText` (`mobile/src/lib/errors.ts`), which says it plainly
+  when there's no connection.
+
+And a few rules:
 
 - **Light, not heavy.** Frames are a hairline (1 to 1.5 dp), not 2 dp; text is bold, not black;
   the navy is a step lighter than near-black, so the paintings stay the brightest thing on
@@ -82,6 +99,8 @@ title) in `mobile/src/components/ui.tsx`. A new screen uses those instead of its
   labels. Green is ready, or the next level. Red is missing, or danger. Violet is magic.
 - **No one-off dress.** The Ruler screen's sections are all the same card; only the kingdom
   card keeps its painting behind it, and the surge card a faint wash of Mist.
+- **One word for one thing.** A level is "Lv 3". The Mist's homes are lairs, not camps. A unit goes
+  by its Tier II name everywhere once that's open.
 - **Ready, idle, locked.** On the Army screen a unit you can recruit now has a gold frame and a
   green "N ready" badge; one with none left this week is plain; one whose building isn't built
   is faded, edged in grey, and shows a lock over its picture.
@@ -238,9 +257,9 @@ From the top:
 - its name on the plate, and `Lv 2 → Lv 3` (or `MAX`, `Empty → Lv 1`, `Locked · Ruler 7`);
 - what it does now → next, by the octagon icon: units a week, Walls defense, Watchtower offers
   and surge defense, the Stable's bike strip, the Mage Guild's spells;
-- the cost, with every resource it needs and the XP, then Upgrade (greyed out with the reason
-  under it);
-- a line on what the building does;
+- the cost, with every resource it needs and the XP, then Build or Upgrade, greyed out when it can't
+  be done;
+- why not, in gold, and a line on what the building does;
 - rows below: the units it trains (portrait, Attack, Defense, how many you own, what's ready), each
   opening the unit's screen, or for the Walls, this Sunday's surge.
 
@@ -489,21 +508,19 @@ the script.
 
 ### Mine cards
 
-Tapping a mine on the map opens its card (`mobile/src/components/building-card.tsx`), styled
-after the reference card (buildings in the kingdom open the building screen instead):
+Tapping a mine on the map opens its card (`mobile/src/components/building-card.tsx`), a pop-up like
+the others (buildings in the kingdom open the building screen instead):
 
 - **The painting:** the meadow in the kingdom painting's lower right, softly blurred, with the
   mine's art in front.
-- **A name plate** with the level step: `Lv. 2 → Lv. 3`, `Build · Lv. 1`,
-  `Locked · Ruler Lv. 5`, `Under the Mist`.
-- **What it does**, and for mines what they produce a day.
-- **The cost** in an inset box with the resource icons (red when short) and the XP.
-- **A big Build or Upgrade button**, greyed out with the reason underneath when it can't be
-  done yet.
+- **Its name on a plate**, and under it whose it is and the level step: `Yours · Lv 2 → Lv 3`.
+- **What it does**, and what it produces a day.
+- **The next level:** the cost with the resource pictures (red when short) and the XP.
+- **The main button**, greyed out with the reason underneath when it can't be done yet.
 
 On the map, mines show their painting instead of a placeholder badge. The mine cards
 (`mobile/src/components/mine-card.tsx`, `mobile/src/lib/mines.ts`) take their costs and daily
-output from the rules. The server can't build mines yet, so their Build button stays off.
+output from the rules.
 
 Only what the player can act on right now moves, so the scene points at the next step without
 nagging. One shared animation drives every marker on the native thread. It stops while the

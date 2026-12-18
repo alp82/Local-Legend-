@@ -4,11 +4,12 @@
 import type { Dialog } from '@/components/dialog-card';
 
 import { offerTitle, rewardText } from './detours';
-import { type MapPower, refusalText, SPELL_GLYPHS, spellEffect, spellRow, TRADES, tradeRow, tradeTerms } from './powers';
+import { type MapPower, refusalText, SPELL_GLYPHS, spellEffect, spellRow, tradeGet, tradeRow, tradeTerms } from './powers';
 import type { Powers, SpellResult, TradeKind, TradeResult } from './powersApi';
 import { type Resources, rules, type SpellId } from './rules.generated';
 
-const REWARD_GLYPHS = { common: '🪙', crystal: '💎', gem: '💠' } as const;
+/** The resource whose picture stands for each kind of chest. */
+const REWARD_RESOURCES = { common: 'gold', crystal: 'crystal', gem: 'gems' } as const;
 
 /** A spell's card, with its cost against what the player has. With a `note`, it can't be cast now. */
 export function spellDialog(spell: SpellId, powers: Powers, balances: Resources | undefined): Dialog {
@@ -39,7 +40,7 @@ export function tomorrowDialog(powers: Powers, done = false): Dialog {
     title: 'Tomorrow’s detours',
     body: offers.length === 0 ? 'Nothing yet: walk your usual routes and they’ll appear around them.' : undefined,
     lines: offers.map((o) => ({
-      glyph: REWARD_GLYPHS[o.rewardKind],
+      resource: REWARD_RESOURCES[o.rewardKind],
       title: `${offerTitle(o)}${o.name ? ` at ${o.name}` : ''}`,
       note: `${rewardText(o)} · +${o.addedMin} min`,
     })),
@@ -73,14 +74,13 @@ export function castDialog(r: SpellResult): Dialog {
 export function tradeDialog(kind: TradeKind, powers: Powers, balances: Resources): Dialog {
   const row = tradeRow(kind, powers, balances);
   const { give, get } = tradeTerms(kind, powers.tradingPostLevel);
-  return { tone: 'gold', kicker: 'Trading Post', glyph: row.glyph, title: row.title, cost: give, balances, gain: get, note: row.note, noteBad: !row.ready };
+  return { tone: 'gold', kicker: 'Trading Post', resource: tradeGet(kind), title: row.title, cost: give, balances, gain: get, note: row.note, noteBad: !row.ready };
 }
 
 /** What came of a trade. */
 export function tradedDialog(r: TradeResult): Dialog {
   if (!r.ok) {
-    const glyph = TRADES.find((t) => t.kind === r.kind)?.glyph;
-    return { tone: 'bad', kicker: 'Trading Post', glyph, title: 'No deal', body: refusalText(r), close: 'Close' };
+    return { tone: 'bad', kicker: 'Trading Post', resource: tradeGet(r.kind), title: 'No deal', body: refusalText(r), close: 'Close' };
   }
   return {
     tone: 'gold',

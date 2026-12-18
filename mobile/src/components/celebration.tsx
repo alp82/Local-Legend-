@@ -18,6 +18,7 @@ import {
   Modal,
   Pressable,
   ScrollView,
+  type StyleProp,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -29,8 +30,8 @@ import { twinkleAt } from '@/lib/deeds';
 import { RESOURCE_IDS } from '@/lib/kingdom';
 import type { Resources } from '@/lib/rules.generated';
 
-import { LOOT } from './cache-card';
-import { CardFrame, LAIR_ART, LAIR_RADIUS, lairStyles, NamePlate } from './lair-ui';
+import { CardFrame, LAIR_ART, LAIR_RADIUS, lairStyles, MainButton, NamePlate } from './lair-ui';
+import { LOOT } from './loot-art';
 import { FONT, UI } from './theme';
 
 /** The deed card's light, sparkles and falling gold (scripts/generate-deed-art.mjs). */
@@ -226,7 +227,7 @@ function CelebrationCard({ color = UI.gold, title, plate, chargeMs = 220, onBurs
             <View style={styles.picture}>{picture(moment)}</View>
             <NamePlate text={title} color={plate} />
             {children(moment)}
-            <Pressable accessibilityRole="button" onPress={onClose} style={({ pressed }) => [lairStyles.button, pressed && lairStyles.buttonPressed]}>
+            <MainButton label={button} onPress={onClose}>
               <Animated.View
                 pointerEvents="none"
                 style={[
@@ -234,8 +235,7 @@ function CelebrationCard({ color = UI.gold, title, plate, chargeMs = 220, onBurs
                   { transform: [{ translateX: gleam.interpolate({ inputRange: [0, 1], outputRange: [-80, cardW] }) }, { skewX: '-20deg' }] },
                 ]}
               />
-              <Text style={lairStyles.buttonText}>{button}</Text>
-            </Pressable>
+            </MainButton>
             {footer && <Text style={styles.footer}>{`◆ ${footer} ◆`}</Text>}
           </ScrollView>
 
@@ -352,7 +352,7 @@ export function Rise({ m, children, style }: { m: Moment; children: ReactNode; s
 }
 
 /** One of `n` things popping in one after another, once the words are up. */
-export function Pop({ m, i, n, children, style, label }: { m: Moment; i: number; n: number; children: ReactNode; style?: ViewStyle; label: string }) {
+export function Pop({ m, i, n, children, style, label }: { m: Pick<Moment, 'tiles'>; i: number; n: number; children: ReactNode; style?: StyleProp<ViewStyle>; label: string }) {
   const start = (i / Math.max(n, 1)) * 0.6;
   const input = [0, start, start + 0.25, start + 0.4, 1.01];
   return (
@@ -371,8 +371,8 @@ export function Pop({ m, i, n, children, style, label }: { m: Moment; i: number;
   );
 }
 
-/** What was gained, each resource and the XP in a gold-rimmed tile. */
-export function LootTiles({ m, loot }: { m: Moment; loot: Partial<Resources> & { xp: number } }) {
+/** What was gained, each resource and the XP in a gold-rimmed tile; they pop in one by one with a moment. */
+export function LootTiles({ m, loot }: { m?: Pick<Moment, 'tiles'>; loot: Partial<Resources> & { xp: number } }) {
   const tiles: { key: string; icon: ImageSourcePropType; amount: number; label: string }[] = RESOURCE_IDS.filter((r) => (loot[r] ?? 0) > 0).map((r) => ({
     key: r,
     icon: LOOT[r].icon,
@@ -380,21 +380,36 @@ export function LootTiles({ m, loot }: { m: Moment; loot: Partial<Resources> & {
     label: LOOT[r].label.toLowerCase(),
   }));
   if (loot.xp > 0) tiles.push({ key: 'xp', icon: LAIR_ART.xp, amount: Math.round(loot.xp), label: 'XP' });
+  // Up to five in one row; six go three and three.
+  const tile = [styles.tile, tiles.length > 5 ? styles.tileOfSix : styles.tileOfFive];
+  const amount = [styles.tileAmount, tiles.length === 5 && styles.amountOfFive];
   return (
     <View style={styles.tiles}>
-      {tiles.map((t, i) => (
-        <Pop key={t.key} m={m} i={i} n={tiles.length} style={styles.tile} label={`${fmt.format(t.amount)} ${t.label}`}>
-          <Image source={t.icon} style={t.key === 'xp' ? styles.tileXp : styles.tileIcon} />
-          <Text style={styles.tileAmount} numberOfLines={1} adjustsFontSizeToFit>{`+${fmt.format(t.amount)}`}</Text>
-        </Pop>
-      ))}
+      {tiles.map((t, i) => {
+        const label = `${fmt.format(t.amount)} ${t.label}`;
+        const inside = (
+          <>
+            <Image source={t.icon} style={t.key === 'xp' ? styles.tileXp : styles.tileIcon} />
+            <Text style={amount} numberOfLines={1} adjustsFontSizeToFit>{`+${fmt.format(t.amount)}`}</Text>
+          </>
+        );
+        return m ? (
+          <Pop key={t.key} m={m} i={i} n={tiles.length} style={tile} label={label}>
+            {inside}
+          </Pop>
+        ) : (
+          <View key={t.key} style={tile} accessible accessibilityLabel={label}>
+            {inside}
+          </View>
+        );
+      })}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(2,7,16,0.8)' },
+  scrim: { ...StyleSheet.absoluteFill, backgroundColor: UI.scrim },
   abs: { position: 'absolute' },
   scroll: { paddingBottom: 16 },
   picture: { overflow: 'hidden' },
@@ -403,7 +418,6 @@ const styles = StyleSheet.create({
   footer: { color: UI.goldText, fontFamily: FONT.title, fontSize: 14, fontWeight: '700', textAlign: 'center', marginTop: 12, letterSpacing: 1 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 10, paddingHorizontal: 10 },
   tile: {
-    width: 72,
     height: 84,
     alignItems: 'center',
     justifyContent: 'center',
@@ -412,7 +426,10 @@ const styles = StyleSheet.create({
     borderColor: UI.goldLine,
     backgroundColor: 'rgba(6,18,34,0.85)',
   },
+  tileOfFive: { flex: 1, minWidth: 54, maxWidth: 72 },
+  tileOfSix: { width: 96 },
   tileIcon: { width: 46, height: 46 },
   tileXp: { width: 52, height: 46 },
   tileAmount: { color: UI.cream, fontFamily: FONT.title, fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'], marginTop: 2 },
+  amountOfFive: { fontSize: 16 },
 });

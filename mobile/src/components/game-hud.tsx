@@ -49,7 +49,7 @@ export function todayText(economy: Economy) {
 
 type HudEconomy = Pick<Economy, 'resources' | 'rulerLevel' | 'rulerXp'>;
 
-export function GameHud({ economy, error }: { economy: HudEconomy | null; error?: string | null }) {
+export function GameHud({ economy }: { economy: HudEconomy | null }) {
   const ruler = economy ? rulerProgress(economy.rulerXp) : null;
   const hero = useRuler().ruler;
   const title = hero ? rulerTitle(hero.name, hero.hero) : 'Your realm';
@@ -105,11 +105,6 @@ export function GameHud({ economy, error }: { economy: HudEconomy | null; error?
         ))}
       </View>
       {treasury && economy && <TreasuryCard resources={economy.resources} focus={treasury} onClose={() => setTreasury(null)} />}
-      {error && !economy && (
-        <Text style={styles.error} numberOfLines={2}>
-          {error}
-        </Text>
-      )}
     </View>
   );
 }
@@ -195,5 +190,4 @@ const styles = StyleSheet.create({
   divided: { borderLeftWidth: 1, borderLeftColor: UI.line },
   icon: { width: 24, height: 24 },
   amount: { flexShrink: 1, color: UI.text, fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  error: { color: UI.bad, fontSize: 12, marginLeft: CREST - 6 },
 });

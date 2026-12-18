@@ -64,7 +64,7 @@ describe('spellRow', () => {
   it('casts Rally and Far Sight here, Scry and Ward on the map', () => {
     const guild = { ...NONE, mageGuildLevel: 5 };
     expect(spellRow('rally', guild, rich).note).toContain('Tap to cast');
-    expect(spellRow('scry', guild, rich).note).toContain('on the map');
+    expect(spellRow('scry', guild, rich).note).toContain('On the map');
     expect(spellRow('lure', guild, rich).note).toContain('detour');
   });
 

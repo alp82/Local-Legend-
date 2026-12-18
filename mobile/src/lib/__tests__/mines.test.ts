@@ -25,8 +25,8 @@ describe('mineCard', () => {
       outputPerDay: first.outputPerDay,
       cost: second.cost,
       xp: second.constructionXp,
-      levelLine: 'Yours · Lv. 1 → Lv. 2',
-      actionLabel: 'Upgrade to Lv. 2',
+      levelLine: 'Yours · Lv 1 → Lv 2',
+      actionLabel: 'Upgrade to Lv 2',
       upgradeTo: 2,
     });
   });
@@ -34,13 +34,13 @@ describe('mineCard', () => {
   it('shows a higher level its own output and the level after it', () => {
     const card = mineCard('quarry', true, 30, { ...ready, level: 2 });
     expect(card).toMatchObject({ outputPerDay: second.outputPerDay, cost: third.cost, upgradeTo: 3 });
-    expect(card.yieldsLine).toBe(`+${second.outputPerDay} stone a day · Lv. 3: +${third.outputPerDay}`);
+    expect(card.yieldsLine).toBe(`+${second.outputPerDay} stone a day · Lv 3: +${third.outputPerDay}`);
   });
 
   it('stops at the top level', () => {
     const top = rules.mines.types.quarry.levels.length;
     const card = mineCard('quarry', true, 30, { ...ready, level: top });
-    expect(card).toMatchObject({ levelLine: `Yours · Lv. ${top} · Max`, actionLabel: 'At its top level', upgradeTo: null });
+    expect(card).toMatchObject({ levelLine: `Yours · Lv ${top} · Max`, actionLabel: 'At its top level', upgradeTo: null });
     expect(card.cost).toBeUndefined();
   });
 
@@ -56,7 +56,7 @@ describe('mineCard', () => {
   });
 
   it('says a captured mine produces every day, and what level 2 would', () => {
-    expect(mineCard('quarry', true, unlock).yieldsLine).toBe(`+${first.outputPerDay} stone a day · Lv. 2: +${second.outputPerDay}`);
+    expect(mineCard('quarry', true, unlock).yieldsLine).toBe(`+${first.outputPerDay} stone a day · Lv 2: +${second.outputPerDay}`);
     expect(mineCard('quarry', false, unlock).yieldsLine).toBe(`Once yours: +${first.outputPerDay} stone a day`);
   });
 
@@ -67,13 +67,13 @@ describe('mineCard', () => {
   it("waits for the Ruler level of mines and of the level, then the Keep's", () => {
     const ruler = Math.max(unlock, rules.mines.types.goldMine.levels[1].requiredRulerLevel);
     expect(mineCard('goldMine', true, ruler - 1, ready)).toMatchObject({
-      levelLine: `Yours · Lv. 1 · Lv. 2 at Ruler Lv. ${ruler}`,
-      actionLabel: `Upgrade at Ruler Lv. ${ruler}`,
+      levelLine: `Yours · Lv 1 · Lv 2 at Ruler Lv ${ruler}`,
+      actionLabel: `Upgrade at Ruler Lv ${ruler}`,
       upgradeTo: null,
     });
     const keep = rules.mines.types.goldMine.levels[1].requiredKeepLevel ?? 1;
     expect(mineCard('goldMine', true, 30, { ...ready, keepLevel: keep - 1 })).toMatchObject({
-      actionLabel: `Upgrade at Keep Lv. ${keep}`,
+      actionLabel: `Upgrade at Keep Lv ${keep}`,
       upgradeTo: null,
     });
   });
