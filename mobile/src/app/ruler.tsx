@@ -39,6 +39,7 @@ import { HERO_ART } from '@/components/hero-art';
 import { HeroPicker } from '@/components/hero-picker';
 import { Welcome } from '@/components/welcome';
 import { FONT, RADIUS, UI } from '@/components/theme';
+import { BackButton, ErrorNote } from '@/components/ui';
 import { unlockArt } from '@/components/unlock-art';
 import { useDeeds } from '@/hooks/use-deeds';
 import { useKingdom } from '@/hooks/use-kingdom';
@@ -119,21 +120,12 @@ export default function RulerScreen() {
     };
   }, []);
 
-  const back = (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Back"
-      onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-      hitSlop={8}
-      style={({ pressed }) => [styles.back, { top: insets.top + 8 }, pressed && styles.pressed]}>
-      <Text style={styles.backText}>‹</Text>
-    </Pressable>
-  );
+  const back = <BackButton onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />;
 
   if (!state) {
     return (
       <SafeAreaView style={styles.screen}>
-        <View style={styles.center}>{error ? <Text style={styles.error}>{error}</Text> : <ActivityIndicator color="#fff" />}</View>
+        <View style={styles.center}>{error ? <ErrorNote>{error}</ErrorNote> : <ActivityIndicator color={UI.cream} />}</View>
         {back}
       </SafeAreaView>
     );
@@ -183,7 +175,7 @@ export default function RulerScreen() {
               <View style={styles.badgeRow} accessible accessibilityLabel={`Ruler level ${state.rulerLevel}`}>
                 <Image source={ICONS.laurel} style={[styles.laurel, styles.mirrored]} />
                 <View style={styles.shield}>
-                  <Image source={ICONS.shield} style={StyleSheet.absoluteFill} />
+                  <Image source={ICONS.shield} style={styles.shieldArt} />
                   <Text style={styles.shieldLv}>Lv</Text>
                   <Text style={styles.shieldLevel}>{state.rulerLevel}</Text>
                 </View>
@@ -343,7 +335,6 @@ export default function RulerScreen() {
             <Stat icon={ICONS.map} label="Territory" value={areaM2 === null ? '–' : area(areaM2)} />
           </View>
         </View>
-
 
         {unlocks.length > 0 && (
           <View style={styles.card}>
@@ -585,22 +576,8 @@ function Stat({ icon, label, value }: { icon: ImageSourcePropType; label: string
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: UI.night },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
-  error: { color: '#fff', backgroundColor: UI.ember, borderRadius: 8, padding: 10 },
   pressed: { opacity: 0.7 },
   flex: { flex: 1 },
-  back: {
-    position: 'absolute',
-    left: 12,
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: UI.panel,
-    borderWidth: 1.5,
-    borderColor: UI.goldLine,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  backText: { color: UI.cream, fontSize: 28, fontWeight: '600', marginTop: -3, marginLeft: -2 },
 
   fade: { position: 'absolute', left: 0, right: 0, backgroundColor: UI.night },
   /** Where the name and level sit: the header below the status bar, the box at its foot. */
@@ -617,6 +594,8 @@ const styles = StyleSheet.create({
   laurel: { width: 20, height: 30, marginBottom: 2 },
   mirrored: { transform: [{ scaleX: -1 }] },
   shield: { width: 42, height: 49, alignItems: 'center', paddingTop: 5 },
+  // Bundled images need explicit sizes: a bare fill keeps the picture's own.
+  shieldArt: { position: 'absolute', left: 0, top: 0, width: 42, height: 49 },
   shieldLv: { color: CREAM, fontSize: 12, fontWeight: '700', lineHeight: 14 },
   shieldLevel: { color: CREAM, fontSize: 18, fontWeight: '800', lineHeight: 21, fontVariant: ['tabular-nums'] },
   name: {
@@ -747,7 +726,7 @@ const styles = StyleSheet.create({
   verdict: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: RADIUS.pill, borderWidth: 1.5 },
   verdictGood: { backgroundColor: 'rgba(140,224,138,0.16)', borderColor: UI.good },
   verdictBad: { backgroundColor: 'rgba(217,87,59,0.85)', borderColor: UI.bad },
-  verdictText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
+  verdictText: { color: CREAM, fontSize: 12, fontWeight: '800' },
   surgeNote: { flex: 1, color: UI.text, fontSize: 12, fontWeight: '600' },
   link: { color: UI.goldText, fontSize: 13, fontWeight: '800' },
 

@@ -5,7 +5,7 @@
 // lib/newsApi.ts picks what to show; the server decides everything that happened.
 
 import { router } from 'expo-router';
-import { Animated, Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Image, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { deedTierName } from '@/lib/deeds';
 import { REWARD_COLORS } from '@/lib/detours';
@@ -16,11 +16,11 @@ import { type NewsChest, type NewsDeeds, type NewsItem, newsKey } from '@/lib/ne
 import { CHEST_HERO, CHEST_HERO_RATIO, CHEST_NAMES } from './cache-card';
 import { Burst, Celebration, LootTiles, type Moment, Rays, Rise } from './celebration';
 import { DeedMedal } from './deed-medal';
-import { LAIR_ART, lairStyles, RuledLine, SectionTitle } from './lair-ui';
+import { Medallion } from './dialog-card';
+import { LAIR_ART, lairStyles, MainButton, NamePlate, PLATE, PopupCard, popupWidth, QuietButton, RuledLine, SectionTitle } from './lair-ui';
 import { mineArt } from './mine-card';
 import { ScoutReportPopup } from './scouts';
 import { FONT, UI } from './theme';
-import { Button, Card, TEXT, Title } from './ui';
 
 export function NewsCard({ item, rulerLevel, onClose }: { item: NewsItem; rulerLevel: number; onClose: () => void }) {
   if (item.kind === 'scout') return <ScoutReportPopup mission={item} onClose={onClose} />;
@@ -33,29 +33,24 @@ function DeedReadyCard({ item, onClose }: { item: NewsDeeds; onClose: () => void
   const n = item.ready.length;
   const names = item.ready.slice(0, 3).map((d) => deedTierName(d.deed, d.tier));
   const more = n - names.length;
+  const width = popupWidth(useWindowDimensions().width);
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <View style={styles.root}>
-        <Pressable style={styles.backdrop} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} />
-        <Card strong style={styles.deedCard}>
-          <View style={styles.deedHead} accessibilityViewIsModal>
-            <DeedMedal deed={item.deed} medal={item.tier} size={64} />
-            <Title size={22} style={styles.deedTitle}>
-              {n === 1 ? 'A Deed is ready to claim' : `${n} Deeds are ready to claim`}
-            </Title>
-            <Text style={[TEXT.body, styles.deedNames]}>{`${names.join(', ')}${more > 0 ? `, and ${more} more` : ''}`}</Text>
-          </View>
-          <Button
-            label="See Deeds"
-            onPress={() => {
-              onClose();
-              router.push('/deeds');
-            }}
-          />
-          <Button label="Later" kind="secondary" onPress={onClose} />
-        </Card>
-      </View>
-    </Modal>
+    <PopupCard onClose={onClose}>
+      <Medallion tone="gold" width={width}>
+        <DeedMedal deed={item.deed} medal={item.tier} size={96} />
+      </Medallion>
+      <NamePlate text={n === 1 ? 'Deed ready' : `${n} Deeds ready`} color={PLATE.gold} />
+      <RuledLine>{`${names.join(', ')}${more > 0 ? `, and ${more} more` : ''}`}</RuledLine>
+      <Text style={lairStyles.blurb}>{n === 1 ? 'You earned it. Its reward waits for you to claim it.' : 'You earned them. Their rewards wait for you to claim them.'}</Text>
+      <MainButton
+        label="See Deeds"
+        onPress={() => {
+          onClose();
+          router.push('/deeds');
+        }}
+      />
+      <QuietButton label="Later" onPress={onClose} />
+    </PopupCard>
   );
 }
 
@@ -65,7 +60,7 @@ const CHEST_LINES: Record<NewsChest['rewardKind'], string> = {
   crystal: 'Cold blue light spills out: crystal, still humming.',
   gem: 'The lid flies open on a glitter of gems!',
 };
-const CHEST_PLATES: Record<NewsChest['rewardKind'], string> = { common: '#1F6A3A', crystal: '#1E5C86', gem: '#7A2A6E' };
+const CHEST_PLATES: Record<NewsChest['rewardKind'], string> = { common: PLATE.won, crystal: '#1E5C86', gem: '#7A2A6E' };
 
 /** A mine captured or a chest opened. */
 function FindCard({ item, rulerLevel, onClose }: { item: Exclude<NewsItem, { kind: 'scout' | 'deed' }>; rulerLevel: number; onClose: () => void }) {
@@ -105,7 +100,7 @@ function FindCard({ item, rulerLevel, onClose }: { item: Exclude<NewsItem, { kin
     <Celebration
       id={newsKey(item)}
       title="Mine captured!"
-      plate="#1F6A3A"
+      plate={PLATE.won}
       chargeMs={320}
       onBurst={() => celebrate('deed')}
       picture={(m) => <MinePicture m={m} art={mine ? mineArt(mine) : null} />}
@@ -214,14 +209,8 @@ const PLATE_OVERLAP = 26;
 const RATTLE = [0, 0, -1.5, 1.5, 0, 0, -2.5, 2.5, -2.5, 2, 0, -3.5, 3.5, -4, 4, -4, 4, 0];
 
 const styles = StyleSheet.create({
-  root: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 },
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: UI.scrim },
   stage: { overflow: 'hidden' },
   abs: { position: 'absolute' },
   daily: { color: UI.cream, fontFamily: FONT.title, fontSize: 17, fontWeight: '800', textAlign: 'center', marginTop: 14, paddingHorizontal: 16 },
   note: { color: UI.muted, fontSize: 13, textAlign: 'center', marginTop: 8, paddingHorizontal: 20 },
-  deedCard: { width: '100%', maxWidth: 340, gap: 10 },
-  deedHead: { alignItems: 'center', gap: 8, marginBottom: 4 },
-  deedTitle: { textAlign: 'center' },
-  deedNames: { textAlign: 'center' },
 });

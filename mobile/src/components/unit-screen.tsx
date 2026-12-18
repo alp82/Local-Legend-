@@ -23,6 +23,7 @@ import { openTier, type Tier, tier2Gain, tier2NeedsText, tierNumeral, troopId, t
 import { garrisonAt, isRecruitable, UNIT_INFO, unitStatus } from '@/lib/units';
 
 import { FONT, UI } from './theme';
+import { BackButton } from './ui';
 import { unitArt } from './unit-art';
 
 const TEMPLATE = {
@@ -258,10 +259,10 @@ export function UnitScreen({
           setMessage(await onRecruit(unit, n, tier));
           setCount(1);
         }}
-        style={({ pressed }) => [at(SLOTS.button), styles.center, styles.buttonRow, { gap: 14 * s }, pressed && styles.pressed]}>
+        style={({ pressed }) => [at(SLOTS.button), styles.center, styles.buttonRow, { gap: 14 * s, paddingHorizontal: 24 * s }, pressed && styles.pressed]}>
         {(!ready || blocked) && <View style={[StyleSheet.absoluteFill, styles.buttonOff, { borderRadius: 18 * s }]} />}
         <Image source={ICONS.coins} style={{ width: 64 * s, height: 64 * s, opacity: ready && !blocked ? 1 : 0.5 }} />
-        <Text style={[styles.buttonText, { fontSize: f(44) }, (!ready || blocked) && styles.buttonTextOff]}>
+        <Text style={[styles.buttonText, { fontSize: f(44) }, (!ready || blocked) && styles.buttonTextOff]} numberOfLines={1} adjustsFontSizeToFit>
           {ready ? `Recruit ${n} · ${formatResources(cost)}` : 'Recruit'}
         </Text>
       </Pressable>
@@ -274,14 +275,7 @@ export function UnitScreen({
         )}
       </View>
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Close"
-        onPress={onClose}
-        hitSlop={8}
-        style={({ pressed }) => [styles.back, { top: insets.top + 6 }, pressed && styles.pressed]}>
-        <Text style={styles.backText}>‹ Back</Text>
-      </Pressable>
+      <BackButton onPress={onClose} />
     </View>
   );
 }
@@ -344,6 +338,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.7 },
   name: {
     color: CREAM,
+    fontFamily: SERIF,
     fontWeight: '800',
     letterSpacing: 0.5,
     textShadowColor: 'rgba(0,0,0,0.6)',
@@ -373,7 +368,9 @@ const styles = StyleSheet.create({
   buttonRow: { flexDirection: 'row' },
   buttonOff: { backgroundColor: UI.panel },
   buttonText: {
-    color: UI.text,
+    flexShrink: 1,
+    color: CREAM,
+    fontFamily: SERIF,
     fontWeight: '800',
     textShadowColor: 'rgba(0,0,0,0.5)',
     textShadowRadius: 2,
@@ -381,16 +378,4 @@ const styles = StyleSheet.create({
   },
   buttonTextOff: { color: UI.muted, textShadowRadius: 0 },
   message: { color: UI.text, textAlign: 'center', fontWeight: '600' },
-  back: {
-    position: 'absolute',
-    left: 12,
-    minHeight: 40,
-    paddingHorizontal: 14,
-    borderRadius: 20,
-    backgroundColor: UI.panel,
-    borderWidth: 1,
-    borderColor: UI.line,
-    justifyContent: 'center',
-  },
-  backText: { color: UI.text, fontSize: 15, fontWeight: '700' },
 });

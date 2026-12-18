@@ -1,10 +1,11 @@
-// The pieces the lair and chest screens share (camp-card.tsx, march-report.tsx, cache-card.tsx),
-// after the concepts in UI Assets/Example - lair card.png, Example - lair victory.png and Example -
-// chest card.png: their art (cut by scripts/cut-lair-art.mjs), the name plate, section titles
-// between gold lines, the close button, and the panel that sets your Attack against the lair's Defense.
+// What every card that opens over a screen is made of, after the concepts in UI Assets/Example -
+// lair card.png, Example - lair victory.png and Example - chest card.png: the card itself in its
+// gold frame, its art (cut by scripts/cut-lair-art.mjs), the name plate, section titles between gold
+// lines, the close button, the big blue button and the quiet one under it, and the panel that sets
+// your Attack against a Defense. A new card starts from PopupCard.
 
 import type { ReactNode } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
 import { FONT, UI } from './theme';
 
@@ -23,10 +24,24 @@ export const VICTORY_HERO_RATIO = 842 / 462;
 
 /** The cards' navy: the art fades into it at its edges. */
 export const LAIR_NAVY = '#0F2236';
-const MAROON = '#6A1E28';
+/** The name plate's color says what a card is about. */
+export const PLATE = {
+  /** A lair, a loss, something that can't be done. */
+  danger: '#6A1E28',
+  /** Places and things: a chest, a mine, a building, the Treasury. */
+  info: '#16365A',
+  /** Won: a mine captured, land reclaimed. */
+  won: '#1F6A3A',
+  /** A Ruler level, a unit's new tier, the app's own questions. */
+  proud: '#1F4E8C',
+  /** Trades, land and deeds. */
+  gold: '#7A5314',
+  /** Spells and the Mist. */
+  magic: '#46308C',
+};
 
-/** The lair's name on a maroon plate with pointed ends, over the bottom of the painting. */
-export function NamePlate({ text, color = MAROON }: { text: string; color?: string }) {
+/** The card's name on a plate with pointed ends (PLATE), over the bottom of its picture. */
+export function NamePlate({ text, color = PLATE.danger }: { text: string; color?: string }) {
   return (
     <View style={styles.plateRow} accessibilityRole="header">
       <View style={[styles.plateEnd, { backgroundColor: color }]} />
@@ -113,18 +128,117 @@ export function Versus({
   );
 }
 
-/** The ✕ in a gold ring at the card's top right, over its painting. */
-export function CloseButton({ onPress }: { onPress: () => void }) {
+/** The ✕ in a gold ring at the card's top right, over its picture; `inline`: smaller, in a panel's first row. */
+export function CloseButton({ onPress, inline, style }: { onPress: () => void; inline?: boolean; style?: ViewStyle }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="Close"
       onPress={onPress}
       hitSlop={8}
-      style={({ pressed }) => [styles.close, pressed && styles.closePressed]}>
-      <Text style={styles.closeText}>✕</Text>
+      style={({ pressed }) => [styles.close, inline && styles.closeInline, style, pressed && styles.closePressed]}>
+      <Text style={[styles.closeText, inline && styles.closeTextInline]}>✕</Text>
     </Pressable>
   );
+}
+
+/** The card's one thing to do: big and blue, with a gold rim. `children` draw behind its words. */
+export function MainButton({
+  label,
+  onPress,
+  disabled,
+  busy,
+  danger,
+  children,
+  accessibilityHint,
+}: {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  /** Waiting for the server: a spinner in the words' place. */
+  busy?: boolean;
+  /** Something that can't be undone: red. */
+  danger?: boolean;
+  children?: ReactNode;
+  accessibilityHint?: string;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{ disabled: !!disabled || !!busy, busy: !!busy }}
+      disabled={disabled || busy}
+      onPress={onPress}
+      style={({ pressed }) => [
+        lairStyles.button,
+        danger && styles.buttonDanger,
+        disabled && lairStyles.buttonOff,
+        pressed && (danger ? styles.buttonDangerPressed : lairStyles.buttonPressed),
+      ]}>
+      {children}
+      {busy ? (
+        <ActivityIndicator color={UI.cream} />
+      ) : (
+        <Text style={[lairStyles.buttonText, disabled && lairStyles.buttonTextOff]} numberOfLines={1} adjustsFontSizeToFit>
+          {label}
+        </Text>
+      )}
+    </Pressable>
+  );
+}
+
+/** The way out under the main button: "Not now", "Later". */
+export function QuietButton({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
+  return (
+    <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.quiet, pressed && styles.quietPressed]}>
+      <Text style={styles.quietText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** How things stand, in a box: gold, or green when it's done. */
+export function StatusBox({ text, good }: { text: string; good?: boolean }) {
+  return (
+    <View style={[styles.status, good && styles.statusGood]}>
+      <Text style={[styles.statusText, good && styles.statusTextGood]}>{text}</Text>
+    </View>
+  );
+}
+
+type PopupProps = {
+  children: ReactNode;
+  onClose: () => void;
+};
+
+/** A card over whatever screen is open, in its own modal: the gold frame and the ✕, and it scrolls on a short phone. */
+export function PopupCard(props: PopupProps) {
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={props.onClose} statusBarTranslucent>
+      <PopupCardView {...props} />
+    </Modal>
+  );
+}
+
+/** PopupCard as a plain view, for over a screen that is a modal itself. */
+export function PopupCardView({ children, onClose }: PopupProps) {
+  return (
+    <View style={styles.popupRoot}>
+      <Pressable style={styles.popupScrim} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} />
+      <View style={[lairStyles.card, styles.popup]} accessibilityViewIsModal>
+        <ScrollView bounces={false} showsVerticalScrollIndicator={false} contentContainerStyle={styles.popupScroll}>
+          {children}
+        </ScrollView>
+        <CardFrame />
+        <CloseButton onPress={onClose} />
+      </View>
+    </View>
+  );
+}
+
+/** The width inside PopupCard's border, for the picture at its top. */
+export function popupWidth(screenWidth: number): number {
+  return Math.min(screenWidth - 2 * POPUP_MARGIN, POPUP_MAX) - 2 * POPUP_BORDER;
 }
 
 /** The card's frame: a thin gold line inside its gold border, and a diamond in each corner. */
@@ -140,6 +254,9 @@ export function CardFrame() {
 }
 
 export const LAIR_RADIUS = 22;
+const POPUP_MAX = 400;
+const POPUP_MARGIN = 14;
+const POPUP_BORDER = 2;
 const INSET = 5;
 const CORNERS = {
   tl: { left: INSET - 4, top: INSET - 4 },
@@ -152,9 +269,9 @@ export const lairStyles = StyleSheet.create({
   /** The card itself: navy with a gold border. */
   card: {
     width: '100%',
-    maxWidth: 400,
+    maxWidth: POPUP_MAX,
     borderRadius: LAIR_RADIUS,
-    borderWidth: 2,
+    borderWidth: POPUP_BORDER,
     borderColor: UI.goldLine,
     backgroundColor: LAIR_NAVY,
     overflow: 'hidden',
@@ -175,9 +292,10 @@ export const lairStyles = StyleSheet.create({
     marginTop: 16,
     marginHorizontal: 16,
     minHeight: 56,
+    paddingHorizontal: 14,
     borderRadius: 28,
     borderWidth: 2,
-    borderColor: '#E8C46A',
+    borderColor: UI.goldText,
     backgroundColor: UI.action,
     alignItems: 'center',
     justifyContent: 'center',
@@ -192,6 +310,11 @@ export const lairStyles = StyleSheet.create({
   buttonPressed: { backgroundColor: UI.actionPressed },
   buttonText: { color: UI.cream, fontFamily: FONT.title, fontSize: 22, fontWeight: '800' },
   buttonTextOff: { color: UI.muted },
+  /** What a battle would bring, under the two sides in Versus. */
+  outcome: { fontFamily: FONT.title, fontSize: 15, fontStyle: 'italic', fontWeight: '700', textAlign: 'center', marginTop: 8, paddingHorizontal: 8 },
+  /** Small print above the button, and what went wrong below it. */
+  tip: { color: UI.muted, fontSize: 13, lineHeight: 18, textAlign: 'center', marginTop: 10, paddingHorizontal: 20 },
+  message: { color: UI.bad, fontSize: 14, fontWeight: '700', textAlign: 'center', marginTop: 10, paddingHorizontal: 18 },
 });
 
 const styles = StyleSheet.create({
@@ -205,7 +328,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     borderTopWidth: 2,
     borderBottomWidth: 2,
-    borderColor: '#E8C46A',
+    borderColor: UI.goldText,
   },
   // The pointed ends: squares turned on their corners, tucked under the plate.
   plateEnd: {
@@ -213,7 +336,7 @@ const styles = StyleSheet.create({
     height: 37,
     marginHorizontal: -18,
     borderWidth: 2,
-    borderColor: '#E8C46A',
+    borderColor: UI.goldText,
     transform: [{ rotate: '45deg' }],
     zIndex: -1,
   },
@@ -274,12 +397,35 @@ const styles = StyleSheet.create({
     height: 40,
     borderRadius: 20,
     borderWidth: 2,
-    borderColor: '#E8C46A',
+    borderColor: UI.goldText,
     backgroundColor: 'rgba(15,34,54,0.82)',
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 2,
   },
+  closeInline: { position: 'relative', top: 0, right: 0, width: 32, height: 32, borderRadius: 16, borderWidth: 1.5 },
   closePressed: { opacity: 0.75, transform: [{ scale: 0.94 }] },
   closeText: { color: UI.cream, fontSize: 18, fontWeight: '800', marginTop: -1 },
+  closeTextInline: { fontSize: 14 },
+  buttonDanger: { backgroundColor: UI.ember },
+  buttonDangerPressed: { opacity: 0.8 },
+  quiet: { alignSelf: 'center', marginTop: 6, minHeight: 44, paddingHorizontal: 24, justifyContent: 'center' },
+  quietPressed: { opacity: 0.6 },
+  quietText: { color: UI.muted, fontFamily: FONT.title, fontSize: 17, fontWeight: '700' },
+  status: {
+    marginTop: 16,
+    marginHorizontal: 16,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: 'rgba(232,178,58,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(232,178,58,0.45)',
+  },
+  statusGood: { backgroundColor: 'rgba(140,224,138,0.12)', borderColor: 'rgba(140,224,138,0.5)' },
+  statusText: { color: UI.text, fontSize: 14, fontWeight: '700', textAlign: 'center' },
+  statusTextGood: { color: UI.good },
+  popupRoot: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', padding: POPUP_MARGIN },
+  popupScrim: { ...StyleSheet.absoluteFill, backgroundColor: UI.scrim },
+  popup: { maxHeight: '94%' },
+  popupScroll: { paddingBottom: 18 },
 });

@@ -2,16 +2,11 @@ import { useNavigation } from 'expo-router';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { AppState } from 'react-native';
 
+import { errorText } from '@/lib/errors';
 import { fetchKingdom, type BuildResult, type KingdomState, type RecruitResult } from '@/lib/kingdomApi';
 import { supabaseConfigError } from '@/lib/supabase';
 
 import { rememberBuildingLevels } from './use-building-levels';
-
-function message(error: unknown) {
-  if (error instanceof Error) return error.message;
-  if (typeof error === 'object' && error && 'message' in error) return String((error as { message: unknown }).message);
-  return String(error);
-}
 
 /**
  * The player's economy and kingdom, loaded on mount, when the screen comes into view, and
@@ -31,7 +26,7 @@ export function useKingdom() {
         rememberBuildingLevels(k.kingdom.buildings);
         setError(null);
       },
-      (e) => setError(message(e)),
+      (e) => setError(errorText(e)),
     );
   }
 
@@ -45,7 +40,7 @@ export function useKingdom() {
       setError(null);
       return r;
     } catch (e) {
-      setError(message(e));
+      setError(errorText(e));
       return null;
     } finally {
       setBusy(false);

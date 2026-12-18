@@ -4,14 +4,9 @@ import { AppState } from 'react-native';
 
 import type { DeedState } from '@/lib/deeds';
 import { claimDeed, type ClaimDeedResult, fetchDeeds } from '@/lib/deedsApi';
+import { errorText } from '@/lib/errors';
 import type { DeedId, DeedTierId } from '@/lib/rules.generated';
 import { supabaseConfigError } from '@/lib/supabase';
-
-function message(error: unknown) {
-  if (error instanceof Error) return error.message;
-  if (typeof error === 'object' && error && 'message' in error) return String((error as { message: unknown }).message);
-  return String(error);
-}
 
 /**
  * The player's deeds, loaded on mount, when the screen comes back into view (a claim on the
@@ -32,7 +27,7 @@ export function useDeeds() {
         setDeeds(d);
         setError(null);
       },
-      (e) => setError(message(e)),
+      (e) => setError(errorText(e)),
     );
   }
 
@@ -45,7 +40,7 @@ export function useDeeds() {
       setError(null);
       return r;
     } catch (e) {
-      setError(message(e));
+      setError(errorText(e));
       return null;
     } finally {
       setClaiming(null);

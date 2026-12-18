@@ -4,12 +4,13 @@
 // Also opened from the Ruler screen ("How to play"), with a close button.
 
 import { useRef, useState } from 'react';
-import { Image, type ImageSourcePropType, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, type ImageSourcePropType, ScrollView, type ScrollViewInstance, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MONSTER_ART } from './camp-card';
-import { FONT, RADIUS, UI } from './theme';
-import { Button } from './ui';
+import { CloseButton, MainButton } from './lair-ui';
+import { RADIUS, UI } from './theme';
+import { SkipButton, TEXT, Title } from './ui';
 
 const WALKER = require('@/assets/heroes/pathfinder-banner.jpg');
 const TOWN = require('@/assets/kingdom/scene.jpg');
@@ -92,22 +93,7 @@ export function Welcome({ onDone, onClose, last = 'Choose your hero' }: { onDone
   }
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top + 8, paddingBottom: Math.max(insets.bottom, 16) }]}>
-      <View style={styles.topRow}>
-        {onClose ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={10} style={styles.topButton}>
-            <Text style={styles.topText}>✕</Text>
-          </Pressable>
-        ) : (
-          <View />
-        )}
-        {page < PAGES.length - 1 && (
-          <Pressable accessibilityRole="button" onPress={() => go(PAGES.length)} hitSlop={10} style={styles.topButton}>
-            <Text style={styles.topText}>Skip</Text>
-          </Pressable>
-        )}
-      </View>
-
+    <View style={[styles.screen, { paddingTop: insets.top + TOP_H, paddingBottom: Math.max(insets.bottom, 16) }]}>
       <ScrollView
         ref={scroll}
         horizontal
@@ -121,10 +107,10 @@ export function Welcome({ onDone, onClose, last = 'Choose your hero' }: { onDone
             <View style={styles.frame}>
               <Art page={i} width={artW} height={artH} />
             </View>
-            <Text style={styles.kicker}>{p.kicker}</Text>
-            <Text style={styles.title} accessibilityRole="header">
+            <Text style={[TEXT.label, styles.kicker]}>{p.kicker}</Text>
+            <Title size={26} style={styles.title}>
               {p.title}
-            </Text>
+            </Title>
             <Text style={styles.text}>{p.text}</Text>
             <View style={styles.points}>
               {p.points.map((pt) => (
@@ -144,24 +130,33 @@ export function Welcome({ onDone, onClose, last = 'Choose your hero' }: { onDone
             <View key={p.kicker} style={[styles.dot, i === page && styles.dotOn]} />
           ))}
         </View>
-        <Button label={page === PAGES.length - 1 ? last : 'Next'} onPress={() => go(page + 1)} style={styles.button} />
+        {/* Its own margins come off: the page has them. */}
+        <View style={styles.go}>
+          <MainButton label={page === PAGES.length - 1 ? last : 'Next'} onPress={() => go(page + 1)} />
+        </View>
       </View>
+
+      {onClose ? (
+        <CloseButton onPress={onClose} style={{ top: insets.top + 8 }} />
+      ) : (
+        page < PAGES.length - 1 && <SkipButton onPress={() => go(PAGES.length)} />
+      )}
     </View>
   );
 }
 
+/** The room above the pages for Skip, or the ✕. */
+const TOP_H = 52;
+
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: UI.night },
-  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, minHeight: 32 },
-  topButton: { paddingVertical: 4, paddingHorizontal: 6 },
-  topText: { color: UI.muted, fontSize: 16, fontWeight: '700' },
   pager: { flex: 1 },
   page: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12, alignItems: 'center' },
-  frame: { borderRadius: RADIUS.card + 2, borderWidth: 2, borderColor: UI.goldLine, overflow: 'hidden', backgroundColor: UI.well },
+  frame: { borderRadius: RADIUS.card, borderWidth: 1.5, borderColor: UI.goldLine, overflow: 'hidden', backgroundColor: UI.well },
   faces: { flex: 1, flexDirection: 'row', justifyContent: 'space-evenly', alignItems: 'center' },
   face: { borderWidth: 2, borderColor: UI.line },
-  kicker: { color: UI.goldText, fontSize: 12, fontWeight: '800', letterSpacing: 2, marginTop: 18 },
-  title: { color: UI.cream, fontFamily: FONT.title, fontSize: 26, fontWeight: '700', textAlign: 'center', marginTop: 6 },
+  kicker: { marginTop: 18 },
+  title: { textAlign: 'center', marginTop: 6 },
   text: { color: UI.text, fontSize: 16, lineHeight: 22, textAlign: 'center', marginTop: 8 },
   points: { alignSelf: 'stretch', gap: 10, marginTop: 16 },
   point: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: UI.ink, borderRadius: RADIUS.box, borderWidth: 1, borderColor: UI.lineSoft, padding: 10 },
@@ -171,5 +166,5 @@ const styles = StyleSheet.create({
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: UI.faint },
   dotOn: { width: 22, backgroundColor: UI.gold },
-  button: { alignSelf: 'stretch' },
+  go: { marginTop: -16, marginHorizontal: -16 },
 });

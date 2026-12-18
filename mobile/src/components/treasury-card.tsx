@@ -12,11 +12,10 @@ import { fetchRulerStats } from '@/lib/rulerApi';
 import type { Resources } from '@/lib/rules.generated';
 
 import { RESOURCES } from './game-hud';
-import { CardFrame, CloseButton, lairStyles, NamePlate, SectionTitle } from './lair-ui';
+import { CardFrame, CloseButton, lairStyles, NamePlate, PLATE, SectionTitle } from './lair-ui';
 import { FONT, UI } from './theme';
 
 const fmt = new Intl.NumberFormat('en-US');
-const NAVY_PLATE = '#16365A';
 
 /** Where each resource comes from, in a few words. */
 const SOURCES: Record<keyof Resources, string> = {
@@ -53,7 +52,7 @@ export function TreasuryCard({ resources, focus, onClose }: { resources: Resourc
         <Pressable style={styles.backdrop} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} />
         <View style={[lairStyles.card, styles.card]} accessibilityViewIsModal>
           <View style={styles.top} />
-          <NamePlate text="Treasury" color={NAVY_PLATE} />
+          <NamePlate text="Treasury" color={PLATE.info} />
           <CloseButton onPress={onClose} />
 
           <View style={styles.head}>
@@ -79,9 +78,12 @@ export function TreasuryCard({ resources, focus, onClose }: { resources: Resourc
                     {full && <Text style={styles.full}>FULL</Text>}
                   </View>
                   {cap ? (
-                    <View style={styles.track}>
-                      <View style={[styles.fill, full && styles.fillFull, { width: `${Math.round(Math.min(1, have / cap) * 100)}%` }]} />
-                    </View>
+                    <>
+                      <View style={styles.track}>
+                        <View style={[styles.fill, full && styles.fillFull, { width: `${Math.round(Math.min(1, have / cap) * 100)}%` }]} />
+                      </View>
+                      <Text style={styles.source} numberOfLines={1}>{`Holds ${fmt.format(cap)}`}</Text>
+                    </>
                   ) : (
                     <Text style={styles.source} numberOfLines={2}>
                       {SOURCES[r.key]}
@@ -90,7 +92,6 @@ export function TreasuryCard({ resources, focus, onClose }: { resources: Resourc
                 </View>
                 <Text style={[styles.amount, styles.colAmount]} numberOfLines={1} adjustsFontSizeToFit>
                   {fmt.format(have)}
-                  {cap ? <Text style={styles.cap}>{` / ${fmt.format(cap)}`}</Text> : null}
                 </Text>
                 <View style={styles.colIncome}>
                   {!loaded ? (
@@ -108,11 +109,11 @@ export function TreasuryCard({ resources, focus, onClose }: { resources: Resourc
           })}
 
           <SectionTitle text="HOW IT FILLS" />
-          <Text style={styles.note}>
+          <Text style={lairStyles.tip}>
             A day: the Keep’s tax and your mines. Gold, wood and stone stop at what the Treasury holds; build it higher to hold more. Crystal and gems
             come from walking and are never capped.
           </Text>
-          {failed && <Text style={styles.error}>Couldn’t load the Treasury’s limits right now.</Text>}
+          {failed && <Text style={lairStyles.message}>Couldn’t load the Treasury’s limits right now.</Text>}
           <CardFrame />
         </View>
       </View>
@@ -122,14 +123,14 @@ export function TreasuryCard({ resources, focus, onClose }: { resources: Resourc
 
 const styles = StyleSheet.create({
   root: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 14 },
-  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(2,7,16,0.72)' },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: UI.scrim },
   card: { paddingBottom: 20 },
   // Room above the plate, where the lair cards have their painting.
-  top: { height: 46 },
+  top: { height: 62 },
   flex: { flex: 1 },
   head: { flexDirection: 'row', alignItems: 'center', marginTop: 14, paddingHorizontal: 18 },
   colHead: { color: UI.muted, fontSize: 11, fontWeight: '800', letterSpacing: 0.5 },
-  colAmount: { width: 92, textAlign: 'right' },
+  colAmount: { width: 72, textAlign: 'right' },
   colIncome: { width: 54, alignItems: 'center', textAlign: 'center', marginLeft: 8 },
   row: {
     flexDirection: 'row',
@@ -144,20 +145,17 @@ const styles = StyleSheet.create({
     borderColor: UI.lineSoft,
     backgroundColor: 'rgba(6,18,34,0.6)',
   },
-  rowFocus: { borderColor: '#E8C46A', backgroundColor: 'rgba(232,178,58,0.12)' },
+  rowFocus: { borderColor: UI.goldText, backgroundColor: 'rgba(232,178,58,0.12)' },
   icon: { width: 30, height: 30 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   name: { color: UI.cream, fontFamily: FONT.title, fontSize: 15, fontWeight: '700' },
-  full: { color: UI.ink, backgroundColor: UI.gold, fontSize: 9, fontWeight: '900', letterSpacing: 0.8, paddingHorizontal: 5, borderRadius: 4, overflow: 'hidden' },
+  full: { color: UI.ink, backgroundColor: UI.gold, fontSize: 9, fontWeight: '800', letterSpacing: 0.8, paddingHorizontal: 5, borderRadius: 4, overflow: 'hidden' },
   source: { color: UI.muted, fontSize: 11, marginTop: 2 },
   track: { height: 7, marginTop: 5, borderRadius: 4, borderWidth: 1, borderColor: UI.line, backgroundColor: UI.well, overflow: 'hidden' },
   fill: { height: '100%', minWidth: 3, backgroundColor: UI.gold },
   fillFull: { backgroundColor: UI.ember },
-  amount: { color: UI.cream, fontSize: 15, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  cap: { color: UI.muted, fontSize: 12, fontWeight: '600' },
+  amount: { color: UI.cream, fontFamily: FONT.title, fontSize: 17, fontWeight: '800', fontVariant: ['tabular-nums'] },
   incomePill: { minWidth: 46, paddingHorizontal: 6, paddingVertical: 3, borderRadius: 10, backgroundColor: 'rgba(140,224,138,0.16)', borderWidth: 1, borderColor: 'rgba(140,224,138,0.5)' },
   incomeText: { color: UI.good, fontSize: 12, fontWeight: '800', textAlign: 'center', fontVariant: ['tabular-nums'] },
   noIncome: { color: UI.faint, fontSize: 14, fontWeight: '700' },
-  note: { color: UI.text, fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 8, paddingHorizontal: 22 },
-  error: { color: UI.bad, fontSize: 12, textAlign: 'center', marginTop: 8 },
 });

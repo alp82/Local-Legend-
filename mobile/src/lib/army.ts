@@ -175,7 +175,7 @@ export function marchPhase(march: March, now: number): MarchPhase {
   return { status: 'returning', along: Math.max(0, 1 - (now - t1) / Math.max(1, t2 - t1)), until: march.returnAt };
 }
 
-/** "12 Pikemen II and 5 Archers". */
+/** "12 Shieldwardens and 5 Archers". */
 export function unitsText(units: Units): string {
   const parts = (Object.keys(units) as TroopId[])
     .filter((u) => (units[u] ?? 0) > 0)

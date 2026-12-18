@@ -13,6 +13,7 @@ import { rules, type UnitId } from '@/lib/rules.generated';
 import { TIER2_NAMES } from '@/lib/troops';
 import { garrisonOf, unitPlural } from '@/lib/units';
 
+import { CardFrame, lairStyles, MainButton, NamePlate, PLATE, RuledLine } from './lair-ui';
 import { FONT, UI } from './theme';
 import { unitArt } from './unit-art';
 
@@ -31,7 +32,7 @@ function useValue(start = 0) {
 
 export function TierUpCard({ unit, kingdom, onClose }: { unit: UnitId; kingdom: Kingdom; onClose: () => void }) {
   const { width, height } = useWindowDimensions();
-  const cardW = Math.min(width - 28, 380);
+  const cardW = Math.min(width - 28, 400);
   const portraitW = Math.min(cardW * 0.52, 190);
   const u = rules.units[unit];
   const building = rules.buildings[u.building].name;
@@ -97,17 +98,16 @@ export function TierUpCard({ unit, kingdom, onClose }: { unit: UnitId; kingdom: 
         <Animated.View
           accessibilityViewIsModal
           style={[
-            styles.card,
+            lairStyles.card,
             {
               width: cardW,
+              paddingBottom: 18,
               maxHeight: height - 40,
               opacity: card,
               transform: [{ scale: card.interpolate({ inputRange: [0, 1], outputRange: [0.82, 1] }) }],
             },
           ]}>
-          <Text style={styles.kicker}>{`${building.toUpperCase()} · TIER II`}</Text>
-
-          <View style={[styles.stage, { height: portraitW * 1.3 + 12 }]}>
+          <View style={[styles.stage, { height: portraitW * 1.3 + 52 }]}>
             <Animated.Image
               source={ART.rays}
               style={{
@@ -132,27 +132,22 @@ export function TierUpCard({ unit, kingdom, onClose }: { unit: UnitId; kingdom: 
             </Animated.View>
           </View>
 
-          <Animated.View style={[styles.words, rise]}>
-            <Text style={styles.title} accessibilityRole="header">
-              {`Your ${unitPlural(unit)} are now ${name.many}!`}
-            </Text>
+          <NamePlate text={`${name.many}!`} color={PLATE.proud} />
+          <Animated.View style={rise}>
+            <RuledLine>{`Your ${unitPlural(unit)}, at Tier II`}</RuledLine>
             <View style={styles.stats} accessible accessibilityLabel={`Attack ${u.attack} to ${u.tier2.attack}, Defense ${u.defense} to ${u.tier2.defense}`}>
               <StatJump icon={ART.swords} label="Attack" from={u.attack} to={u.tier2.attack} />
               <StatJump icon={ART.shield} label="Defense" from={u.defense} to={u.tier2.defense} />
             </View>
-            <Text style={styles.body}>
+            <Text style={lairStyles.blurb}>
               {owned > 0
-                ? `All ${fmt.format(owned)} of them trained up for free, and new recruits arrive as ${name.many}.`
-                : `New recruits arrive as ${name.many}, at ${fmt.format(u.tier2.cost.gold)} gold each.`}
+                ? `The ${building} made it so. All ${fmt.format(owned)} of them trained up for free, and new recruits arrive as ${name.many}.`
+                : `The ${building} made it so. New recruits arrive as ${name.many}, at ${fmt.format(u.tier2.cost.gold)} gold each.`}
             </Text>
           </Animated.View>
 
-          <Pressable
-            accessibilityRole="button"
-            onPress={onClose}
-            style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}>
-            <Text style={styles.buttonText}>Splendid</Text>
-          </Pressable>
+          <MainButton label="Splendid" onPress={onClose} />
+          <CardFrame />
         </Animated.View>
       </View>
     </Modal>
@@ -177,20 +172,9 @@ function StatJump({ icon, label, from, to }: { icon: ImageSourcePropType; label:
 
 const styles = StyleSheet.create({
   root: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(2,7,16,0.8)' },
-  card: {
-    borderRadius: 22,
-    borderWidth: 2,
-    borderColor: UI.goldLine,
-    backgroundColor: UI.night,
-    paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 20,
-    alignItems: 'center',
-    overflow: 'hidden',
-  },
-  kicker: { color: UI.goldText, fontSize: 13, fontWeight: '800', letterSpacing: 2 },
-  stage: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', marginTop: 8 },
+  scrim: { ...StyleSheet.absoluteFill, backgroundColor: UI.scrim },
+  // Room under the portrait for the name plate, which reaches up over it.
+  stage: { alignItems: 'center', justifyContent: 'center', paddingBottom: 18, overflow: 'hidden' },
   frame: {
     borderRadius: 14,
     borderWidth: 3,
@@ -213,27 +197,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   shieldText: { color: UI.goldText, fontFamily: FONT.title, fontSize: 20, fontWeight: '700' },
-  words: { alignSelf: 'stretch', alignItems: 'center' },
-  title: { color: UI.cream, fontFamily: FONT.title, fontSize: 24, fontWeight: '800', textAlign: 'center', marginTop: 12 },
-  stats: { flexDirection: 'row', gap: 22, marginTop: 14 },
-  stat: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  statIcon: { width: 30, height: 30 },
-  statLabel: { color: UI.goldText, fontSize: 11, fontWeight: '800', letterSpacing: 0.6 },
-  statValue: { color: UI.cream, fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  statFrom: { color: UI.muted, fontSize: 18, fontWeight: '700' },
-  statGain: { color: UI.good, fontSize: 15, fontWeight: '800' },
-  body: { color: UI.text, fontSize: 15, lineHeight: 21, textAlign: 'center', marginTop: 14 },
-  button: {
-    alignSelf: 'stretch',
-    marginTop: 18,
-    height: 54,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderColor: UI.goldText,
-    backgroundColor: UI.action,
+  stats: { flexDirection: 'row', justifyContent: 'center', gap: 10, marginTop: 14, marginBottom: 4, paddingHorizontal: 14 },
+  stat: {
+    flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 8,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: UI.goldLine,
+    backgroundColor: 'rgba(6,18,34,0.7)',
   },
-  buttonPressed: { backgroundColor: UI.actionPressed },
-  buttonText: { color: UI.cream, fontFamily: FONT.title, fontSize: 22, fontWeight: '800' },
+  statIcon: { width: 30, height: 30 },
+  statLabel: { color: UI.goldText, fontSize: 11, fontWeight: '800', letterSpacing: 0.6 },
+  statValue: { color: UI.cream, fontFamily: FONT.title, fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  statFrom: { color: UI.muted, fontSize: 18, fontWeight: '700' },
+  statGain: { color: UI.good, fontSize: 15, fontWeight: '800' },
 });

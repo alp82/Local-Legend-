@@ -69,7 +69,7 @@ export type MineCardInfo = {
   /** The level the Upgrade button builds, or null when it can't. */
   upgradeTo: number | null;
   levelLine: string;
-  /** "+3 stone a day · Lv. 2: +5", or "Once yours: +3 stone a day". */
+  /** "+3 stone a day · Lv 2: +5", or "Once yours: +3 stone a day". */
   yieldsLine: string;
   /** The button's label. */
   actionLabel: string;
@@ -105,10 +105,10 @@ export function mineCard(id: MineId, owned: boolean, rulerLevel: number, state: 
       hint: `Walk around it to make its land yours. Then it makes ${mine.levels[0].outputPerDay} ${mine.produces} every day.`,
     };
   }
-  const yieldsLine = `+${current.outputPerDay} ${mine.produces} a day${next ? ` · Lv. ${level + 1}: +${next.outputPerDay}` : ''}`;
+  const yieldsLine = `+${current.outputPerDay} ${mine.produces} a day${next ? ` · Lv ${level + 1}: +${next.outputPerDay}` : ''}`;
   const pays = 'It pays into your treasury every day, from the day after you captured it.';
   if (!next) {
-    return { ...base, outputPerDay: current.outputPerDay, upgradeTo: null, levelLine: `Yours · Lv. ${level} · Max`, yieldsLine, actionLabel: 'At its top level', hint: pays };
+    return { ...base, outputPerDay: current.outputPerDay, upgradeTo: null, levelLine: `Yours · Lv ${level} · Max`, yieldsLine, actionLabel: 'At its top level', hint: pays };
   }
   const cost = heroCost(next.cost, state.hero);
   const withNext = { ...base, outputPerDay: current.outputPerDay, cost, xp: next.constructionXp, yieldsLine };
@@ -117,18 +117,18 @@ export function mineCard(id: MineId, owned: boolean, rulerLevel: number, state: 
     return {
       ...withNext,
       upgradeTo: null,
-      levelLine: `Yours · Lv. ${level} · Lv. ${level + 1} at Ruler Lv. ${ruler}`,
-      actionLabel: `Upgrade at Ruler Lv. ${ruler}`,
+      levelLine: `Yours · Lv ${level} · Lv ${level + 1} at Ruler Lv ${ruler}`,
+      actionLabel: `Upgrade at Ruler Lv ${ruler}`,
       hint: `${pays} Level ${level + 1} needs Ruler level ${ruler}; you're level ${rulerLevel}.`,
     };
   }
-  const levelLine = `Yours · Lv. ${level} → Lv. ${level + 1}`;
+  const levelLine = `Yours · Lv ${level} → Lv ${level + 1}`;
   if (next.requiredKeepLevel !== null && state.keepLevel < next.requiredKeepLevel) {
     return {
       ...withNext,
       upgradeTo: null,
       levelLine,
-      actionLabel: `Upgrade at Keep Lv. ${next.requiredKeepLevel}`,
+      actionLabel: `Upgrade at Keep Lv ${next.requiredKeepLevel}`,
       hint: `${pays} Level ${level + 1} needs Keep level ${next.requiredKeepLevel}.`,
     };
   }
@@ -143,7 +143,7 @@ export function mineCard(id: MineId, owned: boolean, rulerLevel: number, state: 
     ...withNext,
     upgradeTo: level + 1,
     levelLine,
-    actionLabel: `Upgrade to Lv. ${level + 1}`,
+    actionLabel: `Upgrade to Lv ${level + 1}`,
     hint: `${pays} Upgrading uses one of today's constructions.`,
   };
 }

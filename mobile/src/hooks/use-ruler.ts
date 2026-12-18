@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
+import { errorText } from '@/lib/errors';
 import type { HeroId } from '@/lib/heroes';
 import { fetchRuler, type Ruler, setRuler, type SetRulerResult } from '@/lib/rulerApi';
 import { supabaseConfigError } from '@/lib/supabase';
@@ -27,19 +28,13 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
-function message(error: unknown) {
-  if (error instanceof Error) return error.message;
-  if (typeof error === 'object' && error && 'message' in error) return String((error as { message: unknown }).message);
-  return String(error);
-}
-
 /** Loads the Ruler from the server; calls made while one is loading share it. */
 export function loadRuler(): Promise<void> {
   if (supabaseConfigError) return Promise.resolve();
   loading ??= fetchRuler()
     .then(
       (ruler) => publish({ ruler, error: null }),
-      (e) => publish({ error: message(e) }),
+      (e) => publish({ error: errorText(e) }),
     )
     .finally(() => {
       loading = null;

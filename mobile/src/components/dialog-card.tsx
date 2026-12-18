@@ -7,10 +7,9 @@
 // On iOS a modal opens over another only from inside it: from a building's screen, render this in
 // the screen's `overlay`.
 
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import {
   AccessibilityInfo,
-  ActivityIndicator,
   Animated,
   Easing,
   Image,
@@ -24,14 +23,16 @@ import {
   View,
 } from 'react-native';
 
+import { errorText } from '@/lib/errors';
 import { tap } from '@/lib/feedback';
 import { RESOURCE_IDS } from '@/lib/kingdom';
-import type { Resources } from '@/lib/rules.generated';
+import type { ResourceId, Resources } from '@/lib/rules.generated';
 
-import { LOOT } from './cache-card';
 import { SHINE } from './celebration';
-import { CardFrame, CloseButton, lairStyles, NamePlate, SectionTitle } from './lair-ui';
+import { CardFrame, CloseButton, lairStyles, MainButton, NamePlate, PLATE, QuietButton, SectionTitle } from './lair-ui';
+import { LOOT } from './loot-art';
 import { FONT, UI } from './theme';
+import { TEXT } from './ui';
 
 export type DialogTone = 'magic' | 'gold' | 'calm' | 'bad';
 
@@ -39,13 +40,14 @@ export type Dialog = {
   tone: DialogTone;
   /** Where it belongs, in small capitals: "Mage Guild". */
   kicker?: string;
-  /** The medallion: an emoji, or a picture. */
-  glyph?: string;
+  /** The medallion: a picture, a resource's picture, or an emoji when there's no painting yet. */
   icon?: ImageSourcePropType;
+  resource?: ResourceId;
+  glyph?: string;
   title: string;
   body?: string;
   /** A list, such as tomorrow's detours. */
-  lines?: { glyph?: string; title: string; note?: string }[];
+  lines?: { resource?: ResourceId; title: string; note?: string }[];
   /** What it takes, against what the player has, and what it gives. */
   cost?: Partial<Resources>;
   balances?: Resources;
@@ -65,10 +67,10 @@ export type Dialog = {
 };
 
 const TONES: Record<DialogTone, { plate: string; disc: string; rim: string; sky: string }> = {
-  magic: { plate: '#46308C', disc: '#2E1E66', rim: '#B79BF2', sky: '#1C1548' },
-  gold: { plate: '#7A5314', disc: '#4A3410', rim: '#E8C46A', sky: '#2B2310' },
-  calm: { plate: '#1F4E8C', disc: '#17365E', rim: '#9CC4F2', sky: '#122A47' },
-  bad: { plate: '#6A1E28', disc: '#45151C', rim: '#FF9C8A', sky: '#2C141C' },
+  magic: { plate: PLATE.magic, disc: '#2E1E66', rim: '#B79BF2', sky: '#1C1548' },
+  gold: { plate: PLATE.gold, disc: '#4A3410', rim: UI.goldText, sky: '#2B2310' },
+  calm: { plate: PLATE.proud, disc: '#17365E', rim: '#9CC4F2', sky: '#122A47' },
+  bad: { plate: PLATE.danger, disc: '#45151C', rim: '#FF9C8A', sky: '#2C141C' },
 };
 const HEADER_H = 148;
 const MEDAL = 96;
@@ -76,12 +78,12 @@ const fmt = new Intl.NumberFormat('en-US');
 
 /** What went wrong, as a card. */
 export function failedDialog(e: unknown): Dialog {
-  return { tone: 'bad', glyph: '⚠️', title: 'Not this time', body: e instanceof Error ? e.message : String(e), close: 'Close' };
+  return { tone: 'bad', glyph: '⚠️', title: 'Not this time', body: errorText(e), close: 'Close' };
 }
 
 export function DialogCard({ dialog, onClose }: { dialog: Dialog; onClose: () => void }) {
   const { width, height } = useWindowDimensions();
-  const cardW = Math.min(width - 28, 380);
+  const cardW = Math.min(width - 28, 400);
   const [answer, setAnswer] = useState<Dialog | null>(null);
   const [busy, setBusy] = useState(false);
   const [card] = useState(() => new Animated.Value(0));
@@ -130,7 +132,7 @@ export function DialogCard({ dialog, onClose }: { dialog: Dialog; onClose: () =>
             { opacity: card, transform: [{ scale: card.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] }) }] },
           ]}>
           <ScrollView bounces={false} showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-            <Medallion key={answer ? 'answer' : 'ask'} dialog={shown} width={cardW - 4} busy={busy} />
+            <Medallion key={answer ? 'answer' : 'ask'} {...shown} width={cardW - 4} busy={busy} />
             <NamePlate text={shown.title} color={TONES[shown.tone].plate} />
             <View accessibilityLiveRegion="polite">
               {shown.body && <Text style={[lairStyles.blurb, styles.body]}>{shown.body}</Text>}
@@ -138,7 +140,7 @@ export function DialogCard({ dialog, onClose }: { dialog: Dialog; onClose: () =>
                 <View style={styles.lines}>
                   {shown.lines.map((l, i) => (
                     <View key={i} style={styles.line}>
-                      {l.glyph && <Text style={styles.lineGlyph}>{l.glyph}</Text>}
+                      {l.resource && <Image source={LOOT[l.resource].icon} style={styles.lineIcon} />}
                       <View style={styles.flex}>
                         <Text style={styles.lineTitle}>{l.title}</Text>
                         {l.note && <Text style={styles.lineNote}>{l.note}</Text>}
@@ -151,32 +153,14 @@ export function DialogCard({ dialog, onClose }: { dialog: Dialog; onClose: () =>
               {shown.gain && <Amounts title={shown.done ? 'YOU GOT' : 'YOU GET'} amounts={shown.gain} plus />}
               {shown.note && <Text style={[styles.note, shown.noteBad && styles.noteBad]}>{shown.note}</Text>}
             </View>
-            {confirm && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ disabled: busy || !!confirm.disabled, busy }}
-                disabled={busy || confirm.disabled}
-                onPress={go}
-                style={({ pressed }) => [
-                  lairStyles.button,
-                  confirm.danger && styles.danger,
-                  confirm.disabled && lairStyles.buttonOff,
-                  pressed && !confirm.danger && lairStyles.buttonPressed,
-                ]}>
-                {busy ? (
-                  <ActivityIndicator color={UI.cream} />
-                ) : (
-                  <Text style={[lairStyles.buttonText, confirm.disabled && lairStyles.buttonTextOff]}>{confirm.label}</Text>
-                )}
-              </Pressable>
+            {confirm ? (
+              <>
+                <MainButton label={confirm.label} onPress={go} busy={busy} disabled={confirm.disabled} danger={confirm.danger} />
+                <QuietButton label={shown.close ?? 'Not now'} onPress={close} disabled={busy} />
+              </>
+            ) : (
+              <MainButton label={shown.close ?? 'Very well'} onPress={close} disabled={busy} />
             )}
-            <Pressable
-              accessibilityRole="button"
-              disabled={busy}
-              onPress={close}
-              style={({ pressed }) => [confirm ? styles.later : lairStyles.button, pressed && (confirm ? styles.pressed : lairStyles.buttonPressed)]}>
-              <Text style={confirm ? styles.laterText : lairStyles.buttonText}>{shown.close ?? (confirm ? 'Not now' : 'Very well')}</Text>
-            </Pressable>
           </ScrollView>
           <CardFrame />
           <CloseButton onPress={close} />
@@ -186,14 +170,27 @@ export function DialogCard({ dialog, onClose }: { dialog: Dialog; onClose: () =>
   );
 }
 
-/** What it's about, on a glowing disc with light turning slowly behind it. */
-function Medallion({ dialog, width, busy }: { dialog: Dialog; width: number; busy: boolean }) {
-  const tone = TONES[dialog.tone];
+/**
+ * A card's picture when it has no painting: what it's about, on a glowing disc with light turning
+ * slowly behind it. `children` take the disc's place, like a deed's medal.
+ */
+export function Medallion({
+  tone: toneId,
+  glyph,
+  icon,
+  resource,
+  kicker,
+  done,
+  busy,
+  width,
+  children,
+}: Pick<Dialog, 'tone' | 'glyph' | 'icon' | 'resource' | 'kicker' | 'done'> & { width: number; busy?: boolean; children?: ReactNode }) {
+  const tone = TONES[toneId];
+  const picture = resource ? LOOT[resource].icon : icon;
   const [land] = useState(() => new Animated.Value(0));
   const [flash] = useState(() => new Animated.Value(0));
   const [spin] = useState(() => new Animated.Value(0));
   const [breathe] = useState(() => new Animated.Value(0.5));
-  const done = !!dialog.done;
 
   useEffect(() => {
     let cancelled = false;
@@ -249,11 +246,15 @@ function Medallion({ dialog, width, busy }: { dialog: Dialog; width: number; bus
         style={[
           at(MEDAL),
           styles.disc,
-          { backgroundColor: tone.disc, borderColor: tone.rim },
+          children ? styles.bare : { backgroundColor: tone.disc, borderColor: tone.rim },
           { transform: [{ scale: land.interpolate({ inputRange: [0, 1], outputRange: [0.55, 1] }) }] },
         ]}>
-        <View style={[styles.discRing, { borderColor: tone.rim }]} />
-        {dialog.icon ? <Image source={dialog.icon} style={styles.icon} resizeMode="contain" /> : <Text style={styles.glyph}>{dialog.glyph}</Text>}
+        {children ?? (
+          <>
+            <View style={[styles.discRing, { borderColor: tone.rim }]} />
+            {picture ? <Image source={picture} style={styles.icon} resizeMode="contain" /> : <Text style={styles.glyph}>{glyph}</Text>}
+          </>
+        )}
       </Animated.View>
       {done && (
         <Animated.Image
@@ -267,7 +268,7 @@ function Medallion({ dialog, width, busy }: { dialog: Dialog; width: number; bus
           ]}
         />
       )}
-      {dialog.kicker && <Text style={styles.kicker}>{dialog.kicker.toUpperCase()}</Text>}
+      {kicker && <Text style={[TEXT.label, styles.kicker, { maxWidth: (width - MEDAL) / 2 - 20 }]}>{kicker.toUpperCase()}</Text>}
     </View>
   );
 }
@@ -304,12 +305,13 @@ function Amounts({ title, amounts, balances, plus }: { title: string; amounts: P
 
 const styles = StyleSheet.create({
   root: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(2,7,16,0.8)' },
+  scrim: { ...StyleSheet.absoluteFill, backgroundColor: UI.scrim },
   scroll: { paddingBottom: 18 },
   flex: { flex: 1 },
   header: { height: HEADER_H, overflow: 'hidden' },
-  kicker: { position: 'absolute', left: 18, top: 16, color: UI.goldText, fontSize: 11, fontWeight: '800', letterSpacing: 1.6 },
+  kicker: { position: 'absolute', left: 18, top: 16 },
   disc: { borderRadius: MEDAL / 2, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
+  bare: { borderWidth: 0 },
   discRing: { position: 'absolute', left: 5, right: 5, top: 5, bottom: 5, borderRadius: MEDAL / 2, borderWidth: 1, opacity: 0.5 },
   glyph: { fontSize: 46 },
   icon: { width: 60, height: 60 },
@@ -326,7 +328,7 @@ const styles = StyleSheet.create({
     borderColor: UI.line,
     backgroundColor: 'rgba(6,18,34,0.7)',
   },
-  lineGlyph: { fontSize: 22 },
+  lineIcon: { width: 34, height: 34 },
   lineTitle: { color: UI.cream, fontFamily: FONT.title, fontSize: 15, fontWeight: '700' },
   lineNote: { color: UI.muted, fontSize: 13, marginTop: 1 },
   amounts: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 10, paddingHorizontal: 14 },
@@ -349,8 +351,4 @@ const styles = StyleSheet.create({
   short: { color: UI.bad },
   note: { color: UI.goldText, fontSize: 14, fontWeight: '700', textAlign: 'center', marginTop: 12, paddingHorizontal: 20 },
   noteBad: { color: UI.bad },
-  danger: { backgroundColor: UI.ember },
-  later: { alignSelf: 'center', marginTop: 6, minHeight: 44, paddingHorizontal: 24, justifyContent: 'center' },
-  laterText: { color: UI.muted, fontFamily: FONT.title, fontSize: 17, fontWeight: '700' },
-  pressed: { opacity: 0.6 },
 });

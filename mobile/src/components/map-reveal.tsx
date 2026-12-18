@@ -3,14 +3,15 @@
 // when it isn't allowed yet; and the card a "?" mark opens.
 import * as Location from 'expo-location';
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { tap } from '@/lib/feedback';
 import { aboutDistance, metersBetween, type RevealCaption } from '@/lib/mapReveal';
 
+import { MapPanel } from './map-panel';
 import { FONT, RADIUS, UI } from './theme';
-import { Button } from './ui';
+import { Button, SkipButton } from './ui';
 
 /** The words of one beat, rising into place. */
 function Caption({ caption }: { caption: RevealCaption }) {
@@ -58,18 +59,13 @@ export function RevealOverlay({ caption, last, onSkip, onDone }: { caption: Reve
         {caption && <Caption key={caption.title} caption={caption} />}
       </View>
       {!last && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Skip"
+        <SkipButton
           accessibilityHint="Ends the introduction to the map"
           onPress={() => {
             tap();
             onSkip();
           }}
-          hitSlop={10}
-          style={({ pressed }) => [styles.skip, { top: insets.top + 10 }, pressed && styles.pressed]}>
-          <Text style={styles.skipText}>Skip ›</Text>
-        </Pressable>
+        />
       )}
       {last && go && (
         <View style={styles.bottom}>
@@ -93,20 +89,18 @@ export function RevealOverlay({ caption, last, onSkip, onDone }: { caption: Reve
  */
 export function RevealAsk({ denied, onAllow, onNotNow }: { denied: boolean; onAllow: () => void; onNotNow: () => void }) {
   return (
-    <View style={styles.ask}>
-      <Text style={styles.askTitle} accessibilityRole="header">
-        Where does your realm begin?
-      </Text>
-      <Text style={styles.askText}>
-        {denied
+    <MapPanel
+      title="Where does your realm begin?"
+      text={
+        denied
           ? 'Location is off for this app. Turn it on in Settings, and see what your streets become.'
-          : 'Right where you stand. Allow your location, and see what your streets become.'}
-      </Text>
-      <View style={styles.askActions}>
-        <Button label="Not now" kind="secondary" onPress={onNotNow} style={styles.askButton} />
-        <Button label={denied ? 'Open Settings' : 'Show my realm'} onPress={onAllow} style={styles.askButton} />
-      </View>
-    </View>
+          : 'Right where you stand. Allow your location, and see what your streets become.'
+      }
+      actions={[
+        { label: 'Not now', kind: 'secondary', onPress: onNotNow },
+        { label: denied ? 'Open settings' : 'Show my realm', onPress: onAllow },
+      ]}
+    />
   );
 }
 
@@ -125,20 +119,12 @@ export function MysteryCard({ at, onClose }: { at: [number, number]; onClose: ()
     };
   }, [at]);
   return (
-    <View style={styles.card}>
-      <View style={styles.cardRow}>
-        <View style={styles.flex}>
-          <Text style={styles.cardTitle}>Something glints here</Text>
-          <Text style={styles.cardKicker}>{meters === null ? 'A mine hides under the Mist' : `A mine, ${aboutDistance(meters)} away`}</Text>
-        </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={12}>
-          <Text style={styles.close}>✕</Text>
-        </Pressable>
-      </View>
-      <Text style={styles.cardText}>
-        Walk there: the streets you walk become your land, and the mine with them. It pays you every day.
-      </Text>
-    </View>
+    <MapPanel
+      title="Something glints here"
+      line={meters === null ? 'A mine hides under the Mist' : `A mine, ${aboutDistance(meters)} away`}
+      text="Walk there: the streets you walk become your land, and the mine with them. It pays you every day."
+      onClose={onClose}
+    />
   );
 }
 
@@ -151,9 +137,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 14,
     borderRadius: RADIUS.card,
-    backgroundColor: 'rgba(11,27,49,0.78)',
-    borderWidth: 1,
-    borderColor: UI.lineSoft,
+    backgroundColor: UI.panel,
+    borderWidth: 1.5,
+    borderColor: UI.goldLine,
   },
   title: {
     color: UI.cream,
@@ -165,30 +151,6 @@ const styles = StyleSheet.create({
     textShadowRadius: 6,
   },
   sub: { color: UI.text, fontSize: 15, lineHeight: 21, textAlign: 'center' },
-  skip: {
-    position: 'absolute',
-    right: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: RADIUS.pill,
-    backgroundColor: UI.panel,
-    borderWidth: 1,
-    borderColor: UI.lineSoft,
-  },
-  skipText: { color: UI.cream, fontSize: 14, fontWeight: '700' },
-  pressed: { opacity: 0.7 },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 28, alignItems: 'center' },
   go: { minWidth: 220 },
-  ask: { backgroundColor: UI.ink, borderRadius: RADIUS.card, borderWidth: 1.5, borderColor: UI.goldLine, padding: 18, gap: 10 },
-  askTitle: { color: UI.cream, fontFamily: FONT.title, fontSize: 21, fontWeight: '700' },
-  askText: { color: UI.text, fontSize: 15, lineHeight: 21 },
-  askActions: { flexDirection: 'row', gap: 10, marginTop: 4 },
-  askButton: { flex: 1 },
-  card: { backgroundColor: UI.ink, borderRadius: RADIUS.card, borderWidth: 1, borderColor: UI.line, padding: 16, gap: 8 },
-  cardRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  flex: { flex: 1 },
-  cardTitle: { color: UI.cream, fontFamily: FONT.title, fontSize: 18, fontWeight: '700' },
-  cardKicker: { color: UI.goldText, fontSize: 14, fontWeight: '700', marginTop: 2 },
-  cardText: { color: UI.text, fontSize: 15, lineHeight: 21 },
-  close: { color: UI.muted, fontSize: 18 },
 });

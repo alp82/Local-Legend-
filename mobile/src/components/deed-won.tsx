@@ -33,8 +33,9 @@ import { celebrate } from '@/lib/feedback';
 import { RESOURCE_IDS } from '@/lib/kingdom';
 import { type DeedTierId, rules } from '@/lib/rules.generated';
 
-import { LOOT } from './cache-card';
 import { DEED_ART } from './deed-medal';
+import { CardFrame, LAIR_ART, LAIR_NAVY, LAIR_RADIUS, MainButton, SectionTitle } from './lair-ui';
+import { LOOT } from './loot-art';
 import { FONT, UI } from './theme';
 
 type Claimed = Extract<ClaimDeedResult, { ok: true }>;
@@ -216,7 +217,7 @@ export function DeedWonCard({ result, onClose }: { result: Claimed; onClose: () 
             {HALO.map(([spread, opacity]) => (
               <View
                 key={spread}
-                style={[styles.halo, { left: -spread, right: -spread, top: -spread, bottom: -spread, borderRadius: RADIUS + spread, opacity }]}
+                style={[styles.halo, { left: -spread, right: -spread, top: -spread, bottom: -spread, borderRadius: LAIR_RADIUS + spread, opacity }]}
               />
             ))}
           </Animated.View>
@@ -253,10 +254,7 @@ export function DeedWonCard({ result, onClose }: { result: Claimed; onClose: () 
                   );
                 })}
             </View>
-            <View style={styles.frame} pointerEvents="none" />
-            {(['tl', 'tr', 'bl', 'br'] as const).map((c) => (
-              <View key={c} style={[styles.corner, CORNERS[c]]} pointerEvents="none" />
-            ))}
+            <CardFrame />
 
             {/* The medal, its light, and its wreath. */}
             <View style={styles.medalBox}>
@@ -375,13 +373,7 @@ export function DeedWonCard({ result, onClose }: { result: Claimed; onClose: () 
             </Animated.View>
 
             <Animated.View style={[styles.receive, rise(words, 8)]}>
-              <View style={styles.receiveLine} />
-              <Text style={styles.receiveDot}>✦</Text>
-              <View style={styles.receiveBadge}>
-                <Text style={styles.receiveText}>YOU RECEIVE</Text>
-              </View>
-              <Text style={styles.receiveDot}>✦</Text>
-              <View style={styles.receiveLine} />
+              <SectionTitle text="YOU RECEIVE" />
             </Animated.View>
 
             <Animated.View
@@ -392,16 +384,14 @@ export function DeedWonCard({ result, onClose }: { result: Claimed; onClose: () 
               {loot.map((r) => (
                 <Tile key={r} tier={tier} icon={LOOT[r].icon} amount={result.reward[r]} label={LOOT[r].label.toLowerCase()} />
               ))}
-              {result.xp > 0 && <Tile tier={tier} icon={ART.sparkle} amount={result.xp} label="XP" small />}
+              {result.xp > 0 && <Tile tier={tier} icon={LAIR_ART.xp} amount={result.xp} label="XP" />}
             </Animated.View>
 
             {capped.length > 0 && <Text style={styles.note}>{`Your Treasury was full: some ${capped.join(' and ')} didn't fit.`}</Text>}
             {result.levelUp && <Text style={styles.levelUp}>{`Ruler level ${result.rulerLevel}!`}</Text>}
 
-            <Pressable
-              accessibilityRole="button"
-              onPress={onClose}
-              style={({ pressed }) => [styles.collect, pressed && styles.collectPressed]}>
+            <View style={styles.collect}>
+              <MainButton label="Collect" onPress={onClose}>
               <Animated.View
                 pointerEvents="none"
                 style={[
@@ -409,10 +399,8 @@ export function DeedWonCard({ result, onClose }: { result: Claimed; onClose: () 
                   { transform: [{ translateX: gleam.interpolate({ inputRange: [0, 1], outputRange: [-80, cardW] }) }, { skewX: '-20deg' }] },
                 ]}
               />
-              <Text style={styles.collectFlourish}>{'—✦'}</Text>
-              <Text style={styles.collectText}>Collect</Text>
-              <Text style={styles.collectFlourish}>{'✦—'}</Text>
-            </Pressable>
+              </MainButton>
+            </View>
           </View>
         </Animated.View>
       </View>
@@ -420,12 +408,12 @@ export function DeedWonCard({ result, onClose }: { result: Claimed; onClose: () 
   );
 }
 
-function Tile({ tier, icon, amount, label, small }: { tier: DeedTierId; icon: ImageSourcePropType; amount: number; label: string; small?: boolean }) {
+function Tile({ tier, icon, amount, label }: { tier: DeedTierId; icon: ImageSourcePropType; amount: number; label: string }) {
   return (
     <View style={styles.tile} accessible accessibilityLabel={`${fmt.format(Math.round(amount))} ${label}`}>
       <Image source={ART.laurel[tier]} style={[styles.tileLaurel, styles.tileLaurelLeft]} />
       <Image source={ART.laurel[tier]} style={[styles.tileLaurel, styles.tileLaurelRight]} />
-      <Image source={icon} style={small ? styles.tileStar : styles.tileIcon} />
+      <Image source={icon} style={styles.tileIcon} resizeMode="contain" />
       <Text style={styles.tileAmount}>{`+${fmt.format(Math.round(amount))}`}</Text>
     </View>
   );
@@ -440,24 +428,12 @@ const HALO: [number, number][] = [
   [4, 0.2],
 ];
 
-/** The card's navy, as the mockup paints it. */
-const NAVY = '#0F2236';
-const RADIUS = 22;
-const INSET = 6;
-
-const CORNERS = {
-  tl: { left: INSET - 4, top: INSET - 4 },
-  tr: { right: INSET - 4, top: INSET - 4 },
-  bl: { left: INSET - 4, bottom: INSET - 4 },
-  br: { right: INSET - 4, bottom: INSET - 4 },
-};
-
 const styles = StyleSheet.create({
   root: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  scrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(2,7,16,0.8)' },
+  scrim: { ...StyleSheet.absoluteFill, backgroundColor: UI.scrim },
   halo: { position: 'absolute', backgroundColor: UI.gold },
   card: {
-    borderRadius: RADIUS,
+    borderRadius: LAIR_RADIUS,
     borderWidth: 2,
     borderColor: UI.goldLine,
     paddingHorizontal: 20,
@@ -465,20 +441,9 @@ const styles = StyleSheet.create({
     paddingBottom: 20,
     alignItems: 'center',
   },
-  clip: { ...StyleSheet.absoluteFill, borderRadius: RADIUS - 2, overflow: 'hidden', backgroundColor: NAVY },
+  clip: { ...StyleSheet.absoluteFill, borderRadius: LAIR_RADIUS - 2, overflow: 'hidden', backgroundColor: LAIR_NAVY },
   backdropLeft: { position: 'absolute', left: 0, top: 0, width: px(220), height: px(300) },
   backdropRight: { position: 'absolute', right: 0, top: 0, width: px(220), height: px(300), transform: [{ scaleX: -1 }] },
-  frame: {
-    position: 'absolute',
-    left: INSET,
-    right: INSET,
-    top: INSET,
-    bottom: INSET,
-    borderRadius: RADIUS - INSET,
-    borderWidth: 1,
-    borderColor: 'rgba(232,196,106,0.45)',
-  },
-  corner: { position: 'absolute', width: 9, height: 9, backgroundColor: UI.gold, transform: [{ rotate: '45deg' }] },
 
   medalBox: { width: px(MEDAL_BOX.w), height: px(MEDAL_BOX.h) },
   centered: { position: 'absolute' },
@@ -502,22 +467,12 @@ const styles = StyleSheet.create({
   name: { color: UI.cream, fontFamily: FONT.title, fontSize: 22, fontStyle: 'italic', fontWeight: '600', flexShrink: 1 },
   tagline: { color: UI.muted, fontFamily: FONT.title, fontSize: 14, fontStyle: 'italic', textAlign: 'center', marginTop: 2 },
 
-  receive: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch', gap: 6, marginTop: 16 },
-  receiveLine: { flex: 1, height: 1, backgroundColor: UI.line },
-  receiveDot: { color: UI.gold, fontSize: 10 },
-  receiveBadge: {
-    borderWidth: 1.5,
-    borderColor: UI.goldLine,
-    borderRadius: 6,
-    backgroundColor: 'rgba(40,30,12,0.6)',
-    paddingHorizontal: 14,
-    paddingVertical: 4,
-  },
-  receiveText: { color: UI.goldText, fontFamily: FONT.title, fontSize: 13, fontWeight: '800', letterSpacing: 3 },
+  receive: { alignSelf: 'stretch' },
 
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12, marginTop: 12 },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 12 },
+  // Three in a row on a 390 pt phone.
   tile: {
-    width: 104,
+    width: 96,
     height: 92,
     alignItems: 'center',
     justifyContent: 'center',
@@ -531,33 +486,12 @@ const styles = StyleSheet.create({
   tileLaurelLeft: { left: 6 },
   tileLaurelRight: { right: 6, transform: [{ scaleX: -1 }] },
   tileIcon: { width: 50, height: 50 },
-  tileStar: { width: 44, height: 44, marginVertical: 3 },
   tileAmount: { color: UI.cream, fontFamily: FONT.title, fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'] },
 
   note: { color: UI.muted, fontSize: 13, textAlign: 'center', marginTop: 10 },
-  levelUp: { color: UI.good, fontSize: 18, fontWeight: '800', textAlign: 'center', marginTop: 8 },
+  levelUp: { color: UI.goldText, fontFamily: FONT.title, fontSize: 18, fontWeight: '800', textAlign: 'center', marginTop: 8 },
 
-  collect: {
-    alignSelf: 'stretch',
-    marginTop: 18,
-    height: 58,
-    borderRadius: 16,
-    borderWidth: 2,
-    borderColor: '#E8C46A',
-    backgroundColor: UI.action,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 14,
-    overflow: 'hidden',
-    shadowColor: UI.gold,
-    shadowOpacity: 0.55,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 0 },
-    elevation: 8,
-  },
-  collectPressed: { backgroundColor: UI.actionPressed },
-  collectText: { color: UI.cream, fontFamily: FONT.title, fontSize: 26, fontWeight: '800' },
-  collectFlourish: { color: UI.goldText, fontSize: 14 },
+  // The button brings its own margins; the card's padding is already there.
+  collect: { alignSelf: 'stretch', marginHorizontal: -16 },
   gleam: { position: 'absolute', top: -10, bottom: -10, left: 0, width: 46, backgroundColor: 'rgba(255,255,255,0.22)' },
 });

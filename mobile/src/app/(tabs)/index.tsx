@@ -1,7 +1,7 @@
 import { Camera, type CameraRef, Map, NativeUserLocation } from '@maplibre/maplibre-react-native';
 import { router, usePathname } from 'expo-router';
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, AppState, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, AppState, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -26,6 +26,7 @@ import { type Dialog, DialogCard } from '@/components/dialog-card';
 import { LegendMapLayer } from '@/components/legend-map-layer';
 import { LevelUpCard } from '@/components/level-up-card';
 import { MapCompass, type MapCompassRef } from '@/components/map-compass';
+import { MapPanel } from '@/components/map-panel';
 import { MysteryCard, RevealAsk, RevealOverlay } from '@/components/map-reveal';
 import { PerfReadout, type PerfStats } from '@/components/perf-readout';
 import { GameHud } from '@/components/game-hud';
@@ -41,7 +42,8 @@ import { previewReclaim, type ReclaimPreview } from '@/lib/armyApi';
 import { useArmy } from '@/hooks/use-army';
 import { CAMP_NAMES, campsJson, cellsJson, marchJson, marchPhase } from '@/lib/army';
 import { mineForSite } from '@/lib/mines';
-import { FONT, RADIUS, UI } from '@/components/theme';
+import { UI } from '@/components/theme';
+import { Chip, ErrorNote } from '@/components/ui';
 import { useDetours } from '@/hooks/use-detours';
 import { useEconomy } from '@/hooks/use-economy';
 import { useBuildingLevels } from '@/hooks/use-building-levels';
@@ -69,6 +71,7 @@ import { getKv, onQueueEvent, setKv } from '@/lib/db';
 import { cachePlace, detoursJson } from '@/lib/detours';
 import type { DetourOffer } from '@/lib/detoursApi';
 import { useDebugSettings } from '@/lib/debugSettings';
+import { errorText, NO_CONNECTION } from '@/lib/errors';
 import { fakeWorld, type FakeWorld } from '@/lib/fakeTerritory';
 import { celebrate } from '@/lib/feedback';
 import { walkStripM } from '@/lib/freshLand';
@@ -98,27 +101,32 @@ const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: 
 const EMPTY_JSON = JSON.stringify(EMPTY);
 const GRID_MIN_ZOOM = 17;
 
-const PROMPTS: Record<Exclude<PermissionState, 'granted'>, { text: string; action: string }> = {
+const PROMPTS: Record<Exclude<PermissionState, 'granted'>, { title: string; text: string; action: string }> = {
   'foreground-ask': {
+    title: 'Where are you?',
     text: 'Sneakers & Swords clears the Mist wherever you walk. It needs your location to show you on the map and record your walks.',
     action: 'Allow location',
   },
   'foreground-denied': {
+    title: 'Location is off',
     text: 'Location access is turned off for Sneakers & Swords. Open Settings → Permissions → Location and allow it.',
     action: 'Open settings',
   },
   'background-ask': {
+    title: 'Walk with the phone in your pocket',
     text: 'To keep recording with the phone locked in your pocket, choose "Allow all the time" on the next screen.',
     action: 'Continue',
   },
   'background-denied': {
+    title: 'Walks can’t be recorded yet',
     text: 'Walks are only recorded with "Allow all the time". Open Settings → Permissions → Location and select it.',
     action: 'Open settings',
   },
 };
 
-function message(e: unknown) {
-  return e instanceof Error ? e.message : String(e);
+/** What didn't load, by name; without a connection the reason alone, as everything fails the same way. */
+function problem(name: string, error: string | null | undefined): string | null {
+  return error && error !== NO_CONNECTION ? `${name}: ${error}` : (error ?? null);
 }
 
 const now = () => globalThis.performance?.now() ?? Date.now();
@@ -445,7 +453,7 @@ export default function MapScreen() {
       setTracking(true);
       setError(null);
     } catch (e) {
-      setError(message(e));
+      setError(errorText(e));
     }
   }
 
@@ -455,7 +463,7 @@ export default function MapScreen() {
       else if (prompt === 'background-ask') await continueFlow(await requestBackground());
       else await openSettings();
     } catch (e) {
-      setError(message(e));
+      setError(errorText(e));
     }
   }
 
@@ -468,7 +476,7 @@ export default function MapScreen() {
         await continueFlow(await permissionState());
       }
     } catch (e) {
-      setError(message(e));
+      setError(errorText(e));
     }
   }
 
@@ -592,6 +600,15 @@ export default function MapScreen() {
     });
   walkActions.push({ key: 'debug', label: 'Debug', onPress: () => router.push('/debug') });
 
+  const real = !debug.fakeTerritory;
+  const problems = [
+    mapError,
+    error ?? problem('Territory', land.error),
+    problem('Economy', economy.error),
+    real ? problem('Detours', detoursState.error) : null,
+    real ? problem('Sites', sitesState.error) : null,
+  ].filter((text, at, all): text is string => text !== null && all.indexOf(text) === at);
+
   return (
     <View style={styles.container}>
       <Map
@@ -627,7 +644,7 @@ export default function MapScreen() {
           } else if (reclaimMode && 'lngLat' in e.nativeEvent) {
             const [lng, lat] = e.nativeEvent.lngLat;
             setReclaimMode(false);
-            previewReclaim(lat, lng).then(setReclaimSpot, (err) => setError(message(err)));
+            previewReclaim(lat, lng).then(setReclaimSpot, (err) => setError(errorText(err)));
           } else {
             setReclaimSpot(null);
           }
@@ -679,7 +696,7 @@ export default function MapScreen() {
 
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: hud }]} pointerEvents={hudOff ? 'none' : 'box-none'}>
         <SafeAreaView style={styles.overlay} edges={['top', 'left', 'right']} pointerEvents="box-none">
-          <GameHud economy={economy.economy} error={economy.error} />
+          <GameHud economy={economy.economy} />
 
           <View style={styles.topRow} pointerEvents="box-none">
             <MapStats
@@ -689,78 +706,56 @@ export default function MapScreen() {
               onMist={() => setMist((m) => NEXT_MIST[m])}
             />
             {fakeOn && (
-              <View style={styles.loadingPill}>
-                <Text style={styles.statusText}>{`FAKE realm · ${shown?.totalCells ?? 0} cells`}</Text>
-              </View>
+              <Chip text={`FAKE realm · ${shown?.totalCells ?? 0} cells`} style={styles.debugChip} />
             )}
             {debug.fakeTerritory && !fake && (
-              <View style={styles.loadingPill}>
-                <Text style={styles.statusText}>Generating fake realm…</Text>
-              </View>
+              <Chip text="Generating fake realm…" style={styles.debugChip} />
             )}
           </View>
 
           <View style={styles.middle} pointerEvents="box-none">
             {economy.economy && economy.economy.pendingTerrainKm > 0 && (
-              <View style={styles.loadingPill}>
-                <ActivityIndicator size="small" color="#fff" />
-                <Text style={styles.statusText}>Reading the terrain…</Text>
-              </View>
-            )}
-            {economy.error && economy.economy && (
-              <Text style={styles.error} numberOfLines={2}>
-                {`Economy: ${economy.error}`}
-              </Text>
+              <Chip busy text="Reading the terrain…" />
             )}
             {sitesState.loading && !debug.fakeTerritory && (
-              <View style={styles.loadingPill}>
-                <ActivityIndicator size="small" color="#fff" />
-                <Text style={styles.statusText}>Loading sites…</Text>
-              </View>
+              <Chip busy text="Loading sites…" />
             )}
             {legendMap.tiles && legendMap.visible && legendMap.pendingOnScreen > 0 && (
-              <View style={styles.loadingPill}>
-                <ActivityIndicator size="small" color="#fff" />
-                <Text style={styles.statusText}>Painting the map…</Text>
-              </View>
+              <Chip busy text="Painting the map…" />
             )}
             {magicMenu &&
               !magic &&
               magicChoices.map((p) => (
-                <Pressable
+                <Chip
                   key={p}
-                  accessibilityRole="button"
+                  tone="on"
+                  text={MAP_POWER_TEXT[p].label}
                   onPress={() => {
                     setMagicMenu(false);
                     setReclaimMode(false);
                     setMagic(p);
                   }}
-                  style={[styles.loadingPill, styles.roundButtonOn]}>
-                  <Text style={styles.statusText}>{MAP_POWER_TEXT[p].label}</Text>
-                </Pressable>
+                />
               ))}
             {magic && (
-              <Pressable accessibilityRole="button" accessibilityHint="Cancels the spell" onPress={() => setMagic(null)} style={[styles.loadingPill, styles.aimPill]}>
-                <Text style={styles.statusText}>{MAP_POWER_TEXT[magic].aim}</Text>
-                <Text style={styles.cancel}>✕</Text>
-              </Pressable>
+              <Chip wrap cancels text={MAP_POWER_TEXT[magic].aim} onPress={() => setMagic(null)} accessibilityHint="Cancels the spell" />
             )}
             {reclaimMode && (
-              <Pressable accessibilityRole="button" accessibilityHint="Cancels reclaiming" onPress={() => setReclaimMode(false)} style={[styles.loadingPill, styles.aimPill]}>
-                <Text style={styles.statusText}>Tap land you lost to the Mist, or fog fenced in by your realm</Text>
-                <Text style={styles.cancel}>✕</Text>
-              </Pressable>
+              <Chip
+                wrap
+                cancels
+                text="Tap land you lost to the Mist, or fog fenced in by your realm"
+                onPress={() => setReclaimMode(false)}
+                accessibilityHint="Cancels reclaiming"
+              />
             )}
             {out && outPhase && outPhase.until && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityHint="Opens the camp"
-                onPress={() => out.campId !== null && setSelectedCamp(out.campId)}
-                style={styles.loadingPill}>
-                <Text style={styles.statusText}>
-                  {`⚔ ${outPhase.status === 'marching' ? (out.kind === 'reclaim' ? 'Marching to reclaim the land' : `Marching on the ${outCamp ? CAMP_NAMES[outCamp.kind] : 'camp'}`) : 'Marching home'} · ${Math.max(1, Math.ceil((Date.parse(outPhase.until) - armyState.now) / 60_000))} min`}
-                </Text>
-              </Pressable>
+              <Chip
+                icon={SWORDS_ICON}
+                onPress={out.campId === null ? undefined : () => setSelectedCamp(out.campId)}
+                accessibilityHint="Opens the lair"
+                text={`${outPhase.status === 'marching' ? (out.kind === 'reclaim' ? 'Marching to reclaim the land' : `Marching on the ${outCamp ? CAMP_NAMES[outCamp.kind] : 'lair'}`) : 'Marching home'} · ${Math.max(1, Math.ceil((Date.parse(outPhase.until) - armyState.now) / 60_000))} min`}
+              />
             )}
             {perf && <PerfReadout stats={perf} />}
           </View>
@@ -807,21 +802,12 @@ export default function MapScreen() {
             )}
 
             {selected && !selectedMine && (
-              <View style={styles.card}>
-                <View style={styles.siteCardRow}>
-                  <View style={styles.flex}>
-                    <Text style={styles.siteName}>{selected.name ?? (selected.owned ? 'Unnamed' : 'Something under the Mist')}</Text>
-                    <Text style={styles.siteType}>
-                      {selected.type}
-                      {selected.kind === 'mine' ? ' · mine' : ''}
-                      {selected.owned ? '' : ' · walk closer to reveal it'}
-                    </Text>
-                  </View>
-                  <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => setSelected(null)} hitSlop={12}>
-                    <Text style={styles.close}>✕</Text>
-                  </Pressable>
-                </View>
-              </View>
+              <MapPanel
+                title={selected.name ?? (selected.owned ? 'Unnamed' : 'Something under the Mist')}
+                line={`${selected.type}${selected.kind === 'mine' ? ' · mine' : ''}`}
+                text={selected.owned ? undefined : 'Walk closer to reveal it.'}
+                onClose={() => setSelected(null)}
+              />
             )}
 
             {offer && (
@@ -845,8 +831,8 @@ export default function MapScreen() {
               <RevealAsk
                 denied={permission === 'foreground-denied'}
                 onAllow={() => {
-                  if (permission === 'foreground-denied') openSettings().catch((e: unknown) => setError(message(e)));
-                  else requestForeground().then(setPermission, (e: unknown) => setError(message(e)));
+                  if (permission === 'foreground-denied') openSettings().catch((e: unknown) => setError(errorText(e)));
+                  else requestForeground().then(setPermission, (e: unknown) => setError(errorText(e)));
                 }}
                 onNotNow={finishMapReveal}
               />
@@ -859,42 +845,21 @@ export default function MapScreen() {
             {dialog && <DialogCard dialog={dialog} onClose={() => setDialog(null)} />}
 
             {prompt && (
-              <View style={styles.card}>
-                <Text style={styles.cardText}>{PROMPTS[prompt].text}</Text>
-                <View style={styles.cardActions}>
-                  <Pressable accessibilityRole="button" onPress={() => setPrompt(null)} style={styles.cardSecondary}>
-                    <Text style={styles.cardSecondaryText}>Not now</Text>
-                  </Pressable>
-                  <Pressable accessibilityRole="button" onPress={onPromptAction} style={styles.cardPrimary}>
-                    <Text style={styles.buttonText}>{PROMPTS[prompt].action}</Text>
-                  </Pressable>
-                </View>
-              </View>
+              <MapPanel
+                title={PROMPTS[prompt].title}
+                text={PROMPTS[prompt].text}
+                actions={[
+                  { label: 'Not now', kind: 'secondary', onPress: () => setPrompt(null) },
+                  { label: PROMPTS[prompt].action, onPress: () => void onPromptAction() },
+                ]}
+              />
             )}
 
-            {mapError && (
-              <Text style={styles.error} numberOfLines={2}>
-                {mapError}
-              </Text>
-            )}
-
-            {(error || land.error) && (
-              <Text style={styles.error} numberOfLines={2}>
-                {error ?? `Territory: ${land.error}`}
-              </Text>
-            )}
-
-            {detoursState.error && !debug.fakeTerritory && (
-              <Text style={styles.error} numberOfLines={2}>
-                {`Detours: ${detoursState.error}`}
-              </Text>
-            )}
-
-            {sitesState.error && !debug.fakeTerritory && (
-              <Text style={styles.error} numberOfLines={2}>
-                {`Sites: ${sitesState.error}`}
-              </Text>
-            )}
+            {problems.map((text) => (
+              <ErrorNote key={text} lines={2}>
+                {text}
+              </ErrorNote>
+            ))}
 
             {/* Just above the walk bar: whose map it is, and a column of map buttons: the compass, a Recenter button once you've moved off (its place kept, so the compass never jumps), and the Castle button that flies home. */}
             <View style={styles.controls} pointerEvents="box-none">
@@ -975,15 +940,14 @@ const HUD_HEIGHT = 150;
 /** The Recenter and Castle buttons' size, in dp. */
 const RECENTER = 40;
 const CASTLE_ICON = require('@/assets/ui/icon-castle.png');
+const SWORDS_ICON = require('@/assets/ui/icon-swords.png');
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: MAP_BACKGROUND },
   map: { flex: 1 },
   overlay: { ...StyleSheet.absoluteFill, justifyContent: 'space-between' },
   topRow: { paddingTop: 8, gap: 8 },
-  statusText: { flexShrink: 1, color: UI.text, fontSize: 13, fontWeight: '600' },
-  aimPill: { borderWidth: 1, borderColor: UI.goldLine, paddingVertical: 6 },
-  cancel: { color: UI.cream, fontSize: 14, fontWeight: '800', paddingLeft: 4 },
+  debugChip: { marginLeft: 12 },
   mapButtons: { alignItems: 'center', gap: 8 },
   recenterSlot: { width: RECENTER, height: RECENTER },
   // A crosshair in a gold-rimmed navy disc, like the compass above it.
@@ -1009,33 +973,9 @@ const styles = StyleSheet.create({
   recenterTickH: { width: 7, height: 2 },
   recenterDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: UI.gold },
   castleIcon: { width: 26, height: 26 },
-  roundButtonOn: { backgroundColor: UI.action, borderColor: UI.goldLine },
   middle: { flex: 1, paddingHorizontal: 12, paddingTop: 8, gap: 8 },
-  loadingPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    alignSelf: 'flex-start',
-    backgroundColor: UI.panel,
-    borderRadius: 16,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
   bottom: { paddingHorizontal: 12, paddingBottom: 12, gap: 10 },
-  flex: { flex: 1 },
-  siteCardRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  siteName: { color: UI.cream, fontFamily: FONT.title, fontSize: 18, fontWeight: '700' },
-  siteType: { color: UI.muted, fontSize: 14, marginTop: 2 },
-  close: { color: UI.muted, fontSize: 18 },
   controls: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
-  card: { backgroundColor: UI.ink, borderRadius: RADIUS.card, borderWidth: 1, borderColor: UI.line, padding: 16, gap: 12 },
-  cardText: { color: UI.text, fontSize: 15, lineHeight: 21 },
-  cardActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
-  cardPrimary: { backgroundColor: UI.action, borderWidth: 1.5, borderColor: UI.goldLine, borderRadius: RADIUS.button, paddingHorizontal: 16, paddingVertical: 10 },
-  cardSecondary: { borderRadius: RADIUS.button, borderWidth: 1, borderColor: UI.line, paddingHorizontal: 16, paddingVertical: 10 },
-  cardSecondaryText: { color: UI.cream, fontSize: 16, fontWeight: '600' },
-  error: { color: '#fff', backgroundColor: UI.ember, borderRadius: 8, padding: 8, fontSize: 13 },
-  buttonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   attribution: {
     flex: 1,
     marginBottom: 6,

@@ -6,13 +6,13 @@
 
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DeedMedal, TIER_COLOR, TierPips } from '@/components/deed-medal';
 import { DeedWonCard } from '@/components/deed-won';
-import { RADIUS, UI } from '@/components/theme';
-import { Button, Card, Pill, TEXT, Title } from '@/components/ui';
+import { UI } from '@/components/theme';
+import { BackButton, Button, Card, ErrorNote, Pill, TEXT, Title } from '@/components/ui';
 import { useDeeds } from '@/hooks/use-deeds';
 import { useMusic } from '@/hooks/use-music';
 import {
@@ -54,7 +54,7 @@ export default function DeedsScreen() {
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 60, paddingBottom: insets.bottom + 24 }]}>
-        <Title size={30} style={styles.center}>
+        <Title size={26} style={styles.center}>
           Deeds
         </Title>
         <Text style={[TEXT.muted, styles.center, styles.intro]}>
@@ -66,7 +66,7 @@ export default function DeedsScreen() {
             {counts.ready > 0 && <Pill tone="gold">{`${counts.ready} ready to claim`}</Pill>}
           </View>
         )}
-        {(notice ?? error) && <Text style={styles.error}>{notice ?? error}</Text>}
+        {(notice ?? error) && <ErrorNote>{notice ?? error}</ErrorNote>}
 
         {views ? (
           <View style={styles.grid}>
@@ -85,14 +85,7 @@ export default function DeedsScreen() {
         )}
       </ScrollView>
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Back"
-        onPress={() => (router.canGoBack() ? router.back() : router.replace('/ruler'))}
-        hitSlop={8}
-        style={({ pressed }) => [styles.back, { top: insets.top + 8 }, pressed && styles.pressed]}>
-        <Text style={styles.backText}>‹ Back</Text>
-      </Pressable>
+      <BackButton onPress={() => (router.canGoBack() ? router.back() : router.replace('/ruler'))} />
 
       {won && <DeedWonCard key={`${won.deed}-${won.tier}`} result={won} onClose={() => setWon(null)} />}
     </View>
@@ -155,21 +148,7 @@ const styles = StyleSheet.create({
   center: { textAlign: 'center', alignSelf: 'center' },
   intro: { paddingHorizontal: 12 },
   summary: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
-  error: { color: UI.text, backgroundColor: UI.ember, borderRadius: RADIUS.box, padding: 10 },
   loading: { marginTop: 40 },
-  pressed: { opacity: 0.7 },
-  back: {
-    position: 'absolute',
-    left: 12,
-    minHeight: 40,
-    paddingHorizontal: 16,
-    borderRadius: 20,
-    backgroundColor: UI.panel,
-    borderWidth: 1.5,
-    borderColor: UI.goldLine,
-    justifyContent: 'center',
-  },
-  backText: { color: UI.text, fontSize: 16, fontWeight: '700' },
 
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   card: { flexBasis: '46%', flexGrow: 1, padding: 12, gap: 6 },
@@ -183,5 +162,4 @@ const styles = StyleSheet.create({
   fill: { height: '100%', minWidth: 3, borderRadius: 4 },
   progress: { color: UI.cream, fontSize: 13, fontWeight: '800', fontVariant: ['tabular-nums'], marginTop: 4 },
   reward: { color: UI.text, fontSize: 12, fontWeight: '600' },
-
 });

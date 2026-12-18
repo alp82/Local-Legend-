@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 
+import { errorText } from '@/lib/errors';
 import { freshCells } from '@/lib/freshLand';
 import { addLand, type GridLand, landOf, landOfCells, NO_LAND, polygonsOfLand, withoutLand } from '@/lib/gridLand';
 import { unsettledWalks } from '@/lib/queue';
@@ -71,7 +72,7 @@ export function useLand(stripM: number) {
         server.current = { territory, cells: landOf(territory.claimed), asOf };
         draw();
       },
-      (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
+      (e: unknown) => setError(errorText(e)),
     );
   }
 

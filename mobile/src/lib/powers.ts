@@ -5,17 +5,17 @@
 
 import { formatResources, shortfall } from './kingdom';
 import type { Powers, TradeKind } from './powersApi';
-import { type Resources, rules, type SpellId } from './rules.generated';
+import { type ResourceId, type Resources, rules, type SpellId } from './rules.generated';
 
-export const TRADES: { kind: TradeKind; title: string; glyph: string }[] = [
-  { kind: 'buy_crystal', title: 'Buy 3 crystal', glyph: '💎' },
-  { kind: 'buy_gem', title: 'Buy a gem', glyph: '💠' },
-  { kind: 'swap_wood', title: 'Wood for stone', glyph: '🪨' },
-  { kind: 'swap_stone', title: 'Stone for wood', glyph: '🪵' },
-  { kind: 'sell_wood', title: 'Sell 20 wood', glyph: '🪙' },
-  { kind: 'sell_stone', title: 'Sell 20 stone', glyph: '🪙' },
-  { kind: 'sell_crystal', title: 'Sell a crystal', glyph: '🪙' },
-  { kind: 'sell_gem', title: 'Sell a gem', glyph: '🪙' },
+export const TRADES: { kind: TradeKind; title: string }[] = [
+  { kind: 'buy_crystal', title: 'Buy 3 crystal' },
+  { kind: 'buy_gem', title: 'Buy a gem' },
+  { kind: 'swap_wood', title: 'Wood for stone' },
+  { kind: 'swap_stone', title: 'Stone for wood' },
+  { kind: 'sell_wood', title: 'Sell 20 wood' },
+  { kind: 'sell_stone', title: 'Sell 20 stone' },
+  { kind: 'sell_crystal', title: 'Sell a crystal' },
+  { kind: 'sell_gem', title: 'Sell a gem' },
 ];
 
 /** What a trade takes and gives at a Trading Post level (private.trade_terms on the server). */
@@ -41,13 +41,18 @@ export function tradeTerms(kind: TradeKind, level: number): { give: Partial<Reso
   }
 }
 
+/** The resource a trade is for: its picture stands for the trade. */
+export function tradeGet(kind: TradeKind): ResourceId {
+  return Object.keys(tradeTerms(kind, 1).get)[0] as ResourceId;
+}
+
 const ZERO: Resources = { gold: 0, wood: 0, stone: 0, crystal: 0, gems: 0 };
 
 function missing(balances: Resources, cost: Partial<Resources>): Partial<Resources> | null {
   return shortfall(balances, { ...ZERO, ...cost });
 }
 
-export type TradeRow = { kind: TradeKind; title: string; glyph: string; give: string; get: string; note: string; ready: boolean };
+export type TradeRow = { kind: TradeKind; title: string; give: string; get: string; note: string; ready: boolean };
 
 /** A trade's row on the Trading Post's screen. */
 export function tradeRow(kind: TradeKind, powers: Powers, balances: Resources): TradeRow {
@@ -55,7 +60,7 @@ export function tradeRow(kind: TradeKind, powers: Powers, balances: Resources): 
   const level = powers.tradingPostLevel;
   const { give, get } = tradeTerms(kind, level);
   const t = rules.trading.levels[Math.max(1, level) - 1];
-  const row = { kind, title: def.title, glyph: def.glyph, give: formatResources(give), get: formatResources(get) };
+  const row = { kind, title: def.title, give: formatResources(give), get: formatResources(get) };
   const tickets = `${powers.tradeTickets} ticket${powers.tradeTickets === 1 ? '' : 's'} left`;
   if (kind === 'buy_crystal' && powers.crystalBoughtThisWeek + 3 > t.weeklyCrystalLimit) {
     return { ...row, note: `${t.weeklyCrystalLimit} crystal a week; bought them all`, ready: false };
@@ -103,7 +108,7 @@ export function spellRow(spell: SpellId, powers: Powers, balances: Resources): S
   const short = missing(balances, def.cost);
   if (short) return { ...row, note: `Missing ${formatResources(short)}`, ready: false };
   const where =
-    SPELL_WHERE[spell] === 'map' ? 'Cast it on the map: ✦ Magic' : SPELL_WHERE[spell] === 'detour' ? 'Cast it from a detour’s card on the map' : 'Tap to cast';
+    SPELL_WHERE[spell] === 'map' ? 'On the map: ✦ Magic' : SPELL_WHERE[spell] === 'detour' ? 'From a detour’s card' : 'Tap to cast';
   return { ...row, note: `${spellEffect(spell)} · ${where}`, ready: true };
 }
 
