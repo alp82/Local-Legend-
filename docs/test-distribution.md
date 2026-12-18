@@ -2,7 +2,7 @@
 
 **Android testers** can bookmark the [latest preview APK](https://github.com/alp82/Local-Legend-/releases/latest/download/Local-Legend.apk). Open the downloaded file and install over the existing app. The November preview needs this step once. On the December 12 preview, use **Debug → Check for update** to get the banner. Future native changes offer **Update now** in the app. Regular changes arrive over the air.
 
-**iPhone testers** install [TestFlight](https://testflight.apple.com/) once and open the invitation link on their phone. Turn on Automatic Updates for Local Legend. A registered device and Developer Mode are only needed for the separate ad hoc workflow below.
+**iPhone testers** install [TestFlight](https://testflight.apple.com/) once and open the [Friends public link](https://testflight.apple.com/join/gJkpQWqB) on their phone. Turn on Automatic Updates for Local Legend. A registered device and Developer Mode are only needed for the separate ad hoc workflow below. The public link belongs to the Friends external group. New testers can join only while that group has an approved build in testing; the [privacy policy](privacy.md) is the URL Apple shows on Test Information.
 
 Run every command from `mobile/`. The Expo account is `alperortac`, and `eas-cli` is already logged in on this machine. Run the CLI as `npx eas-cli@latest <command>` or through the npm scripts in `mobile/package.json`.
 
@@ -114,7 +114,7 @@ and still receive credit. Use the tracking switch in Activity to start and stop 
 
 Use external testing for friends so they do not need access to App Store Connect. Keep internal testing for the development team.
 
-A privacy policy URL is required for external testing. TestFlight asks for it on the **Test Information** page. Because the app records location, write an honest policy and host it at a public URL before you add external testers.
+A privacy policy URL is required for external testing. The live policy is [docs/privacy.md](privacy.md), linked from Test Information as `https://github.com/alp82/Local-Legend-/blob/main/docs/privacy.md`. Because the app records location, keep that page honest and update it when the data we record changes.
 
 Beta App Review checks location use. Make the Beta App Description explain the background location recording, and match the permission prompts in `app.json`.
 
@@ -130,7 +130,7 @@ Beta App Review checks location use. Make the Beta App Description explain the b
 1. In **TestFlight > Test Information**, fill in the **Beta App Description**, **Feedback Email**, **Privacy Policy URL**, and **Beta App Review Information** (your contact details). The app signs players in anonymously.
 2. Under **External Testing**, click **+**, and create a group, such as `Friends`.
 3. In the group, add the build, answer **What to Test**, and click **Submit for Review**.
-4. After approval, add testers by email under **Testers**, or turn on **Public Link** and share the link.
+4. After approval, add testers by email under **Testers**, or share the existing [Friends public link](https://testflight.apple.com/join/gJkpQWqB). The link stays the same across builds of this group.
 5. Testers install **TestFlight** from the App Store and open the email or the link on their iPhone.
 
 Later builds of the same version usually skip review. A new version, such as `1.1.0`, needs review again.
