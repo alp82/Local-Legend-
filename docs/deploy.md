@@ -222,8 +222,11 @@ Re-enable the workflow and run **TestFlight → Run workflow** on main if the pr
 If Apple is processing a build or EAS is building one, the job waits for the next check. A scheduled
 check defers when the latest EAS build differs from the last Apple upload. Check the latest submission
 and re-run on main after fixing any problem. A retry can reuse a finished CI build for the same commit
-until its artifact expires. A new build consumes quota. The workflow never submits to App Store review,
-adds testers or accepts Apple declarations. For external groups see [test distribution](test-distribution.md#invite-external-testers).
+until its artifact expires. A new build consumes quota. Every run then puts the newest unexpired Apple build in the external
+**Friends** group and submits it to Beta App Review (`.github/scripts/testers.mjs`), waiting up to
+45 minutes for Apple to process a fresh upload. It uses the `ASC_KEY_ID`, `ASC_ISSUER_ID` and
+`ASC_PRIVATE_KEY` secrets of the release environment. A rejected review fails the job. The workflow
+never submits to App Store review or accepts Apple declarations. See [test distribution](test-distribution.md#invite-external-testers).
 
 **See what's live:** `npx eas update:list --branch preview` in `mobile/`, or the project's **Updates** page on
 expo.dev. Each platform has its own update group. The Debug screen on a phone shows its update ID and

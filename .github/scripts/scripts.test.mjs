@@ -12,6 +12,7 @@ import { dryRunMigrations } from './dry-run-migrations.mjs';
 import { appliedAmong } from './never-applied.mjs';
 import { functionsPlan, isApp, isPainter, LOCK_TIMEOUT, migrationPlan, parseNameStatus, touches } from './plan.mjs';
 import { artifact, plan as previewPlan } from './runtime-gate.mjs';
+import { next as testerPlan } from './testers.mjs';
 import { plan as testFlightPlan, verifyBuild } from './testflight.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -290,4 +291,17 @@ test('only reuse a verified TestFlight build for the deployed commit', () => {
     { gitCommitHash: A }, { buildProfile: 'production' }]) {
     assert.throws(() => verifyBuild({ ...build, ...change }, A, B));
   }
+});
+
+test('keep Friends testers on the newest unexpired Apple build', () => {
+  const b = (over) => ({ id: '4', processingState: 'VALID', expired: false, inGroup: false, reviewState: null, ...over });
+  assert.deepEqual(testerPlan([b()]).steps, ['add', 'submit']);
+  assert.deepEqual(testerPlan([b({ inGroup: true })]).steps, ['submit']);
+  assert.deepEqual(testerPlan([b({ reviewState: 'WAITING_FOR_REVIEW' })]).steps, ['add']);
+  assert.equal(testerPlan([b({ inGroup: true, reviewState: 'APPROVED' })]).action, 'current');
+  assert.equal(testerPlan([b({ processingState: 'PROCESSING' })]).action, 'wait');
+  assert.equal(testerPlan([b({ expired: true }), b({ id: '3' })]).build.id, '3');
+  assert.equal(testerPlan([]).action, 'none');
+  assert.throws(() => testerPlan([b({ processingState: 'INVALID' })]));
+  assert.throws(() => testerPlan([b({ reviewState: 'REJECTED' })]));
 });
