@@ -20,11 +20,15 @@ polite (`mobile/src/lib/feedback.ts`):
 
 | Moment | Sound | Vibration | Where |
 | ------ | ----- | --------- | ----- |
-| A chest opened on a walk | `chest-gold`, `chest-crystal` or `chest-gem`, by what it held | Success | `hooks/use-detours.ts`: an offer open at the last load and collected now. A chest collected while the app was in the background plays when the app comes back to the front. |
+| A chest opened on a walk | `chest-gold`, `chest-crystal` or `chest-gem`, by what it held | Success | `components/news-card.tsx`, as the chest on the "Chest opened!" card bursts open |
+| A mine captured | `deed` | Success | `components/news-card.tsx`, as the mine lands on its card |
+| A Ruler level gained | `level-up` | Success | `components/level-up-card.tsx`, after whatever brought the level |
 | A battle won (or land reclaimed) | `victory` | Success | `components/march-report.tsx`, as the report opens |
 | A battle lost, or a trap | `defeat` | Error | `components/march-report.tsx` |
-| A deed claimed | `deed` (`level-up` if it brought a Ruler level) | Success | `components/deed-won.tsx` |
-| A building raised or a mine upgraded | `build` (`level-up` if it brought a Ruler level) | Medium tap | `app/(tabs)/kingdom.tsx`, `components/mine-card.tsx` |
+| A deed claimed | `deed` | Success | `components/deed-won.tsx` |
+| A building raised or a mine upgraded | `build` | Medium tap | `app/(tabs)/kingdom.tsx`, `components/mine-card.tsx` |
+| A spell cast or a beacon raised | `deed` | Success | `app/(tabs)/kingdom.tsx`, `app/(tabs)/index.tsx` |
+| A trade made | `chest-gold` | Success | `app/(tabs)/kingdom.tsx` |
 | March out, Build, Upgrade, Claim a deed | – | Light tap | as the button is pressed |
 
 ## The music

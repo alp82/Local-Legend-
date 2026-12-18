@@ -128,16 +128,19 @@ export function weeklyPikemen(barracksLevel: number): number {
   return weeklyRecruits('pikeman', barracksLevel);
 }
 
-/** Art tier 1 to 3 for a building level, spread evenly over its levels. */
+/**
+ * Which of its 3 paintings a building or a mine shows at a level: the first at level 1, the
+ * second from level 2 (the first upgrade always shows), the third in the upper half of its levels.
+ */
 export function artTier(level: number, maxLevel: number): 1 | 2 | 3 {
   if (level <= 1) return 1;
-  return Math.min(3, 1 + Math.floor(((level - 1) * 3) / maxLevel)) as 1 | 2 | 3;
+  return level > (maxLevel + 1) / 2 ? 3 : 2;
 }
 
 /** "120 gold, 5 wood" for the non-zero amounts. */
 export function formatResources(amounts: Partial<Resources>): string {
   const parts = RESOURCE_IDS.filter((id) => (amounts[id] ?? 0) > 0).map(
-    (id) => `${new Intl.NumberFormat('en-US').format(amounts[id]!)} ${id}`,
+    (id) => `${new Intl.NumberFormat('en-US').format(amounts[id]!)} ${id === 'gems' && amounts[id] === 1 ? 'gem' : id}`,
   );
   return parts.length > 0 ? parts.join(', ') : 'free';
 }

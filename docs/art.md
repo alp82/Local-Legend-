@@ -22,7 +22,7 @@ code and the design document stay consistent.
 | File in UI Assets | In the game | App file | Used now |
 | --- | --- | --- | --- |
 | Inside castle view - clean | **The kingdom scene**, with a spot for every building, and the sky painted on above it (`scripts/generate-kingdom-sky.mjs`: the painting's top rows carried up into deeper blue with soft clouds), shown where the scene sits below the top bar | `kingdom/scene.jpg`, `kingdom/sky.jpg` | Kingdom screen |
-| Castle 1–3 | **Keep**, looks for levels 1–4, 5–7 and 8–10. The scene paints the Keep on its hill, so this art shows in the Keep's sheet | `kingdom/keep-*` | Keep's sheet |
+| Castle 1–3 | **Keep**, looks for levels 1, 2–5 and 6–10. The scene paints the Keep on its hill, so this art shows in the Keep's sheet, and as Home on the map | `kingdom/keep-*`, `map/home-castle-*` | Keep's sheet, map |
 | Barracks 1–3 | **Barracks** (Pikemen) | `kingdom/barracks-*` | Kingdom scene |
 | Treasury 1–3 | **Treasury** (storage caps, Ruler 1) | `kingdom/treasury-*` | Kingdom scene |
 | Mage guilde 1–3 | **Mage Guild** (spells, Ruler 5) | `kingdom/mage-guild-*` | Kingdom scene |
@@ -32,9 +32,9 @@ code and the design document stay consistent.
 | Stables 1–3 | **Stable** (bike strip, Ruler 5) | `kingdom/stable-*` | Kingdom scene |
 | Fantasy Tavern 1–3 | **Tavern** (richer offers, Ruler 3) | `kingdom/tavern-*` | Kingdom scene |
 | Watchtower 1–3 | **Watchtower** (offers a day, surge warning, Ruler 3) | `kingdom/watchtower-*` | Kingdom scene |
-| Gold Mine Upgrade Progression 1–3 | **Gold Mine**, conquered on the map | `map/gold-mine-*` | Not yet |
-| Stone mine 1–3 | **Quarry** (stone), claimed by walking | `map/quarry-*` | Not yet |
-| Sawmill 1–3 | **Sawmill** (wood), claimed by walking | `map/sawmill-*` | Not yet |
+| Gold Mine Upgrade Progression 1–3 | **Gold Mine**, conquered on the map | `map/gold-mine-*` | Map, mine card |
+| Stone mine 1–3 | **Quarry** (stone), claimed by walking | `map/quarry-*` | Map, mine card |
+| Sawmill 1–3 | **Sawmill** (wood), claimed by walking | `map/sawmill-*` | Map, mine card |
 | Crystals mine 1 | **Crystal vein**: the map marker for a crystal detour offer | `map/crystal-vein` | Not yet |
 | Gems mine 1 | **Gem vein**: the map marker for a gem detour offer | `map/gem-vein` | Not yet |
 | Resources: gold, wood, stone, crystals, gems | Resource icons, and large for what a cache holds | `ui/resource-*`, `ui/loot-*` | Top bar, cache card |
@@ -46,12 +46,24 @@ code and the design document stay consistent.
 | Example - deed earned | **The "Deed earned" card**: its laurel branch, ribbon (lettering painted out) and banners-and-mountains backdrop, each recolored for bronze, silver and gold by `scripts/generate-deed-art.mjs`, which also draws the light rays, glow, sparkle and gold leaf | `deeds/*` | Deeds screen |
 | Example - lair card | **The lair card**: the lair in its mountains between two torches (the close button painted out), the steel Defense shield and the VS shield | `lair/card-hero`, `lair/icon-defense`, `lair/icon-vs` | Camp card, battle report |
 | Example - chest card | **The chest card**: the chest overgrown with ivy in golden light (the close button painted out) | `lair/chest-hero` | Cache card |
-| Example - lair victory | **The battle report**: the lair in golden light under the green "Victory!" ribbon and its laurels (the red plate under it and the close button painted out), the chest on its gold, the green swords and the XP star | `lair/victory-hero`, `lair/chest`, `lair/icon-attack`, `lair/icon-xp` | Battle report |
-| Profile - background | **The Ruler screen's backdrop**: the castle, waterfalls and bridge, the hero standing on the stone terrace, low enough to clear a phone's camera | `heroes/*-banner` | Ruler screen |
+| Example - lair victory | **The battle report**: the lair in golden light under the green "Victory!" ribbon and its laurels (the red plate under it and the close button painted out), the chest on its gold, the green swords and the XP star | `lair/victory-hero`, `lair/chest`, `lair/icon-attack`, `lair/icon-xp` | Battle report, "Chest opened!" |
+| Profile - background | **The Ruler screen's backdrop**: the castle, waterfalls and bridge, the hero standing on the stone terrace, low enough to clear a phone's camera | `heroes/*-banner` | Ruler screen, level-up card |
 | Map hero - walking, Map hero - idle, Map hero - compass circle | **The hero on the map**, in place of the location dot: 8 walking and 8 standing frames with the painted ring cut away, and the compass circle he stands on | `map/hero-walk`, `map/hero-idle`, `map/hero-compass` | Map |
 
-Tiers: buildings have 3 looks but up to 10 levels. `artTier` in `mobile/src/lib/kingdom.ts`
-picks the look from the level.
+Tiers: buildings and mines have 3 looks but up to 10 levels. `artTier` in
+`mobile/src/lib/kingdom.ts` picks the look from the level, so that the first upgrade always
+shows:
+
+| Top level | Look 1 | Look 2 | Look 3 |
+| --- | --- | --- | --- |
+| 5 (mines) | 1 | 2–3 | 4–5 |
+| 7 (Barracks) | 1 | 2–4 | 5–7 |
+| 10 (the other buildings) | 1 | 2–5 | 6–10 |
+
+The same look shows everywhere: the kingdom scene, a building's or a mine's card, and the map,
+where a captured mine is drawn at its level and Home at the Keep's. A mine still to capture shows
+its first look. White left between the beams and wheels of a painting is cut out by naming a spot
+in it (`GAPS` in `mobile/scripts/cut-ui-assets.mjs`).
 
 ## Decisions
 
@@ -365,6 +377,30 @@ today, then what's built, then what's coming, each block on the same navy card:
 - **Next unlocks**, last and plain: the next three Ruler levels that unlock something (buildings,
   units, mines, the Keep's levels; `mobile/src/lib/ruler.ts`).
 
+### Celebrations
+
+A reward earned out in the world gets the battle report's fanfare
+(`components/celebration.tsx`): the card springs in with a glow breathing around it, its picture
+bursts into turning light and sparkles with the sound and the buzz on the same beat, the words
+rise, the rewards pop in one by one, gold drifts down, and a gleam crosses the button. With Reduce
+Motion on, it all stands still, finished.
+
+- **A chest opened**: the overgrown chest rattles for a second, then bursts open on its gold. The
+  title plate and the glow take the cache's color.
+- **A mine captured**: its painting lands in the light, with its first yield and what it pays
+  each day.
+- **A Ruler level** (`components/level-up-card.tsx`): the player's hero under their new level on a
+  shield, and what it brings within reach, or the next level that unlocks something. It comes after
+  every other card, on the map or in the kingdom, once for each level (`hooks/use-level-ups.ts`);
+  several levels at once share one card. The level a phone first sees isn't news.
+
+### Asking before something is spent
+
+A spell, a trade or a beacon opens a card in the game's frame, never the phone's own pop-up
+(`components/dialog-card.tsx`): its glyph on a medallion, its name on a plate, what it does, and
+what it costs beside what the player has, in red when it's short. The same card then turns into
+what came of it. The words are in `mobile/src/lib/powerDialogs.ts`.
+
 ### Markers on the map
 
 Chests, lairs and mines each get their own light under the painting, so they read apart at a
@@ -408,8 +444,9 @@ for a build without the Legend map.
 
 ### Home on the map
 
-Home shows as the Keep's painting (Castle 1, `map/home-castle`) with a "Home" label, standing in
-a ring of gold light around its base that slowly brightens and dims (`map/home-castle-glow`). The castle
+Home shows as the Keep's painting at its level (Castle 1–3, `map/home-castle-*`) with a "Home"
+label, standing in a ring of gold light around its base that slowly brightens and dims
+(`map/home-castle-*-glow`). The castle
 and the painted mines are part of the map: from street zoom (16) they double in size with each
 zoom level, like the streets, up to zoom 19. Zoomed out they stay markers big enough to spot (the
 castle about 40 dp across at zoom 14), each on a soft gold beacon that fades away by street zoom.

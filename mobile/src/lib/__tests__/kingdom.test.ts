@@ -95,14 +95,17 @@ describe('helpers', () => {
     expect(shortfall({ ...start, gold: 99.5 }, { ...start, gold: 100 })).toEqual({ gold: 1 });
   });
 
-  it('spreads three art tiers over the levels', () => {
-    expect([1, 2, 3, 4, 5, 6, 7].map((l) => artTier(l, 7))).toEqual([1, 1, 1, 2, 2, 3, 3]);
-    expect([0, 1, 4, 5, 7, 8, 10].map((l) => artTier(l, 10))).toEqual([1, 1, 1, 2, 2, 3, 3]);
+  it('shows the first upgrade, then the third painting in the upper half of the levels', () => {
+    expect([1, 2, 3, 4, 5].map((l) => artTier(l, 5))).toEqual([1, 2, 2, 3, 3]);
+    expect([1, 2, 3, 4, 5, 6, 7].map((l) => artTier(l, 7))).toEqual([1, 2, 2, 2, 3, 3, 3]);
+    expect([0, 1, 2, 5, 6, 10].map((l) => artTier(l, 10))).toEqual([1, 1, 2, 2, 3, 3]);
   });
 
   it('formats non-zero amounts', () => {
     expect(formatResources({ gold: 2400, wood: 8, stone: 0 })).toBe('2,400 gold, 8 wood');
     expect(formatResources({ gold: 0 })).toBe('free');
+    expect(formatResources({ crystal: 1, gems: 1 })).toBe('1 crystal, 1 gem');
+    expect(formatResources({ gems: 2 })).toBe('2 gems');
   });
 });
 

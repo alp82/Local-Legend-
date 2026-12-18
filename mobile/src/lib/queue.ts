@@ -13,13 +13,17 @@
 // close is retried on the next run; closing twice is harmless.
 import * as Battery from 'expo-battery';
 import { randomUUID } from 'expo-crypto';
+import { AppState } from 'react-native';
 
 import { db, emit, getKv, immediate, setKv } from './db';
+import { CLAIM, type UnsettledWalk } from './freshLand';
 import { findGaps, retryDelayMs, type Fix } from './geo';
 import { closeWalkSession, submitLocationBatch, type BatchResult, type LocationPoint } from './territoryApi';
 
 export const BATCH_SIZE = 200;
 export const GAP_MS = 2 * 60_000;
+/** With the app open, a walk's land, chests and mines come in sooner; in a pocket, the radio rests. */
+const UPLOAD_THROTTLE_OPEN_MS = 30_000;
 const UPLOAD_THROTTLE_MS = 60_000;
 const POINT_RETENTION_MS = 7 * 24 * 3600_000;
 const SESSION_RETENTION_MS = 30 * 24 * 3600_000;
@@ -234,13 +238,41 @@ export function uploadNow(): Promise<void> {
   return inFlight;
 }
 
-/** Called after new points arrive: uploads at most once a minute, and not before the retry backoff ends. */
+/**
+ * Called after new points arrive: uploads at most once a minute (every 30 s with the app open),
+ * and not before the retry backoff ends.
+ */
 export function maybeUpload(): Promise<void> {
   const now = Date.now();
   if (inFlight) return inFlight;
-  if (now - Number(getKv('last_upload_attempt') ?? 0) < UPLOAD_THROTTLE_MS) return Promise.resolve();
+  const throttle = AppState.currentState === 'active' ? UPLOAD_THROTTLE_OPEN_MS : UPLOAD_THROTTLE_MS;
+  if (now - Number(getKv('last_upload_attempt') ?? 0) < throttle) return Promise.resolve();
   if (now < Number(getKv('next_retry_at') ?? 0)) return Promise.resolve();
   return uploadNow();
+}
+
+/**
+ * The walks the server hadn't finished deciding about at `asOf`, for opening the Mist before it
+ * does (lib/freshLand.ts). The server decides about a stretch once it has the walk's next 2
+ * minutes, or once the walk is closed. Pass the time just before a territory load, so a stretch
+ * counts as decided only once the loaded land can have it.
+ */
+export function unsettledWalks(asOf: number): UnsettledWalk[] {
+  const sessions = db.getAllSync<{ id: string; sent: number | null }>(
+    `SELECT s.id, (SELECT MAX(t) FROM points p WHERE p.session_id = s.id AND p.sent_at <= ?) AS sent
+     FROM sessions s WHERE s.closed_at IS NULL OR s.closed_at > ?`,
+    asOf,
+    asOf,
+  );
+  return sessions
+    .map(({ id, sent }) => {
+      const settledUntil = sent === null ? -Infinity : sent - CLAIM.vehicleBufferMs;
+      // Earlier points too, so the first open stretch still sees the drive or the gap before it.
+      const from = sent === null ? 0 : settledUntil - 2 * CLAIM.vehicleBufferMs;
+      const points = db.getAllSync<LocationPoint>('SELECT t, lat, lng, acc, spd FROM points WHERE session_id = ? AND t >= ? ORDER BY t', id, from);
+      return { points, settledUntil };
+    })
+    .filter((w) => w.points.length > 0);
 }
 
 /** Not-yet-uploaded fixes per session, oldest first, for drawing the local track. */

@@ -113,15 +113,20 @@ export function crop(img, x0, y0, w, h) {
 /**
  * Makes the white background transparent: flood-fills near-white pixels connected to the
  * image border, then turns white into alpha ("color to alpha") on those pixels and a thin
- * band around them, so anti-aliased edges keep no white halo.
+ * band around them, so anti-aliased edges keep no white halo. With `from` (points [x, y]), it
+ * fills from those instead of the border: the background seen through gaps in the painting.
  */
-export function cutWhite(img, { threshold = 225, band = 2 } = {}) {
+export function cutWhite(img, { threshold = 225, band = 2, from = null } = {}) {
   const { width: w, height: h, data } = img;
   const bg = new Uint8Array(w * h);
   const light = (p) => Math.min(data[p * 4], data[p * 4 + 1], data[p * 4 + 2]) >= threshold;
   const stack = [];
-  for (let x = 0; x < w; x++) stack.push(x, (h - 1) * w + x);
-  for (let y = 0; y < h; y++) stack.push(y * w, y * w + w - 1);
+  if (from) {
+    for (const [x, y] of from) for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) stack.push((y + j) * w + x + i);
+  } else {
+    for (let x = 0; x < w; x++) stack.push(x, (h - 1) * w + x);
+    for (let y = 0; y < h; y++) stack.push(y * w, y * w + w - 1);
+  }
   while (stack.length) {
     const p = stack.pop();
     if (bg[p] || !light(p)) continue;

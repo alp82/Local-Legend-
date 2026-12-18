@@ -1,7 +1,7 @@
 import { Camera, type CameraRef, Map, NativeUserLocation } from '@maplibre/maplibre-react-native';
 import { router, usePathname } from 'expo-router';
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Animated, AppState, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, AppState, Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -22,7 +22,9 @@ import {
   TerritoryLayer,
   TrackLayer,
 } from '@/components/map-layers';
+import { type Dialog, DialogCard } from '@/components/dialog-card';
 import { LegendMapLayer } from '@/components/legend-map-layer';
+import { LevelUpCard } from '@/components/level-up-card';
 import { MapCompass, type MapCompassRef } from '@/components/map-compass';
 import { MysteryCard, RevealAsk, RevealOverlay } from '@/components/map-reveal';
 import { PerfReadout, type PerfStats } from '@/components/perf-readout';
@@ -42,7 +44,13 @@ import { mineForSite } from '@/lib/mines';
 import { FONT, RADIUS, UI } from '@/components/theme';
 import { useDetours } from '@/hooks/use-detours';
 import { useEconomy } from '@/hooks/use-economy';
+import { useBuildingLevels } from '@/hooks/use-building-levels';
 import { useHome } from '@/hooks/use-home';
+import { useLand } from '@/hooks/use-land';
+import { useLevelUps } from '@/hooks/use-level-ups';
+import { useMapAsk } from '@/hooks/use-map-ask';
+import { useMineLevels } from '@/hooks/use-mine-levels';
+import { useSettled } from '@/hooks/use-settled';
 import { useReportTutorial, useTutorialAsk, useTutorialStep } from '@/hooks/use-tutorial';
 import { useLegendMap, useLegendMapStart } from '@/hooks/use-legend-map';
 import { useFollowCamera } from '@/hooks/use-follow-camera';
@@ -51,9 +59,10 @@ import { finishMapReveal, useMapReveal, usePlayerPosition } from '@/hooks/use-ma
 import { useRuler } from '@/hooks/use-ruler';
 import { useNews } from '@/hooks/use-news';
 import { usePowers } from '@/hooks/use-powers';
-import { MAP_POWER_TEXT, type MapPower, mapPowers, refusalText, zonesJson } from '@/lib/powers';
+import { aimDialog, beaconDialog, castDialog, spellDialog } from '@/lib/powerDialogs';
+import { MAP_POWER_TEXT, type MapPower, mapPowers, zonesJson } from '@/lib/powers';
 import { castSpell, placeBeacon } from '@/lib/powersApi';
-import { formatResources } from '@/lib/kingdom';
+import { artTier, formatResources } from '@/lib/kingdom';
 import { rules } from '@/lib/rules.generated';
 import { useSites } from '@/hooks/use-sites';
 import { getKv, onQueueEvent, setKv } from '@/lib/db';
@@ -61,13 +70,16 @@ import { cachePlace, detoursJson } from '@/lib/detours';
 import type { DetourOffer } from '@/lib/detoursApi';
 import { useDebugSettings } from '@/lib/debugSettings';
 import { fakeWorld, type FakeWorld } from '@/lib/fakeTerritory';
-import { buildFog, cellGridLines, geometryStats, revealArea } from '@/lib/geo';
+import { celebrate } from '@/lib/feedback';
+import { walkStripM } from '@/lib/freshLand';
+import { buildFog, cellGridLines, geometryStats } from '@/lib/geo';
 import { LOOKING_CAPTION, mysteryJson, NO_MINES_CAPTION, REVEAL_CAPTIONS } from '@/lib/mapReveal';
 import { buildMistBands } from '@/lib/mistBands';
 import { pendingTrack } from '@/lib/queue';
 import type { BBox, Site } from '@/lib/sitesApi';
 import { siteType } from '@/lib/siteTypes';
-import { fetchTerritory, type Territory, type TerritoryGeoJSON } from '@/lib/territoryApi';
+import type { MineLevels } from '@/lib/minesApi';
+import type { TerritoryGeoJSON } from '@/lib/territoryApi';
 import {
   isTrackingWanted,
   openSettings,
@@ -82,7 +94,6 @@ import {
 
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 const MAP_BACKGROUND = '#f2efe9';
-const REVEAL_MS = 1800;
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 const EMPTY_JSON = JSON.stringify(EMPTY);
 const GRID_MIN_ZOOM = 17;
@@ -140,13 +151,13 @@ function prepareTerritory(claimed: TerritoryGeoJSON | undefined) {
  */
 const MAP_SITE_KINDS: ReadonlySet<Site['kind']> = new Set(['mine']);
 
-/** Sites as map features; the icon, label and draw priority are worked out here. */
-function sitesJson(sites: Site[]): string {
+/** Sites as map features; the icon (a mine's at its level), label and draw priority are worked out here. */
+function sitesJson(sites: Site[], mines: MineLevels): string {
   return JSON.stringify({
     type: 'FeatureCollection',
     features: sites.filter((s) => MAP_SITE_KINDS.has(s.kind)).map((s) => {
       const owned = s.visibility === 'owned';
-      const painted = s.kind === 'mine' ? mineIcon(s.subtype) : null;
+      const painted = s.kind === 'mine' ? mineIcon(s.subtype, owned ? mines[s.id] : 1) : null;
       return {
         type: 'Feature',
         properties: {
@@ -181,7 +192,6 @@ const MIST_LABEL: Record<MistLevel, string> = { full: 'Mist: Full', high: 'Mist:
 type SelectedSite = { id: string; name: string | null; type: string; kind: string; subtype: string; owned: boolean };
 
 export default function MapScreen() {
-  const prevClaimed = useRef<TerritoryGeoJSON | null>(null);
   const cameraRef = useRef<CameraRef>(null);
   const compassRef = useRef<MapCompassRef>(null);
   /** The map's bearing, for the hero to face the right way on a turned map. */
@@ -189,15 +199,11 @@ export default function MapScreen() {
   const getBearing = useCallback(() => bearingRef.current, []);
   const [mist, setMist] = useState<MistLevel>('high');
   const [mapError, setMapError] = useState<string | null>(null);
-  const [territory, setTerritory] = useState<Territory | null>(null);
-  const [territoryError, setTerritoryError] = useState<string | null>(null);
   const [track, setTrack] = useState(pendingTrack);
   const [tracking, setTracking] = useState(isTrackingWanted);
   const [permission, setPermission] = useState<PermissionState | null>(null);
   const [prompt, setPrompt] = useState<Exclude<PermissionState, 'granted'> | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [reveal, setReveal] = useState(EMPTY);
-  const [revealK, setRevealK] = useState(0);
   const [view, setView] = useState<{ bounds: BBox; zoom: number } | null>(null);
   const [selected, setSelected] = useState<SelectedSite | null>(null);
   const [selectedOffer, setSelectedOffer] = useState<number | null>(null);
@@ -206,10 +212,17 @@ export default function MapScreen() {
   const [fake, setFake] = useState<FakeWorld | null>(fakeCache);
   const debug = useDebugSettings();
 
+  const economy = useEconomy();
+  // The land, opening along the walk as each GPS fix comes in (hooks/use-land.ts).
+  const buildings = useBuildingLevels();
+  const land = useLand(walkStripM(economy.economy?.ruler?.hero, buildings.cartographersGuild ?? 0));
+  const { territory } = land;
+
   const fakeOn = debug.fakeTerritory && fake !== null;
   const shown = fakeOn ? fake.territory : territory;
-  const prepared = useMemo(() => prepareTerritory(shown?.claimed), [shown]);
-  const revealJson = useMemo(() => JSON.stringify(reveal), [reveal]);
+  const claimed = fakeOn ? fake.territory.claimed : land.claimed;
+  const prepared = useMemo(() => prepareTerritory(claimed), [claimed]);
+  const revealJson = useMemo(() => JSON.stringify(land.opened), [land.opened]);
   const trackJson = useMemo(() => JSON.stringify(track), [track]);
 
   // Beacons, Wards and Scry patches; a new Scry patch reloads the sites it reveals.
@@ -220,7 +233,9 @@ export default function MapScreen() {
   const sites = fakeOn ? fake.sites : sitesState.sites;
   // The real home; the fake realm (debug) has none.
   const home = useHome((territory?.totalCells ?? 0) > 0);
-  const sitesData = useMemo(() => sitesJson(sites), [sites]);
+  // The player's upgraded mines, drawn at their level.
+  const mines = useMineLevels();
+  const sitesData = useMemo(() => sitesJson(sites, mines.levels), [sites, mines.levels]);
 
   const detoursState = useDetours(!debug.fakeTerritory);
   // Mines captured and chests opened, announced once each.
@@ -254,6 +269,8 @@ export default function MapScreen() {
   const [magic, setMagic] = useState<MapPower | null>(null);
   // The walk bar at the bottom: closed, or open on today's walk, detours, lairs and actions.
   const [barOpen, setBarOpen] = useState(false);
+  /** Asking before a spell or a beacon, and what came of it. */
+  const [dialog, setDialog] = useState<Dialog | null>(null);
 
   // The first steps (docs/tutorial.md): the map ticks off the first land and the first raid,
   // points at the shoe, and opens the lairs when the step's button asks.
@@ -267,6 +284,19 @@ export default function MapScreen() {
     setSelectedCamp(null);
     setSelectedMystery(null);
     setBarOpen(true);
+  });
+
+  // From the Mage Guild or the Order of the Dawn: aim a spell or a beacon, or pick a detour to Lure.
+  useMapAsk((ask) => {
+    setSelected(null);
+    setSelectedOffer(null);
+    setSelectedCamp(null);
+    setSelectedMystery(null);
+    setReclaimMode(false);
+    setReclaimSpot(null);
+    setMagicMenu(false);
+    setMagic(ask === 'detours' ? null : ask);
+    setBarOpen(ask === 'detours');
   });
 
   const gridOn = debug.alignmentGrid && !!view && view.zoom >= GRID_MIN_ZOOM;
@@ -307,51 +337,64 @@ export default function MapScreen() {
     return () => clearTimeout(timer);
   }, [needFake]);
 
-  /** Casts Scry or Ward, or raises a beacon, at a tapped point, after a confirm. */
+  /** Asks before casting Scry or Ward, or raising a beacon, at a tapped point. */
   function aimMagic(power: MapPower, lat: number, lng: number) {
-    const what =
-      power === 'beacon'
-        ? { title: 'Raise a beacon here?', body: 'Land around it is safe from the surge in every week you walk near it.', go: 'Raise it' }
-        : {
-            title: `Cast ${rules.spells[power].name} here?`,
-            body: `${rules.spells[power].effect}. Costs ${formatResources(rules.spells[power].cost)}.`,
-            go: 'Cast',
-          };
-    const failed = (e: unknown) => Alert.alert('Something went wrong', message(e));
-    Alert.alert(what.title, what.body, [
-      { text: 'Not now', style: 'cancel' },
-      {
-        text: what.go,
-        onPress: () => {
+    if (!powers) return;
+    const card = aimDialog(power, powers, economy.economy?.resources);
+    if (card.note) {
+      setDialog(card);
+      return;
+    }
+    setDialog({
+      ...card,
+      confirm: {
+        label: power === 'beacon' ? 'Light it' : `Cast ${rules.spells[power].name}`,
+        run: async () => {
           if (power === 'beacon') {
-            placeBeacon(lat, lng).then((r) => {
-              powersState.set(r.powers);
-              if (!r.ok) Alert.alert('Not here', refusalText(r));
-            }, failed);
-          } else {
-            castSpell(power, { lat, lng }).then((r) => {
-              powersState.set(r.powers);
-              economy.set(r.economy);
-              if (!r.ok) Alert.alert('Not now', refusalText(r));
-            }, failed);
+            const r = await placeBeacon(lat, lng);
+            powersState.set(r.powers);
+            if (r.ok) celebrate('deed');
+            return beaconDialog(r);
           }
+          const r = await castSpell(power, { lat, lng });
+          powersState.set(r.powers);
+          economy.set(r.economy);
+          if (r.ok) celebrate('deed');
+          return castDialog(r);
         },
       },
-    ]);
+    });
   }
 
   /** Lure: pulls the open detour closer, then reloads the detours to show where it moved. */
   function lureOffer(id: number) {
-    castSpell('lure', { offer: id }).then(
-      (r) => {
-        powersState.set(r.powers);
-        economy.set(r.economy);
-        if (r.ok) {
-          detoursState.reload();
-          Alert.alert('Lured', `It's now ${Math.round(r.offRouteM ?? 0)} m from your route: +${r.addedMin} min.`);
-        } else Alert.alert('Not now', refusalText(r));
-      },
-      (e) => Alert.alert('Something went wrong', message(e)),
+    if (!powers) return;
+    const card = spellDialog('lure', powers, economy.economy?.resources);
+    setSelectedOffer(null);
+    // One modal at a time: the spell's card opens once the detour's has gone.
+    setTimeout(
+      () =>
+        setDialog(
+          card.note
+            ? card
+            : {
+                ...card,
+                confirm: {
+                  label: 'Cast Lure',
+                  run: async () => {
+                    const r = await castSpell('lure', { offer: id });
+                    powersState.set(r.powers);
+                    economy.set(r.economy);
+                    if (r.ok) {
+                      celebrate('deed');
+                      detoursState.reload();
+                    }
+                    return castDialog(r);
+                  },
+                },
+              },
+        ),
+      400,
     );
   }
 
@@ -387,23 +430,6 @@ export default function MapScreen() {
       subtype: String(p.subtype ?? ''),
       owned: p.vis === 'owned',
     });
-  }
-
-  function onTerritory(next: Territory) {
-    const fresh = revealArea(prevClaimed.current, next.claimed);
-    prevClaimed.current = next.claimed;
-    // Claims only grow, so the same cell count means the same land: keep the old object
-    // and skip rebuilding and resending the fog.
-    setTerritory((cur) => (cur && cur.totalCells === next.totalCells && cur.areaM2 === next.areaM2 ? cur : next));
-    setTerritoryError(null);
-    if (fresh.features.length > 0) {
-      setRevealK(1);
-      setReveal(fresh);
-    }
-  }
-
-  function loadTerritory() {
-    fetchTerritory().then(onTerritory, (e) => setTerritoryError(message(e)));
   }
 
   async function continueFlow(state: PermissionState) {
@@ -446,9 +472,15 @@ export default function MapScreen() {
     }
   }
 
+  /** Opens the Mist along the walk so far. In a pocket there's nothing to see, so it waits. */
+  function openWalked() {
+    if (!debug.fakeTerritory && AppState.currentState === 'active') land.walked(prepared.fogBuildMs + prepared.fogJsonMs + prepared.bandsMs);
+  }
+
   // Back from settings or the background: refresh everything and resume a pending permission flow.
   const onActive = useEffectEvent(() => {
-    loadTerritory();
+    openWalked();
+    land.load();
     setTrack(pendingTrack());
     setTracking(isTrackingWanted());
     permissionState().then((state) => {
@@ -458,12 +490,13 @@ export default function MapScreen() {
   });
   const onQueue = useEffectEvent((event: 'points' | 'upload' | 'tracking') => {
     setTrack(pendingTrack());
-    if (event === 'upload') loadTerritory();
+    if (event === 'points') openWalked();
+    if (event === 'upload') land.load();
     if (event === 'tracking') setTracking(isTrackingWanted());
   });
 
   const onMount = useEffectEvent(() => {
-    loadTerritory();
+    land.load();
     permissionState().then(setPermission);
   });
 
@@ -476,18 +509,6 @@ export default function MapScreen() {
       unsubscribe();
     };
   }, []);
-
-  // Reveal: newly claimed land starts covered and the Mist over it fades away.
-  useEffect(() => {
-    if (reveal.features.length === 0) return;
-    const start = Date.now();
-    const timer = setInterval(() => {
-      const k = Math.min(1, (Date.now() - start) / REVEAL_MS);
-      setRevealK((1 - k) ** 2);
-      if (k >= 1) clearInterval(timer);
-    }, 50);
-    return () => clearInterval(timer);
-  }, [reveal]);
 
   const canShowLocation = permission === 'granted' || !!permission?.startsWith('background');
 
@@ -527,7 +548,12 @@ export default function MapScreen() {
   }, [hud, hudOff]);
 
   const cam = useFollowCamera(cameraRef, canShowLocation, intro.holdCamera);
-  const economy = useEconomy();
+  // A new Ruler level, congratulated once every other card has had its turn.
+  const levelUps = useLevelUps(debug.fakeTerritory ? undefined : economy.economy?.rulerLevel);
+  const newsUp = news.item && !offer && !selected && !camp && !report && !mystery && !dialog ? news.item : null;
+  const showLevelUp = useSettled(
+    !!levelUps.up && onMap && !hudOff && !news.item && !offer && !selected && !camp && !report && !mystery && !dialog && !reclaimSpot && !prompt,
+  );
   const selectedMine = selected?.kind === 'mine' ? mineForSite(selected.subtype) : null;
   // The map's own controls sit just below the top bar and the button row.
   const insets = useSafeAreaInsets();
@@ -626,10 +652,10 @@ export default function MapScreen() {
           level={mist}
         />
         <MistFrontLayer data={intro.curtain?.front ?? EMPTY_JSON} level={mist} />
-        <RevealLayer data={revealJson} level={mist} k={revealK} />
+        <RevealLayer data={revealJson} level={mist} />
         <TerritoryLayer data={prepared.claimedJson} />
         <GridLayer data={gridJson} />
-        {home && !fakeOn && <HomeLayer lng={home.lng} lat={home.lat} />}
+        {home && !fakeOn && <HomeLayer lng={home.lng} lat={home.lat} look={artTier(buildings.keep ?? 1, rules.buildings.keep.maxLevel)} />}
         <SitesLayer data={sitesData} onPress={onSitePress} />
         <MysteryLayer
           data={mysteryData}
@@ -773,7 +799,9 @@ export default function MapScreen() {
                 rulerLevel={economy.economy?.rulerLevel ?? 1}
                 hero={economy.economy?.ruler?.hero}
                 balances={economy.economy?.resources}
+                level={mines.levels[selected.id] ?? 1}
                 onEconomy={economy.set}
+                onLevel={(level) => mines.raise(selected.id, level)}
                 onClose={() => setSelected(null)}
               />
             )}
@@ -824,9 +852,11 @@ export default function MapScreen() {
               />
             )}
 
-            {news.item && !offer && !selected && !camp && !report && !mystery && (
-              <NewsCard item={news.item} rulerLevel={economy.economy?.rulerLevel ?? 1} onClose={news.dismiss} />
-            )}
+            {newsUp && <NewsCard item={newsUp} rulerLevel={economy.economy?.rulerLevel ?? 1} onClose={news.dismiss} />}
+
+            {showLevelUp && levelUps.up && <LevelUpCard {...levelUps.up} ruler={ruler ?? null} onClose={levelUps.dismiss} />}
+
+            {dialog && <DialogCard dialog={dialog} onClose={() => setDialog(null)} />}
 
             {prompt && (
               <View style={styles.card}>
@@ -848,9 +878,9 @@ export default function MapScreen() {
               </Text>
             )}
 
-            {(error || territoryError) && (
+            {(error || land.error) && (
               <Text style={styles.error} numberOfLines={2}>
-                {error ?? `Territory: ${territoryError}`}
+                {error ?? `Territory: ${land.error}`}
               </Text>
             )}
 

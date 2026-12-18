@@ -12,7 +12,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   AccessibilityInfo,
-  Alert,
   Animated,
   Easing,
   Image,
@@ -33,6 +32,7 @@ import type { DetourOffer } from '@/lib/detoursApi';
 import type { Economy, WeekGoals } from '@/lib/economyApi';
 import { acres, pitches } from '@/lib/format';
 
+import { DialogCard } from './dialog-card';
 import { TapHint } from './tap-hint';
 import { FONT, RADIUS, UI } from './theme';
 
@@ -59,6 +59,7 @@ export function MapStats({
   mistLabel: string;
   onMist: () => void;
 }) {
+  const [landOpen, setLandOpen] = useState(false);
   return (
     <View style={styles.stats} pointerEvents="box-none">
       <View style={styles.chip} accessible accessibilityLabel={`Walked today: ${todayKm === null ? 'loading' : `${km(todayKm)} kilometers`}`}>
@@ -72,13 +73,7 @@ export function MapStats({
         accessibilityLabel={`Land: ${landM2 === null ? 'under the Mist' : acres(landM2)}`}
         accessibilityHint="Says how big that is"
         disabled={landM2 === null}
-        onPress={() =>
-          landM2 !== null &&
-          Alert.alert(
-            `Your land: ${acres(landM2)}`,
-            `That's ${pitches(landM2)}. An acre is about half a football pitch.\n\nEvery street you walk for the first time claims a strip 60 m wide; walking it again keeps it yours.`,
-          )
-        }
+        onPress={() => setLandOpen(true)}
         style={({ pressed }) => [styles.chip, pressed && styles.pressed]}>
         <Image source={ICON_FLAG} style={styles.chipIcon} />
         <Text style={styles.chipText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
@@ -96,6 +91,18 @@ export function MapStats({
           {mistLabel}
         </Text>
       </Pressable>
+      {landOpen && landM2 !== null && (
+        <DialogCard
+          dialog={{
+            tone: 'gold',
+            kicker: 'Your realm',
+            icon: ICON_FLAG,
+            title: acres(landM2),
+            body: `That's ${pitches(landM2)}. An acre is about half a football pitch.\n\nEvery street you walk for the first time claims a strip 60 m wide; walking it again keeps it yours.`,
+          }}
+          onClose={() => setLandOpen(false)}
+        />
+      )}
     </View>
   );
 }

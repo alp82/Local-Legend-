@@ -73,6 +73,11 @@ export const SPELL_ORDER: SpellId[] = ['lure', 'scry', 'ward', 'rally', 'farSigh
 
 export const SPELL_GLYPHS: Record<SpellId, string> = { lure: '🧲', scry: '🔮', ward: '🛡️', rally: '📯', farSight: '👁️' };
 
+/** What a spell does, in the game's words: the sheet's line, without its notes to the designer. */
+export function spellEffect(spell: SpellId): string {
+  return spell === 'rally' ? 'Your next army marches 25% stronger' : rules.spells[spell].effect.replace(/ \([^)]*\)$/, '');
+}
+
 /** Where a spell is cast: here on its row, on the map, or from a detour's card. */
 export const SPELL_WHERE: Record<SpellId, 'here' | 'map' | 'detour'> = {
   lure: 'detour',
@@ -89,7 +94,7 @@ export function spellRow(spell: SpellId, powers: Powers, balances: Resources): S
   const def = rules.spells[spell];
   const row = { spell, title: def.name, glyph: SPELL_GLYPHS[spell], cost: formatResources(def.cost) };
   if (powers.mageGuildLevel < def.mageGuildLevel) {
-    return { ...row, note: `Mage Guild level ${def.mageGuildLevel} · ${def.effect}`, ready: false };
+    return { ...row, note: `Mage Guild level ${def.mageGuildLevel} · ${spellEffect(spell)}`, ready: false };
   }
   if ((spell === 'lure' && powers.lureCastToday) || (spell === 'farSight' && powers.farSightCastToday)) {
     return { ...row, note: spell === 'farSight' ? 'Cast today: tap to see tomorrow’s detours' : 'Cast today; again tomorrow', ready: spell === 'farSight' };
@@ -99,7 +104,7 @@ export function spellRow(spell: SpellId, powers: Powers, balances: Resources): S
   if (short) return { ...row, note: `Missing ${formatResources(short)}`, ready: false };
   const where =
     SPELL_WHERE[spell] === 'map' ? 'Cast it on the map: ✦ Magic' : SPELL_WHERE[spell] === 'detour' ? 'Cast it from a detour’s card on the map' : 'Tap to cast';
-  return { ...row, note: `${def.effect} · ${where}`, ready: true };
+  return { ...row, note: `${spellEffect(spell)} · ${where}`, ready: true };
 }
 
 /** Why the server said no, in words. */

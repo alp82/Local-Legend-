@@ -2,10 +2,10 @@
 // "Glow and flags"):
 //   assets/overlays/land-{meadow,forest,field,water}.png  seamless textures for the land when
 //     zoomed out past the painted Legend map (components/painted-land-layer.tsx)
-//   assets/map/home-castle-glow.png  a gold ring of light around the castle's base
-//   assets/map/<mine>-glow.png       the front half of that ring, for a mine's base
+//   assets/map/home-castle-<1-3>-glow.png  a gold ring of light around the castle's base, at each look
+//   assets/map/<mine>-<1-3>-glow.png       the front half of that ring, for a mine's base
 //   assets/map/camp-<kind>-glow.png  red light at the front of a monster lair's base
-//   assets/map/<mine>-flag.png       a flag with the mine's resource, for a captured mine
+//   assets/map/<mine>-<1-3>-flag.png       a flag with the mine's resource, for a captured mine
 //   assets/map/cache-tag.png         the dark pill with a gold rim under a detour chest, behind
 //     the time it adds ("+5 min")
 // Each glow and flag is drawn on the canvas of the art it goes with, grown by a margin, so the
@@ -172,10 +172,18 @@ const RED = [240, 36, 22];
  * for a mine; the castle gets the whole ring. `anchor` is the art's icon-anchor on the map.
  */
 const ART = {
-  'home-castle': { cx: 95, cy: 164, rx: 92, ry: 26, pad: [16, 24], front: false, anchor: 'bottom' },
+  'home-castle-1': { cx: 95, cy: 164, rx: 92, ry: 26, pad: [16, 24], front: false, anchor: 'bottom' },
+  'home-castle-2': { cx: 113, cy: 190, rx: 109, ry: 31, pad: [16, 24], front: false, anchor: 'bottom' },
+  'home-castle-3': { cx: 118, cy: 215, rx: 114, ry: 32, pad: [16, 24], front: false, anchor: 'bottom' },
   'gold-mine-1': { cx: 100, cy: 122, rx: 96, ry: 24, pad: [16, 40], front: true, anchor: 'center', resource: 'gold' },
+  'gold-mine-2': { cx: 118, cy: 171, rx: 114, ry: 29, pad: [16, 40], front: true, anchor: 'center', resource: 'gold' },
+  'gold-mine-3': { cx: 134, cy: 181, rx: 130, ry: 33, pad: [16, 40], front: true, anchor: 'center', resource: 'gold' },
   'quarry-1': { cx: 80, cy: 118, rx: 78, ry: 22, pad: [16, 40], front: true, anchor: 'center', resource: 'stone' },
+  'quarry-2': { cx: 90, cy: 134, rx: 87, ry: 25, pad: [16, 40], front: true, anchor: 'center', resource: 'stone' },
+  'quarry-3': { cx: 104, cy: 182, rx: 101, ry: 28, pad: [16, 40], front: true, anchor: 'center', resource: 'stone' },
   'sawmill-1': { cx: 97, cy: 142, rx: 94, ry: 24, pad: [16, 40], front: true, anchor: 'center', resource: 'wood' },
+  'sawmill-2': { cx: 118, cy: 147, rx: 115, ry: 29, pad: [16, 40], front: true, anchor: 'center', resource: 'wood' },
+  'sawmill-3': { cx: 126, cy: 192, rx: 123, ry: 31, pad: [16, 40], front: true, anchor: 'center', resource: 'wood' },
 };
 
 /** The glow canvas: the art's, grown by the margin (only below, for a bottom anchor). */
@@ -329,20 +337,19 @@ for (const [name, fn] of Object.entries(TEXTURES)) {
 if (preview) mkdirSync(join(root, '..', '.preview'), { recursive: true });
 for (const [name, a] of Object.entries(ART)) {
   const art = readPng(readFileSync(join(mapDir, `${name}.png`)));
-  const base = name.replace(/-1$/, '');
   const g = glow(art, a);
-  writeFileSync(join(mapDir, `${base}-glow.png`), writePng(g));
+  writeFileSync(join(mapDir, `${name}-glow.png`), writePng(g));
   const c = canvasOf(art, a);
   let shown = overAt(g, art, c.ox, c.oy);
   if (a.resource) {
     const icon = readPng(readFileSync(join(root, 'assets', 'ui', `resource-${a.resource}@3x.png`)));
     const f = flag(art, a, icon);
-    writeFileSync(join(mapDir, `${base}-flag.png`), writePng(f));
+    writeFileSync(join(mapDir, `${name}-flag.png`), writePng(f));
     shown = overAt(shown, f, 0, 0);
   }
   if (preview) {
     const bg = draw(shown.width, shown.height, (x, y) => [...TEXTURES['land-meadow']((x % TEX) / TEX, (y % TEX) / TEX)]);
-    writeFileSync(join(root, '..', '.preview', `${base}.png`), writePng(overAt(bg, shown, 0, 0)));
+    writeFileSync(join(root, '..', '.preview', `${name}.png`), writePng(overAt(bg, shown, 0, 0)));
   }
 }
 // A lair's light, at 1x, 2x and 3x like its art: the canvas is the art's plus LAIR_PAD dp at the

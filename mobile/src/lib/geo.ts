@@ -1,4 +1,4 @@
-// Pure geometry helpers for the Mist (fog of war), reveal effect and gap detection.
+// Pure geometry helpers for the Mist (fog of war), the claim grid and gap detection.
 import type { BBox } from './sitesApi';
 import type { TerritoryGeoJSON } from './territoryApi';
 
@@ -66,58 +66,6 @@ export function buildFog(claimed: TerritoryGeoJSON | null | undefined): GeoJSON.
       },
     ],
   };
-}
-
-function ringKey(ring: Ring): string {
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (const [x, y] of ring) {
-    if (x < minX) minX = x;
-    if (y < minY) minY = y;
-    if (x > maxX) maxX = x;
-    if (y > maxY) maxY = y;
-  }
-  return [ring.length, minX, minY, maxX, maxY].map((n) => n.toFixed(7)).join(',');
-}
-
-function pointInRing([x, y]: Position, ring: Ring): boolean {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i];
-    const [xj, yj] = ring[j];
-    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
-}
-
-/**
- * Land that is claimed in `next` but wasn't in `prev`, for the reveal fade: each new or
- * changed claimed polygon, with the previously claimed polygons inside it cut out.
- * Unchanged polygons (same vertex count and bounding box) are skipped. Empty when `prev`
- * is null (first load shows the map as-is).
- */
-export function revealArea(
-  prev: TerritoryGeoJSON | null | undefined,
-  next: TerritoryGeoJSON | null | undefined,
-): GeoJSON.FeatureCollection {
-  const features: GeoJSON.Feature[] = [];
-  if (prev) {
-    const prevOuters = polygonsOf(prev).map((p) => p[0]);
-    const prevKeys = new Set(prevOuters.map(ringKey));
-    for (const poly of polygonsOf(next)) {
-      const outer = poly[0];
-      if (prevKeys.has(ringKey(outer))) continue;
-      const holes = prevOuters.filter((r) => pointInRing(r[0], outer)).map((r) => orient(r, false));
-      features.push({
-        type: 'Feature',
-        properties: {},
-        geometry: { type: 'Polygon', coordinates: [orient(outer, true), ...holes] },
-      });
-    }
-  }
-  return { type: 'FeatureCollection', features };
 }
 
 /** Great-circle distance in meters. */
