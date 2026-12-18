@@ -94,3 +94,12 @@ jobs:
           jq --arg id "$ASC_ID" '.submit.testflight.ios.ascAppId = $id' eas.json > "$RUNNER_TEMP/submit.json"
           cp "$RUNNER_TEMP/submit.json" eas.json
           npx eas submit -p ios -e testflight --id "$BUILD_ID" --no-auto-testflight-setup --non-interactive --wait
+      - name: Give Friends testers the newest build
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          ASC_ID: ${{ steps.plan.outputs.asc_id }}
+          # Wait for Apple to process a build this run uploaded. Otherwise catch up on an earlier upload.
+          WAIT: ${{ steps.build.outputs.id != '' && '45' || '0' }}
+        run: node ../.github/scripts/testers.mjs "$ASC_ID" "$WAIT"
