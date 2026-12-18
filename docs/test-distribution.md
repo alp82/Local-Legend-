@@ -133,7 +133,7 @@ Beta App Review checks location use. Make the Beta App Description explain the b
 4. After approval, add testers by email under **Testers**, or share the existing [Friends public link](https://testflight.apple.com/join/gJkpQWqB). The link stays the same across builds of this group.
 5. Testers install **TestFlight** from the App Store and open the email or the link on their iPhone.
 
-Later builds of the same version usually skip review. A new version, such as `1.1.0`, needs review again.
+The TestFlight workflow keeps Friends current: each new upload joins the group and goes to Beta App Review on its own. Later builds of the same version are usually approved within minutes. A new version, such as `1.1.0`, gets a full review again.
 
 ### Updates after the first upload
 
