@@ -6,6 +6,7 @@ import { AppState, useColorScheme } from 'react-native';
 import { PreviewUpdate } from '@/components/preview-update';
 import { WindowHost } from '@/components/window';
 import { recordAppOpen } from '@/lib/analyticsApi';
+import { playMusic } from '@/lib/feedback';
 import { uploadNow } from '@/lib/queue';
 // Importing tracking also defines the background location task at module load (needed for headless starts).
 import { resumeTrackingIfWanted } from '@/lib/tracking';
@@ -19,6 +20,9 @@ function onForeground() {
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
+
+  // The game's music, on every screen while the app is in front (docs/sound.md).
+  useEffect(() => playMusic(), []);
 
   useEffect(() => {
     onForeground();
@@ -45,6 +49,7 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="ruler" options={{ animation: 'slide_from_bottom' }} />
           <Stack.Screen name="deeds" />
+          <Stack.Screen name="friends" />
           <Stack.Screen name="debug" options={{ headerShown: true, title: 'Debug' }} />
         </Stack>
       </WindowHost>

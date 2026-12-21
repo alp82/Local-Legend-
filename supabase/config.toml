@@ -435,3 +435,12 @@ verify_jwt = true
 
 [functions.detours]
 verify_jwt = true
+
+# The picture that goes with a friend invite; a player gets only their own.
+[functions.kingdom-card]
+verify_jwt = true
+
+# Shared invite links, opened in a browser by people who aren't signed in. It
+# only sends the phone on to the app.
+[functions.friend]
+verify_jwt = false

@@ -161,8 +161,7 @@ order by version desc limit 5` in the SQL editor.
 ## Edge Functions
 
 The deploy runs `supabase functions deploy <name> --use-api` for each changed function. Settings come from
-`supabase/config.toml` (`[functions.<name>]`, today `verify_jwt = true` for `sites`, `terrain` and
-`detours`), so they stay as they were. A new function is deployed once it has a folder with `index.ts`; add
+`supabase/config.toml` (`[functions.<name>]`, today `verify_jwt = true` for all but `friend`, the public invite link), so they stay as they were. A new function is deployed once it has a folder with `index.ts`; add
 its `[functions.<name>]` section in the same pull request. Deleting a folder doesn't delete the hosted
 function (do that by hand: `npx supabase functions delete <name> --remote`).
 

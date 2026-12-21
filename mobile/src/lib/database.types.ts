@@ -354,6 +354,25 @@ export type Database = {
         };
         Relationships: [];
       };
+      friend_settings: {
+        Row: {
+          share_kingdom: boolean;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          share_kingdom?: boolean;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          share_kingdom?: boolean;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       friendships: {
         Row: {
           created_at: string;
@@ -370,6 +389,43 @@ export type Database = {
           created_at?: string;
           user_a?: string;
           user_b?: string;
+        };
+        Relationships: [];
+      };
+      kingdom_snapshots: {
+        Row: {
+          area_m2: number;
+          castle: Json | null;
+          game_day: string;
+          hero: string | null;
+          keep_level: number;
+          outline: Json;
+          ruler_level: number;
+          taken_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          area_m2: number;
+          castle?: Json | null;
+          game_day: string;
+          hero?: string | null;
+          keep_level: number;
+          outline: Json;
+          ruler_level: number;
+          taken_at?: string;
+          user_id: string;
+        };
+        Update: {
+          area_m2?: number;
+          castle?: Json | null;
+          game_day?: string;
+          hero?: string | null;
+          keep_level?: number;
+          outline?: Json;
+          ruler_level?: number;
+          taken_at?: string;
+          user_id?: string;
         };
         Relationships: [];
       };
@@ -976,6 +1032,7 @@ export type Database = {
       close_walk_session: { Args: { p_session_id: string }; Returns: Json };
       get_friends: { Args: Record<PropertyKey, never>; Returns: Json };
       get_invite: { Args: Record<PropertyKey, never>; Returns: Json };
+      get_kingdom_card: { Args: Record<PropertyKey, never>; Returns: Json };
       peek_invite: { Args: { p_code: string }; Returns: Json };
       remove_friend: { Args: { p_friend: string }; Returns: Json };
       reset_invite: { Args: Record<PropertyKey, never>; Returns: Json };
@@ -1054,6 +1111,7 @@ export type Database = {
       send_scout: { Args: { p_direction: string; p_request_id: string }; Returns: Json };
       set_legend_map_start: { Args: { p_lat: number; p_lng: number }; Returns: Json };
       set_rest: { Args: { p_on: boolean }; Returns: Json };
+      set_share_kingdom: { Args: { p_on: boolean }; Returns: Json };
       set_ruler: { Args: { p_hero: string; p_name: string }; Returns: Json };
       trade: { Args: { p_kind: string; p_request_id: string }; Returns: Json };
       submit_location_batch: {

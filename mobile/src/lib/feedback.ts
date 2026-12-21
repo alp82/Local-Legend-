@@ -1,8 +1,8 @@
 // The game's sounds and vibrations for its reward moments (docs/sound.md): a chest opened, a battle
-// won or lost, a deed earned, a building raised, a Ruler level gained. And its music, quietly, on
-// the screens away from the map (hooks/use-music.ts). Sounds and music mix with whatever the player
-// is listening to (never pausing it), play even when the phone is on silent (the switches are the
-// way to mute them), and play only while the app is open. Sounds, music and vibration can each be
+// won or lost, a deed earned, a building raised, a Ruler level gained. And its music, on every screen
+// (app/_layout.tsx starts it). Sounds and music mix with whatever the player is listening to (never
+// pausing it), play even when the phone is on silent (the switches are the way to mute them), and
+// play only while the app is open. Sounds, music and vibration can each be
 // turned off on the Ruler screen; the choice is kept on the phone.
 
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
@@ -27,12 +27,16 @@ export type Sound = keyof typeof SOUNDS;
 
 /** The music: a harp and recorder waltz that loops (scripts/generate-music.mjs). */
 const MUSIC = require('@/assets/sounds/music-realm.wav');
-/** How loud the music plays: well under the game's own sounds. */
-const MUSIC_VOLUME = 0.3;
+/**
+ * How loud the music plays: under the game's own sounds, and still heard from a phone's speaker
+ * outdoors (at 0.3 it wasn't).
+ */
+const MUSIC_VOLUME = 0.6;
 /** How long the music takes to fade in or out. */
 const MUSIC_FADE_MS = 1200;
-/** Leaving a music screen waits this long, so moving between two of them doesn't stop it. */
-const MUSIC_LINGER_MS = 400;
+/** After asking the music to play, checks this often that it does, this many times. */
+const MUSIC_CHECK_MS = 1000;
+const MUSIC_CHECKS = 5;
 
 /** How loud the game's sounds play, so they sit under the player's own music. */
 const VOLUME = 0.7;
@@ -77,7 +81,7 @@ export function setHapticsOn(on: boolean) {
 export function musicOn(): boolean {
   return !readOff(MUSIC_KEY);
 }
-/** Turns the music on or off, at once (fading in on a music screen, or out). */
+/** Turns the music on or off, at once (fading in or out). */
 export function setMusicOn(on: boolean) {
   setKv(MUSIC_KEY, on ? null : '1');
   updateMusic();
@@ -128,14 +132,14 @@ export function celebrate(reward: Reward, chest?: RewardKind) {
   if (hapticsOn() && AppState.currentState === 'active') moment.buzz().catch(() => {});
 }
 
-/** Music screens in front now (there may be two for a moment, as one replaces the other). */
-let musicScreens = 0;
+/** The game is on screen (playMusic), so its music plays while the app is in front. */
+let musicUp = false;
 let music: AudioPlayer | null = null;
 let musicFade: ReturnType<typeof setInterval> | null = null;
-let musicLinger: ReturnType<typeof setTimeout> | null = null;
+let musicCheck: ReturnType<typeof setTimeout> | null = null;
 let watchingApp = false;
 
-const musicWanted = () => musicScreens > 0 && musicOn() && AppState.currentState === 'active';
+const musicWanted = () => musicUp && musicOn() && AppState.currentState === 'active';
 
 /** Eases the music's volume to `target`, then runs `then`. A new fade replaces one under way. */
 function fadeMusic(target: number, then?: () => void) {
@@ -160,7 +164,23 @@ function fadeMusic(target: number, then?: () => void) {
   }, 50);
 }
 
-/** Plays or stops the music to match: a music screen in front, music on, the app in front. */
+/**
+ * Asks the music to play, then checks that it does: a player still loading its file can drop the
+ * first play(), and nothing else would ask again.
+ */
+function keepPlaying(p: AudioPlayer, checks: number) {
+  if (musicCheck) clearTimeout(musicCheck);
+  musicCheck = null;
+  if (!musicWanted()) return;
+  try {
+    if (!p.playing) p.play();
+  } catch {
+    return; // Music that can't play is never worth an error.
+  }
+  if (checks > 0) musicCheck = setTimeout(() => keepPlaying(p, checks - 1), MUSIC_CHECK_MS);
+}
+
+/** Plays or stops the music to match: the game on screen, music on, the app in front. */
 function updateMusic() {
   if (!watchingApp) {
     watchingApp = true;
@@ -171,49 +191,47 @@ function updateMusic() {
       if (musicFade) clearInterval(musicFade);
       musicFade = null;
       try {
-        music?.pause();
+        if (music) {
+          music.pause();
+          music.volume = 0;
+        }
       } catch {
         // nothing playing
       }
     });
   }
   if (musicWanted()) {
-    if (musicLinger) clearTimeout(musicLinger);
-    musicLinger = null;
     try {
       if (!music) {
         music = createAudioPlayer(MUSIC);
         music.loop = true;
         music.volume = 0;
       }
-      const p = music;
-      if (p.playing) fadeMusic(MUSIC_VOLUME);
-      else
-        audioMode().then(() => {
-          if (!musicWanted() || p.playing) return;
-          p.play();
-          fadeMusic(MUSIC_VOLUME);
-        });
     } catch {
-      // Music that can't play is never worth an error.
+      return; // Music that can't play is never worth an error.
     }
-  } else if (music && !musicLinger) {
-    musicLinger = setTimeout(() => {
-      musicLinger = null;
-      if (!musicWanted()) fadeMusic(0, () => music?.pause());
-    }, MUSIC_LINGER_MS);
+    const p = music;
+    audioMode().then(() => {
+      if (!musicWanted()) return;
+      keepPlaying(p, MUSIC_CHECKS);
+      fadeMusic(MUSIC_VOLUME);
+    });
+  } else if (music) {
+    fadeMusic(0, () => {
+      if (!musicWanted()) music?.pause();
+    });
   }
 }
 
 /**
- * A music screen came to the front: the music plays (fading in) until the returned function says
- * it left. hooks/use-music.ts calls this.
+ * The game came on screen: its music plays, fading in, whenever the app is in front, until the
+ * returned function is called. app/_layout.tsx calls this.
  */
-export function wantMusic(): () => void {
-  musicScreens += 1;
+export function playMusic(): () => void {
+  musicUp = true;
   updateMusic();
   return () => {
-    musicScreens = Math.max(0, musicScreens - 1);
+    musicUp = false;
     updateMusic();
   };
 }

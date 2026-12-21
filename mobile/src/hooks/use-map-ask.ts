@@ -2,10 +2,10 @@ import { useEffect, useEffectEvent } from 'react';
 
 import type { MapPower } from '@/lib/powers';
 
-// A request from the Kingdom to the map: aim a spell, a beacon or the castle there, or show today's
-// detours to pick one to Lure. The map takes it when it's shown (like the first steps' askTutorial), so a
+// A request from another screen to the map: aim a spell, a beacon or the castle there, show today's
+// detours to pick one to Lure, or show a friend's kingdom. The map takes it when it's shown (like the first steps' askTutorial), so a
 // request made while it isn't still lands.
-export type MapAsk = MapPower | 'castle' | 'detours';
+export type MapAsk = MapPower | 'castle' | 'detours' | { friend: string };
 
 let ask: MapAsk | null = null;
 const listeners = new Set<() => void>();

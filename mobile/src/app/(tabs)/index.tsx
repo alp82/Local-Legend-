@@ -8,6 +8,7 @@ import {
   CampsLayer,
   DetoursLayer,
   FogLayer,
+  FriendsLayer,
   GridLayer,
   HomeLayer,
   mineIcon,
@@ -23,6 +24,8 @@ import {
   TrackLayer,
 } from '@/components/map-layers';
 import { type Dialog, DialogCard } from '@/components/dialog-card';
+import { FriendCard } from '@/components/friend-card';
+import { FriendsGlyph } from '@/components/friends-glyph';
 import { LegendMapLayer } from '@/components/legend-map-layer';
 import { LevelUpCard } from '@/components/level-up-card';
 import { MapCompass, type MapCompassRef } from '@/components/map-compass';
@@ -47,6 +50,7 @@ import { Chip, ErrorNote } from '@/components/ui';
 import { useDetours } from '@/hooks/use-detours';
 import { useEconomy } from '@/hooks/use-economy';
 import { useBuildingLevels } from '@/hooks/use-building-levels';
+import { useFriends } from '@/hooks/use-friends';
 import { useHome } from '@/hooks/use-home';
 import { useLand } from '@/hooks/use-land';
 import { useLevelUps } from '@/hooks/use-level-ups';
@@ -74,9 +78,10 @@ import { useDebugSettings } from '@/lib/debugSettings';
 import { errorText, NO_CONNECTION } from '@/lib/errors';
 import { fakeWorld, type FakeWorld } from '@/lib/fakeTerritory';
 import { celebrate } from '@/lib/feedback';
+import { friendsCastlesJson, friendsLandJson } from '@/lib/friends';
 import { walkStripM } from '@/lib/freshLand';
 import { buildFog, cellGridLines, geometryStats } from '@/lib/geo';
-import { LOOKING_CAPTION, mysteryJson, NO_MINES_CAPTION, REVEAL_CAPTIONS } from '@/lib/mapReveal';
+import { hiddenMines, LOOKING_CAPTION, mysteryJson, NO_MINES_CAPTION, REVEAL_CAPTIONS } from '@/lib/mapReveal';
 import { buildMistBands } from '@/lib/mistBands';
 import { pendingTrack } from '@/lib/queue';
 import type { BBox, Site } from '@/lib/sitesApi';
@@ -159,13 +164,15 @@ function prepareTerritory(claimed: TerritoryGeoJSON | undefined) {
  */
 const MAP_SITE_KINDS: ReadonlySet<Site['kind']> = new Set(['mine']);
 
-/** Sites as map features; the icon (a mine's at its level), label and draw priority are worked out here. */
+/**
+ * The sites on the player's land as map features; the icon (a mine's at its level) and label are
+ * worked out here. One still under the Mist shows only as a "?" (hiddenMines in lib/mapReveal.ts).
+ */
 function sitesJson(sites: Site[], mines: MineLevels): string {
   return JSON.stringify({
     type: 'FeatureCollection',
-    features: sites.filter((s) => MAP_SITE_KINDS.has(s.kind)).map((s) => {
-      const owned = s.visibility === 'owned';
-      const painted = s.kind === 'mine' ? mineIcon(s.subtype, owned ? mines[s.id] : 1) : null;
+    features: sites.filter((s) => MAP_SITE_KINDS.has(s.kind) && s.visibility === 'owned').map((s) => {
+      const painted = s.kind === 'mine' ? mineIcon(s.subtype, mines[s.id]) : null;
       return {
         type: 'Feature',
         properties: {
@@ -176,9 +183,7 @@ function sitesJson(sites: Site[], mines: MineLevels): string {
           type: siteType(s.kind, s.subtype).label,
           kind: s.kind,
           name: s.name,
-          vis: s.visibility,
-          label: owned ? (s.name ?? '') : '',
-          rank: owned ? 0 : 1,
+          label: s.name ?? '',
         },
         geometry: { type: 'Point', coordinates: [s.lng, s.lat] },
       };
@@ -197,7 +202,7 @@ function getFakeWorld(center: { lat: number; lng: number }) {
 const NEXT_MIST: Record<MistLevel, MistLevel> = { high: 'full', full: 'off', off: 'high' };
 const MIST_LABEL: Record<MistLevel, string> = { full: 'Mist: Full', high: 'Mist: High', off: 'Mist: Off' };
 
-type SelectedSite = { id: string; name: string | null; type: string; kind: string; subtype: string; owned: boolean };
+type SelectedSite = { id: string; name: string | null; type: string; kind: string; subtype: string };
 
 export default function MapScreen() {
   const cameraRef = useRef<CameraRef>(null);
@@ -215,8 +220,10 @@ export default function MapScreen() {
   const [view, setView] = useState<{ bounds: BBox; zoom: number } | null>(null);
   const [selected, setSelected] = useState<SelectedSite | null>(null);
   const [selectedOffer, setSelectedOffer] = useState<number | null>(null);
-  /** A tapped "?" mark: the first mine's id. */
+  /** A tapped "?" mark: the hidden mine's id. */
   const [selectedMystery, setSelectedMystery] = useState<string | null>(null);
+  /** A tapped friend's castle: the friend's id. */
+  const [selectedFriend, setSelectedFriend] = useState<string | null>(null);
   const [fake, setFake] = useState<FakeWorld | null>(fakeCache);
   const debug = useDebugSettings();
 
@@ -244,6 +251,13 @@ export default function MapScreen() {
   // The player's upgraded mines, drawn at their level.
   const mines = useMineLevels();
   const sitesData = useMemo(() => sitesJson(sites, mines.levels), [sites, mines.levels]);
+
+  // Friends' kingdoms, as they stood today (docs/friends.md).
+  const { friends: hall } = useFriends(!debug.fakeTerritory);
+  const friends = useMemo(() => (fakeOn ? [] : (hall?.friends ?? [])), [fakeOn, hall]);
+  const friendsLand = useMemo(() => friendsLandJson(friends), [friends]);
+  const friendsCastles = useMemo(() => friendsCastlesJson(friends), [friends]);
+  const friend = friends.find((f) => f.id === selectedFriend) ?? null;
 
   const detoursState = useDetours(!debug.fakeTerritory);
   // Mines captured and chests opened, announced once each.
@@ -288,24 +302,24 @@ export default function MapScreen() {
   const raided = !!army && (army.march?.kind === 'camp' || army.camps.some((c) => c.defeated));
   useReportTutorial({ hasLand, raided }, `${hasLand}-${raided}`);
   useTutorialAsk('map', () => {
-    setSelected(null);
-    setSelectedOffer(null);
-    setSelectedCamp(null);
-    setSelectedMystery(null);
+    clearSelection();
     setBarOpen(true);
   });
 
-  // From the Kingdom: aim a spell or a beacon, move the castle, or pick a detour to Lure.
+  // From the Kingdom: aim a spell or a beacon, move the castle, or pick a detour to Lure. From the
+  // Friends screen: show a friend's kingdom.
   useMapAsk((ask) => {
-    setSelected(null);
-    setSelectedOffer(null);
-    setSelectedCamp(null);
-    setSelectedMystery(null);
+    clearSelection();
     setReclaimMode(false);
     setReclaimSpot(null);
     setMagicMenu(false);
-    setMagic(ask === 'detours' ? null : ask);
+    setMagic(ask === 'detours' || typeof ask === 'object' ? null : ask);
     setBarOpen(ask === 'detours');
+    if (typeof ask === 'object') {
+      setSelectedFriend(ask.friend);
+      const castle = friends.find((f) => f.id === ask.friend)?.kingdom?.castle;
+      if (castle) cam.flyTo(castle);
+    }
   });
 
   const gridOn = debug.alignmentGrid && !!view && view.zoom >= GRID_MIN_ZOOM;
@@ -427,17 +441,22 @@ export default function MapScreen() {
     );
   }
 
-  function onOfferPress(feature: GeoJSON.Feature) {
+  /** Closes whatever was tapped, so one card shows at a time. */
+  function clearSelection() {
     setSelected(null);
+    setSelectedOffer(null);
     setSelectedCamp(null);
     setSelectedMystery(null);
+    setSelectedFriend(null);
+  }
+
+  function onOfferPress(feature: GeoJSON.Feature) {
+    clearSelection();
     setSelectedOffer(Number(feature.properties?.id));
   }
 
   function onCampPress(feature: GeoJSON.Feature) {
-    setSelected(null);
-    setSelectedOffer(null);
-    setSelectedMystery(null);
+    clearSelection();
     setSelectedCamp(Number(feature.properties?.id));
   }
 
@@ -449,15 +468,13 @@ export default function MapScreen() {
 
   function onSitePress(feature: GeoJSON.Feature) {
     const p = feature.properties ?? {};
-    setSelectedOffer(null);
-    setSelectedMystery(null);
+    clearSelection();
     setSelected({
       id: String(p.id ?? ''),
       name: typeof p.name === 'string' ? p.name : null,
       type: String(p.type ?? ''),
       kind: String(p.kind ?? ''),
       subtype: String(p.subtype ?? ''),
-      owned: p.vis === 'owned',
     });
   }
 
@@ -559,8 +576,10 @@ export default function MapScreen() {
     legendMap.refresh,
   );
   const intro = useMapReveal({ due: !!ruler && onMap && !debug.fakeTerritory, at: position, cameraRef, mines: firstMines.mines });
-  const mysteryData = useMemo(() => mysteryJson(intro.marks ? firstMines.mines : []), [intro.marks, firstMines.mines]);
-  const mystery = firstMines.mines.find((m) => m.id === selectedMystery) ?? null;
+  // Every mine under the Mist is a "?", theirs or a new player's first ones.
+  const marks = useMemo(() => (intro.marks ? hiddenMines(firstMines.mines, sites) : []), [intro.marks, firstMines.mines, sites]);
+  const mysteryData = useMemo(() => mysteryJson(marks), [marks]);
+  const mystery = marks.find((m) => m.id === selectedMystery) ?? null;
   const revealCaption =
     intro.phase === 'mines'
       ? firstMines.mines.length > 0
@@ -579,9 +598,9 @@ export default function MapScreen() {
   const cam = useFollowCamera(cameraRef, canShowLocation, intro.holdCamera);
   // A new Ruler level, congratulated once every other card has had its turn.
   const levelUps = useLevelUps(debug.fakeTerritory ? undefined : economy.economy?.rulerLevel);
-  const newsUp = news.item && !offer && !selected && !camp && !report && !mystery && !dialog ? news.item : null;
+  const newsUp = news.item && !offer && !selected && !camp && !report && !mystery && !friend && !dialog ? news.item : null;
   const showLevelUp = useSettled(
-    !!levelUps.up && onMap && !hudOff && !news.item && !offer && !selected && !camp && !report && !mystery && !dialog && !reclaimSpot && !prompt,
+    !!levelUps.up && onMap && !hudOff && !news.item && !offer && !selected && !camp && !report && !mystery && !friend && !dialog && !reclaimSpot && !prompt,
   );
   const selectedMine = selected?.kind === 'mine' ? mineForSite(selected.subtype) : null;
   // The map's own controls sit just below the top bar and the button row.
@@ -666,10 +685,7 @@ export default function MapScreen() {
           setView({ bounds: e.nativeEvent.bounds, zoom: e.nativeEvent.zoom });
         }}
         onPress={(e) => {
-          setSelected(null);
-          setSelectedOffer(null);
-          setSelectedCamp(null);
-          setSelectedMystery(null);
+          clearSelection();
           if (magic && 'lngLat' in e.nativeEvent) {
             const [lng, lat] = e.nativeEvent.lngLat;
             setMagic(null);
@@ -705,15 +721,21 @@ export default function MapScreen() {
         <MistFrontLayer data={intro.curtain?.front ?? EMPTY_JSON} level={mist} />
         <RevealLayer data={revealJson} level={mist} />
         <TerritoryLayer data={prepared.claimedJson} />
+        <FriendsLayer
+          land={intro.mode === 'off' ? friendsLand : EMPTY_JSON}
+          castles={intro.mode === 'off' ? friendsCastles : EMPTY_JSON}
+          onPress={(f) => {
+            clearSelection();
+            setSelectedFriend(String(f.properties?.id ?? ''));
+          }}
+        />
         <GridLayer data={gridJson} />
         {home && !fakeOn && <HomeLayer lng={home.lng} lat={home.lat} look={artTier(buildings.keep ?? 1, rules.buildings.keep.maxLevel)} />}
         <SitesLayer data={sitesData} onPress={onSitePress} />
         <MysteryLayer
           data={mysteryData}
           onPress={(f) => {
-            setSelected(null);
-            setSelectedOffer(null);
-            setSelectedCamp(null);
+            clearSelection();
             setSelectedMystery(String(f.properties?.id ?? ''));
           }}
         />
@@ -830,7 +852,6 @@ export default function MapScreen() {
                 mine={selectedMine}
                 siteId={selected.id}
                 siteName={selected.name}
-                owned={selected.owned}
                 rulerLevel={economy.economy?.rulerLevel ?? 1}
                 hero={economy.economy?.ruler?.hero}
                 balances={economy.economy?.resources}
@@ -843,9 +864,8 @@ export default function MapScreen() {
 
             {selected && !selectedMine && (
               <MapPanel
-                title={selected.name ?? (selected.owned ? 'Unnamed' : 'Something under the Mist')}
+                title={selected.name ?? 'Unnamed'}
                 line={`${selected.type}${selected.kind === 'mine' ? ' · mine' : ''}`}
-                text={selected.owned ? undefined : 'Walk closer to reveal it.'}
                 onClose={() => setSelected(null)}
               />
             )}
@@ -866,6 +886,8 @@ export default function MapScreen() {
             {mystery && !selected && !offer && !camp && (
               <MysteryCard at={[mystery.lng, mystery.lat]} onClose={() => setSelectedMystery(null)} />
             )}
+
+            {friend && !selected && !offer && !camp && !mystery && <FriendCard friend={friend} onClose={() => setSelectedFriend(null)} />}
 
             {intro.mode === 'waiting' && permission !== null && !canShowLocation && (
               <RevealAsk
@@ -901,7 +923,7 @@ export default function MapScreen() {
               </ErrorNote>
             ))}
 
-            {/* Just above the walk bar: whose map it is, and a column of map buttons: the compass, a Recenter button once you've moved off (its place kept, so the compass never jumps), and the Castle button that flies home. */}
+            {/* Just above the walk bar: whose map it is, and a column of map buttons: the compass, a Recenter button once you've moved off (its place kept, so the compass never jumps), the Castle button that flies home, and the way to the Friends. */}
             <View style={styles.controls} pointerEvents="box-none">
               <Text
                 style={styles.attribution}
@@ -937,6 +959,15 @@ export default function MapScreen() {
                     <Image source={CASTLE_ICON} style={styles.castleIcon} />
                   </Pressable>
                 )}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Friends"
+                  accessibilityHint="Invite a friend and see their kingdom on your map"
+                  onPress={() => router.push('/friends')}
+                  hitSlop={6}
+                  style={({ pressed }) => [styles.recenter, pressed && styles.recenterPressed]}>
+                  <FriendsGlyph size={22} />
+                </Pressable>
               </View>
             </View>
 
@@ -950,15 +981,13 @@ export default function MapScreen() {
               offers={offers}
               onOffer={(id) => {
                 setBarOpen(false);
-                setSelected(null);
-                setSelectedCamp(null);
+                clearSelection();
                 setSelectedOffer(id);
               }}
               camps={army?.camps ?? []}
               onCamp={(id) => {
                 setBarOpen(false);
-                setSelected(null);
-                setSelectedOffer(null);
+                clearSelection();
                 setSelectedCamp(id);
               }}
               actions={walkActions}

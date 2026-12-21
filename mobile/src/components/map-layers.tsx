@@ -110,7 +110,6 @@ function useDrift(on: boolean): boolean {
 const CHEST_PULSE_MS = 1100;
 const LAIR_PULSE_MS = 1900;
 /** A place still under the Mist breathes slowly: a soft light that brightens and dims. */
-const SITE_PULSE_MS = 1600;
 const SITE_GLOW = '#FFD98A';
 const LAIR_RED = '#E0342B';
 
@@ -428,6 +427,92 @@ export const HomeLayer = memo(function HomeLayer({ lng, lat, look }: { lng: numb
   );
 });
 
+/** The same castles for friends', without the player's gold light. */
+const FRIEND_CASTLES = {
+  'friend-castle-1': require('@/assets/map/home-castle-1.png'),
+  'friend-castle-2': require('@/assets/map/home-castle-2.png'),
+  'friend-castle-3': require('@/assets/map/home-castle-3.png'),
+};
+
+/**
+ * Friends' kingdoms (docs/friends.md), over the Mist: each one's land in a light wash of their color
+ * with a dashed border, so it's never taken for the player's own, and their castle in the middle of
+ * it on a disc of that color, with their name. What lies under the Mist there stays hidden. Only the
+ * castle can be tapped, so the land never gets in the way of what's on it.
+ */
+export const FriendsLayer = memo(function FriendsLayer({
+  land,
+  castles,
+  onPress,
+}: {
+  land: string;
+  castles: string;
+  onPress: (feature: GeoJSON.Feature) => void;
+}) {
+  const color = ['get', 'color'] as never;
+  return (
+    <>
+      <Images images={FRIEND_CASTLES} />
+      <GeoJSONSource id="friends-land" data={land}>
+        <Layer type="fill" id="friends-fill" paint={{ 'fill-color': color, 'fill-opacity': 0.2 }} />
+        <Layer
+          type="line"
+          id="friends-edge"
+          layout={{ 'line-join': 'round' }}
+          paint={{
+            'line-color': color,
+            'line-width': ['interpolate', ['linear'], ['zoom'], 11, 2, 15, 3, 18, 4],
+            'line-dasharray': [2, 1.4],
+            'line-opacity': 0.95,
+          }}
+        />
+      </GeoJSONSource>
+      <GeoJSONSource
+        id="friends-castles"
+        data={castles}
+        hitbox={{ top: 28, right: 18, bottom: 10, left: 18 }}
+        onPress={(e: NativeSyntheticEvent<PressEventWithFeatures>) => {
+          e.stopPropagation();
+          const feature = e.nativeEvent.features[0];
+          if (feature) onPress(feature);
+        }}>
+        <Layer
+          type="circle"
+          id="friends-disc"
+          paint={{
+            'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 11, 9, MAP_SCALE_FROM, 23, MAP_SCALE_TO, 23 * GROWTH],
+            'circle-color': color,
+            'circle-opacity': 0.55,
+            'circle-stroke-color': color,
+            'circle-stroke-width': 2,
+            'circle-pitch-alignment': 'map',
+          }}
+        />
+        <Layer
+          type="symbol"
+          id="friends-castle"
+          layout={{
+            'icon-image': ['get', 'icon'],
+            'icon-anchor': 'bottom',
+            'icon-size': CASTLE_SIZE,
+            'icon-rotation-alignment': 'map',
+            'icon-pitch-alignment': 'viewport',
+            'icon-allow-overlap': true,
+            'icon-ignore-placement': true,
+            'text-field': ['get', 'name'],
+            'text-font': ['Noto Sans Bold'],
+            'text-size': 13,
+            'text-anchor': 'top',
+            'text-offset': ['interpolate', ['exponential', 2], ['zoom'], MAP_SCALE_FROM, ['literal', [0, 0.6]], MAP_SCALE_TO, ['literal', [0, 0.6 * GROWTH]]],
+            'text-optional': true,
+          }}
+          paint={{ 'text-color': INK, 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 }}
+        />
+      </GeoJSONSource>
+    </>
+  );
+});
+
 /**
  * The painted mines from UI Assets/, used as their map icons (feature property `painted`).
  * Keyed by `mine-<site subtype>-<look>`; see `mineIcon`.
@@ -502,10 +587,10 @@ const WITH_MINE = {
 } as const;
 
 /**
- * Site icons. Badges are round (places) or square (mines) and anchored at their center
- * (`icon-anchor: center`), so the coordinate is the middle of the badge. Mines with a painting
- * show it instead of a badge. Owned sites show their name from z15; silhouettes are faint and
- * nameless.
+ * The sites on the player's land. Badges are round (places) or square (mines) and anchored at
+ * their center (`icon-anchor: center`), so the coordinate is the middle of the badge. Mines with a
+ * painting show it instead of a badge. Names show from z15. A mine still under the Mist is a "?"
+ * (MysteryLayer).
  */
 export const SitesLayer = memo(function SitesLayer({
   data,
@@ -514,11 +599,8 @@ export const SitesLayer = memo(function SitesLayer({
   data: string;
   onPress: (feature: GeoJSON.Feature) => void;
 }) {
-  const beat = usePulse(SITE_PULSE_MS);
-  const breathe = { duration: SITE_PULSE_MS, delay: 0 };
   const glowBeat = usePulse(GLOW_PULSE_MS);
   const glowBreathe = { duration: GLOW_PULSE_MS, delay: 0 };
-  const owned = ['==', ['get', 'vis'], 'owned'] as never;
   return (
     <>
       <Images images={OVERLAY_ICONS} />
@@ -532,23 +614,7 @@ export const SitesLayer = memo(function SitesLayer({
           const feature = e.nativeEvent.features[0];
           if (feature) onPress(feature);
         }}>
-        {/* Places still under the Mist: a soft glow that brightens and dims, inviting a walk there.
-            A painted mine has its own glow instead. */}
-        <Layer
-          type="circle"
-          id="sites-hidden-glow"
-          filter={['all', ['!=', ['get', 'vis'], 'owned'], ['!', ['get', 'painted']]]}
-          paint={{
-            'circle-radius': byZoom([[11, 10], [14, 18], [17, 30]], beat ? 1.15 : 0.9),
-            'circle-radius-transition': breathe,
-            'circle-color': SITE_GLOW,
-            'circle-blur': 0.7,
-            'circle-opacity': beat ? 0.7 : 0.25,
-            'circle-opacity-transition': breathe,
-            'circle-pitch-alignment': 'map',
-          }}
-        />
-        {/* The beacon behind a painted mine: bright on a mine of the player's, faint on one still to capture. */}
+        {/* The beacon behind a painted mine. */}
         <Layer
           type="circle"
           id="sites-mine-beacon"
@@ -559,20 +625,19 @@ export const SitesLayer = memo(function SitesLayer({
             'circle-radius-transition': glowBreathe,
             'circle-color': BEACON,
             'circle-blur': 0.75,
-            'circle-opacity': beaconOpacity(['case', owned, glowBeat ? 0.7 : 0.5, glowBeat ? 0.4 : 0.2]),
+            'circle-opacity': beaconOpacity(glowBeat ? 0.7 : 0.5),
             'circle-opacity-transition': glowBreathe,
             'circle-pitch-alignment': 'viewport',
           }}
         />
-        {/* Gold light at the front of a painted mine's base: steady on a mine of the player's,
-            breathing on one still to capture. */}
+        {/* Gold light at the front of a painted mine's base. */}
         <Layer
           type="symbol"
           id="sites-mine-glow"
           filter={['==', ['get', 'painted'], true]}
           layout={{ ...WITH_MINE, 'icon-image': ['concat', ['get', 'icon'], '-glow'] }}
           paint={{
-            'icon-opacity': ['case', owned, glowBeat ? 1 : 0.75, glowBeat ? 0.8 : 0.3] as never,
+            'icon-opacity': glowBeat ? 1 : 0.75,
             'icon-opacity-transition': glowBreathe,
           }}
         />
@@ -586,7 +651,6 @@ export const SitesLayer = memo(function SitesLayer({
             // Badges keep a readable size at every zoom.
             'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.55, 14, 0.8, MAP_SCALE_FROM, 1],
             'icon-allow-overlap': ['step', ['zoom'], false, 16, true],
-            'symbol-sort-key': ['get', 'rank'],
             'text-field': ['step', ['zoom'], '', 15, ['get', 'label']],
             'text-font': ['Noto Sans Bold'],
             'text-size': 12,
@@ -596,7 +660,6 @@ export const SitesLayer = memo(function SitesLayer({
             'text-optional': true,
           }}
           paint={{
-            'icon-opacity': ['case', ['==', ['get', 'vis'], 'owned'], 1, 0.6],
             'text-color': '#1d2433',
             'text-halo-color': '#ffffff',
             'text-halo-width': 1.5,
@@ -614,7 +677,6 @@ export const SitesLayer = memo(function SitesLayer({
             'icon-rotation-alignment': 'map',
             'icon-pitch-alignment': 'viewport',
             'icon-allow-overlap': ['step', ['zoom'], false, 16, true],
-            'symbol-sort-key': ['get', 'rank'],
             'text-field': ['step', ['zoom'], '', 15, ['get', 'label']],
             'text-font': ['Noto Sans Bold'],
             'text-size': 12,
@@ -625,17 +687,16 @@ export const SitesLayer = memo(function SitesLayer({
             'text-optional': true,
           }}
           paint={{
-            'icon-opacity': ['case', ['==', ['get', 'vis'], 'owned'], 1, 0.6],
             'text-color': '#1d2433',
             'text-halo-color': '#ffffff',
             'text-halo-width': 1.5,
           }}
         />
-        {/* A captured mine flies the player's flag with its resource. */}
+        {/* A mine flies the player's flag with its resource. */}
         <Layer
           type="symbol"
           id="sites-mine-flag"
-          filter={['all', ['==', ['get', 'painted'], true], owned]}
+          filter={['==', ['get', 'painted'], true]}
           layout={{ ...WITH_MINE, 'icon-image': ['concat', ['get', 'icon'], '-flag'] }}
         />
       </GeoJSONSource>
@@ -760,15 +821,15 @@ export const DetoursLayer = memo(function DetoursLayer({
   );
 });
 
-/** The "?" over a new player's first mines (scripts/generate-mystery-mark.mjs). */
+/** The "?" over a mine still under the Mist (scripts/generate-mystery-mark.mjs). */
 const MYSTERY_ICONS = { 'mystery-mark': require('@/assets/map/mystery-mark.png') };
 /** One bob of the "?": up, then down. The map tweens it natively; JS only flips the target. */
 const MYSTERY_BOB_MS = 1300;
 
 /**
- * A new player's first mines (docs/map-reveal.md): a gold "?" bobbing over each one, deep in the
- * Mist, over a glow on the ground that breathes with it. Their kind stays hidden until the player
- * walks near. Tapping one says what it is and how far.
+ * The mines still under the Mist, a new player's first ones among them (docs/map-reveal.md): a gold
+ * "?" bobbing over each one, over a glow on the ground that breathes with it. Their kind stays
+ * hidden until their land is the player's. Tapping one says it's a mine and how far.
  */
 export const MysteryLayer = memo(function MysteryLayer({
   data,
@@ -795,7 +856,7 @@ export const MysteryLayer = memo(function MysteryLayer({
           type="circle"
           id="mystery-glow"
           paint={{
-            'circle-radius': byZoom([[11, 14], [14, 26], [17, 46]], up ? 1.15 : 0.85),
+            'circle-radius': byZoom([[11, 8], [14, 26], [17, 46]], up ? 1.15 : 0.85),
             'circle-radius-transition': bob,
             'circle-color': SITE_GLOW,
             'circle-blur': 0.8,
@@ -810,7 +871,8 @@ export const MysteryLayer = memo(function MysteryLayer({
           layout={{
             'icon-image': 'mystery-mark',
             'icon-anchor': 'bottom',
-            'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.17, 14, 0.25, 17, 0.36],
+            // Small zoomed out, where a city's marks sit close together.
+            'icon-size': ['interpolate', ['linear'], ['zoom'], 11, 0.09, 14, 0.25, 17, 0.36],
             'icon-pitch-alignment': 'viewport',
             'icon-allow-overlap': true,
             'icon-ignore-placement': true,

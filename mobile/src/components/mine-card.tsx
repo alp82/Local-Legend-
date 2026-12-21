@@ -1,6 +1,7 @@
-// The card for a mine tapped on the map: its painting, what it makes now and at its next level,
-// what upgrading costs, and Upgrade. A mine of the player's loads its level from the server
-// (get_mine); Upgrade spends one of the day's constructions (upgrade_mine).
+// The card for a mine of the player's tapped on the map: its painting, what it makes now and at its
+// next level, what upgrading costs, and Upgrade. Its level comes from the server (get_mine);
+// Upgrade spends one of the day's constructions (upgrade_mine). A mine still under the Mist is a
+// "?" with its own card (MysteryCard in map-reveal.tsx).
 
 import { useEffect, useState } from 'react';
 
@@ -66,7 +67,6 @@ export function MineCard({
   mine,
   siteId,
   siteName,
-  owned,
   rulerLevel,
   hero,
   balances,
@@ -78,7 +78,6 @@ export function MineCard({
   mine: MineId;
   siteId: string;
   siteName: string | null;
-  owned: boolean;
   rulerLevel: number;
   hero?: HeroId | null;
   balances: Resources | undefined;
@@ -95,7 +94,6 @@ export function MineCard({
   const [message, setMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!owned) return;
     let alive = true;
     fetchMine(siteId)
       .then((m) => alive && setInfo(m))
@@ -103,18 +101,18 @@ export function MineCard({
     return () => {
       alive = false;
     };
-  }, [owned, siteId]);
+  }, [siteId]);
 
   const card = mineCard(
     mine,
-    info?.owned ?? owned,
+    info?.owned ?? true,
     rulerLevel,
     info
       ? { level: info.level, keepLevel: info.keepLevel, constructionOpen: info.construction.open, balances, hero }
       : undefined,
   );
   const icon = RESOURCES.find((r) => r.key === card.produces)?.icon ?? null;
-  const loading = owned && !info;
+  const loading = !info;
 
   async function upgrade(level: number) {
     setBusy(true);
@@ -139,7 +137,7 @@ export function MineCard({
       onClose={onClose}
       title={card.name}
       levelLine={loading ? 'Yours' : card.levelLine}
-      description={(siteName && owned ? `${siteName}. ` : '') + MINE_BLURBS[mine]}
+      description={(siteName ? `${siteName}. ` : '') + MINE_BLURBS[mine]}
       art={mineArt(mine, info?.level ?? level)}
       cost={card.cost}
       balances={balances}

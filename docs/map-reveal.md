@@ -111,6 +111,11 @@ which mines were captured. A mine counts as captured when it's on the
 player's land, or when capturing it has ever paid. Once every mark is
 captured, or none was found, it stops asking.
 
+After the first mines, every other mine the Mist still covers gets the same mark: the ones the
+sites function returns as `silhouette`, near the player's land or castle
+([supabase/README.md](../supabase/README.md#sites)). `hiddenMines` in `mobile/src/lib/mapReveal.ts`
+puts the two together, once each. The mine's painting shows once its land is the player's.
+
 On the map (`MysteryLayer` in `components/map-layers.tsx`), each mark is a
 gold "?" bobbing over a breathing glow, drawn over the Mist. The "?" art comes
 from `mobile/scripts/generate-mystery-mark.mjs`. Tapping a mark opens a card

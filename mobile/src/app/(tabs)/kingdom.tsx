@@ -30,7 +30,6 @@ import { UnitScreen } from '@/components/unit-screen';
 import { useKingdom } from '@/hooks/use-kingdom';
 import { useLevelUps } from '@/hooks/use-level-ups';
 import { askMap, type MapAsk } from '@/hooks/use-map-ask';
-import { useMusic } from '@/hooks/use-music';
 import { useNews } from '@/hooks/use-news';
 import { useReportTutorial, useTutorialStep } from '@/hooks/use-tutorial';
 import { usePowers } from '@/hooks/use-powers';
@@ -638,7 +637,6 @@ function KingdomBuildingCard({
 const SCOUT_NEWS = ['scout'] as const;
 
 export default function KingdomScreen() {
-  useMusic();
   const { state, error, busy, run, reload } = useKingdom();
   const news = useNews(true, SCOUT_NEWS);
   const powersState = usePowers();
