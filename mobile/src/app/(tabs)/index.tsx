@@ -299,6 +299,8 @@ export default function MapScreen() {
   const spell = magic === 'castle' ? null : magic;
   // The walk bar at the bottom: closed, or open on today's walk, detours, lairs and actions.
   const [barOpen, setBarOpen] = useState(false);
+  /** The Mage Guild sent the player to pick a detour to Lure: a tap in the list opens its card. */
+  const [luring, setLuring] = useState(false);
   /** Asking before a spell or a beacon, and what came of it. */
   const [dialog, setDialog] = useState<Dialog | null>(null);
 
@@ -322,6 +324,7 @@ export default function MapScreen() {
     setMagicMenu(false);
     setMagic(ask === 'detours' || typeof ask === 'object' ? null : ask);
     setBarOpen(ask === 'detours');
+    setLuring(ask === 'detours');
     if (typeof ask === 'object') {
       setSelectedFriend(ask.friend);
       const castle = friends.find((f) => f.id === ask.friend)?.kingdom?.castle;
@@ -796,7 +799,7 @@ export default function MapScreen() {
             )}
           </View>
 
-          <View style={styles.middle} pointerEvents="box-none">
+          <View style={barOpen ? styles.middleOpen : styles.middle} pointerEvents="box-none">
             {economy.economy && economy.economy.pendingTerrainKm > 0 && (
               <Chip busy text="Adding up your walk…" />
             )}
@@ -904,7 +907,7 @@ export default function MapScreen() {
                 onClose={() => setSelectedOffer(null)}
                 lure={
                   powers && powers.mageGuildLevel >= rules.spells.lure.mageGuildLevel && !powers.lureCastToday && offer.offRouteM > 30
-                    ? { label: `Move it closer with Lure · ${formatResources(rules.spells.lure.cost)}`, onPress: () => lureOffer(offer.id) }
+                    ? { label: `Lure it closer · ${formatResources(rules.spells.lure.cost)}`, onPress: () => lureOffer(offer.id) }
                     : null
                 }
               />
@@ -941,14 +944,14 @@ export default function MapScreen() {
               </ErrorNote>
             ))}
 
-            {/* Just above the walk bar: whose map it is, and a column of map buttons: the compass, a Recenter button once you've moved off (its place kept, so the compass never jumps), the Castle button that flies home (or the flag to pick where to start), and the way to the Friends. */}
+            {/* Just above the walk bar: whose map it is, and a column of map buttons: the compass, a Recenter button once you've moved off (its place kept, so the compass never jumps), the Castle button that flies home (or the flag to pick where to start), and the way to the Friends. The open bar takes their room; they stay mounted, so the compass keeps its bearing. */}
             <View style={styles.controls} pointerEvents="box-none">
               <Text
                 style={styles.attribution}
                 onPress={() => Linking.openURL('https://www.openstreetmap.org/copyright')}>
                 © OpenFreeMap © OpenMapTiles © OpenStreetMap contributors
               </Text>
-              <View style={styles.mapButtons} pointerEvents="box-none">
+              <View style={[styles.mapButtons, barOpen && styles.away]} pointerEvents={barOpen ? 'none' : 'box-none'}>
                 <MapCompass ref={compassRef} onPress={() => void cameraRef.current?.setStop({ bearing: 0, duration: 400 })} />
                 <View style={styles.recenterSlot} pointerEvents="box-none">
                   {!cam.follow && canShowLocation && (
@@ -1003,14 +1006,20 @@ export default function MapScreen() {
               tracking={tracking}
               onToggleTracking={toggleTracking}
               open={barOpen}
-              onOpen={setBarOpen}
+              onOpen={(open) => {
+                setBarOpen(open);
+                setLuring(false);
+              }}
               today={economy.economy?.today ?? null}
               week={economy.economy?.week}
               offers={offers}
-              onOffer={(id) => {
+              onOffer={(o) => {
                 setBarOpen(false);
+                setLuring(false);
                 clearSelection();
-                setSelectedOffer(id);
+                // The card covers the map, so show where the chest is; a tap on it opens the card.
+                if (luring) setSelectedOffer(o.id);
+                else cam.flyTo([o.lng, o.lat]);
               }}
               camps={army?.camps ?? []}
               onCamp={(id) => {
@@ -1055,6 +1064,8 @@ const styles = StyleSheet.create({
   topRow: { paddingTop: 8, gap: 8 },
   debugChip: { marginLeft: 12 },
   mapButtons: { alignItems: 'center', gap: 8 },
+  // Faded out where they stand, taking no room.
+  away: { position: 'absolute', right: 0, bottom: 0, opacity: 0 },
   recenterSlot: { width: RECENTER, height: RECENTER },
   // A crosshair in a gold-rimmed navy disc, like the compass above it.
   recenter: {
@@ -1080,7 +1091,10 @@ const styles = StyleSheet.create({
   recenterDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: UI.gold },
   castleIcon: { width: 26, height: 26 },
   middle: { flex: 1, paddingHorizontal: 12, paddingTop: 8, gap: 8 },
-  bottom: { paddingHorizontal: 12, paddingBottom: 12, gap: 10 },
+  // Over the open walk bar: its chips keep their room, and the bar gets the rest.
+  middleOpen: { flexGrow: 1, paddingHorizontal: 12, paddingTop: 8, gap: 8 },
+  // Never past the tab bar: the open walk bar shrinks to fit.
+  bottom: { flexShrink: 1, paddingHorizontal: 12, paddingBottom: 12, gap: 10 },
   controls: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
   attribution: {
     flex: 1,

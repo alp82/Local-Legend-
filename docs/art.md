@@ -216,8 +216,10 @@ script and run it again to repaint the tiles.
   to a slim Activity tab (today's km and the chests left) on the left, with the shoe as a round
   button of its own on the right, under the map buttons; it pulses while it tracks. Tap the tab or
   swipe it up for the full panel, with the shoe back beside the title: today's walk, the week's
-  next goal, the detours, the lairs, and the map's actions (Reclaim, Magic, Debug); tapping a
-  detour or lair opens its card.
+  next goal, the detours, the lairs, and the map's actions (Reclaim, Magic, Debug). The open panel
+  takes the map buttons' room and never goes past the tab bar; a longer list scrolls. Tapping a
+  detour closes the panel and flies the map to its chest (from the Mage Guild's Lure it opens the
+  chest's card), and tapping a lair opens its card.
 
 ## The kingdom scene
 

@@ -5,7 +5,8 @@
 //   the map shows as much as it can; the shoe starts and stops tracking in one tap, and pulses
 //   while it tracks. Tap the tab or swipe it up for the full panel: a title and a line about
 //   walking with the shoe beside them, today's walk, the week's next goal, today's detours, the
-//   lairs in the Mist, and the map's actions (Reclaim, Magic). During the first steps
+//   lairs in the Mist, and the map's actions (Reclaim, Magic). It is as tall as what's in it, up
+//   to the room the screen gives it, and the list scrolls past that. During the first steps
 //   (docs/tutorial.md), a gold ring and a tag point at the shoe until the first walk.
 // Shows what the server returns; the app never computes a reward.
 
@@ -21,7 +22,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  useWindowDimensions,
   View,
 } from 'react-native';
 
@@ -105,7 +105,7 @@ type Props = {
   today: Economy['today'] | null;
   week: WeekGoals | undefined;
   offers: DetourOffer[];
-  onOffer: (id: number) => void;
+  onOffer: (offer: DetourOffer) => void;
   camps: Camp[];
   onCamp: (id: number) => void;
   actions: WalkAction[];
@@ -117,13 +117,13 @@ type Props = {
 const SWIPE = 16;
 
 export function WalkBar({ tracking, onToggleTracking, open, onOpen, today, week, offers, onOffer, camps, onCamp, actions, pointShoe }: Props) {
-  const { height } = useWindowDimensions();
   const setOpen = (next: boolean) => {
     if (next === open) return;
     LayoutAnimation.configureNext(LayoutAnimation.create(220, 'easeInEaseOut', 'opacity'));
     onOpen(next);
   };
-  // Swipe up to open, down to close.
+  // Swipe up to open, down to close. On a View around what's tapped, or the tap would take the
+  // swipe; and not around the list, which has its own.
   const swipe = useMemo(
     () =>
       PanResponder.create({
@@ -164,28 +164,29 @@ export function WalkBar({ tracking, onToggleTracking, open, onOpen, today, week,
   if (!open) {
     return (
       <View style={styles.closed} pointerEvents="box-none">
-        <Pressable
-          {...swipe.panHandlers}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: false }}
-          accessibilityLabel={`${tracking ? 'Walking' : 'Activity'}: ${km(walkedToday)} kilometers today${left > 0 ? `, ${left} chest${left === 1 ? '' : 's'} to find` : ''}`}
-          accessibilityHint="Shows detours, lairs and goals"
-          onPress={() => setOpen(true)}
-          hitSlop={6}
-          style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
-          <Text style={styles.tabChevron}>⌃</Text>
-          {tracking && <View style={styles.liveDot} />}
-          <Text style={styles.tabTitle} numberOfLines={1}>
-            {tracking ? 'Walking' : 'Activity'}
-          </Text>
-          <Text style={styles.tabLine} numberOfLines={1}>{`· ${km(walkedToday)} km`}</Text>
-          {left > 0 && (
-            <View style={styles.tabBadge}>
-              <Image source={ICON_CHEST} style={styles.tabBadgeIcon} />
-              <Text style={styles.tabBadgeText}>{left}</Text>
-            </View>
-          )}
-        </Pressable>
+        <View {...swipe.panHandlers} style={styles.tabSlot}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: false }}
+            accessibilityLabel={`${tracking ? 'Walking' : 'Activity'}: ${km(walkedToday)} kilometers today${left > 0 ? `, ${left} chest${left === 1 ? '' : 's'} to find` : ''}`}
+            accessibilityHint="Shows detours, lairs and goals"
+            onPress={() => setOpen(true)}
+            hitSlop={6}
+            style={({ pressed }) => [styles.tab, pressed && styles.pressed]}>
+            <Chevron up />
+            {tracking && <View style={styles.liveDot} />}
+            <Text style={styles.tabTitle} numberOfLines={1}>
+              {tracking ? 'Walking' : 'Activity'}
+            </Text>
+            <Text style={styles.tabLine} numberOfLines={1}>{`· ${km(walkedToday)} km`}</Text>
+            {left > 0 && (
+              <View style={styles.tabBadge}>
+                <Image source={ICON_CHEST} style={styles.tabBadgeIcon} />
+                <Text style={styles.tabBadgeText}>{left}</Text>
+              </View>
+            )}
+          </Pressable>
+        </View>
         <View>
           <Pulse on={tracking || !!pointShoe} gold={!tracking} />
           {shoe(true)}
@@ -196,24 +197,19 @@ export function WalkBar({ tracking, onToggleTracking, open, onOpen, today, week,
   }
 
   return (
-    <View style={styles.bar} {...swipe.panHandlers}>
-      {/* The tab on the top edge: which way the bar opens. */}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={open ? 'Show less' : 'Show more'}
-        onPress={() => setOpen(!open)}
-        hitSlop={10}
-        style={styles.handle}>
-        <Text style={styles.handleText}>{open ? '⌄' : '⌃'}</Text>
+    <View style={styles.bar}>
+      {/* The tab on the top edge closes the bar. */}
+      <Pressable accessibilityRole="button" accessibilityLabel="Show less" onPress={() => setOpen(false)} hitSlop={10} style={styles.handle}>
+        <Chevron />
       </Pressable>
 
-      <View style={styles.main}>
+      <View style={styles.main} {...swipe.panHandlers}>
         <Pressable
           style={styles.flex}
           accessibilityRole="button"
-          accessibilityState={{ expanded: open }}
-          accessibilityHint={open ? 'Hides your walk details' : 'Shows detours, lairs and goals'}
-          onPress={() => setOpen(!open)}>
+          accessibilityState={{ expanded: true }}
+          accessibilityHint="Hides your walk details"
+          onPress={() => setOpen(false)}>
           <Text style={styles.title} numberOfLines={1}>
             {tracking ? 'Walking' : 'Activity'}
           </Text>
@@ -226,94 +222,101 @@ export function WalkBar({ tracking, onToggleTracking, open, onOpen, today, week,
         {shoe(false)}
       </View>
 
-      {open && (
-        <ScrollView style={[styles.scroll, { maxHeight: height * 0.42 }]} contentContainerStyle={styles.details} showsVerticalScrollIndicator={false}>
-          {today && (
-            <View style={styles.boxes}>
-              <Box label="New land" value={`${today.newGroundKm.toFixed(2)} km`} />
-              <Box label="Your land" value={`${today.usualPaidKm.toFixed(1)} / ${today.usualCapKm.toFixed(0)} km`} />
-            </View>
-          )}
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.details}>
+        {today && (
+          <View style={styles.boxes}>
+            <Box label="New land" value={`${today.newGroundKm.toFixed(2)} km`} />
+            <Box label="Your land" value={`${today.usualPaidKm.toFixed(1)} / ${today.usualCapKm.toFixed(0)} km`} />
+          </View>
+        )}
 
-          {week && goal && (
-            <View style={styles.section}>
-              <SectionLabel>This week</SectionLabel>
-              <View style={styles.goalRow}>
-                <View style={styles.track}>
-                  <View style={[styles.fill, { width: `${Math.round(Math.min(1, week.km / goal.km) * 100)}%` }]} />
-                </View>
-                <Text style={styles.goalText}>
-                  {goal.done ? 'All goals reached' : `${km(week.km)} / ${goal.km} km · +${goal.xp} XP`}
-                </Text>
+        {week && goal && (
+          <View style={styles.section}>
+            <SectionLabel>This week</SectionLabel>
+            <View style={styles.goalRow}>
+              <View style={styles.track}>
+                <View style={[styles.fill, { width: `${Math.round(Math.min(1, week.km / goal.km) * 100)}%` }]} />
               </View>
+              <Text style={styles.goalText}>
+                {goal.done ? 'All goals reached' : `${km(week.km)} / ${goal.km} km · +${goal.xp} XP`}
+              </Text>
             </View>
-          )}
+          </View>
+        )}
 
-          {offers.length > 0 && (
-            <View style={styles.section}>
-              <SectionLabel>{`Detours today · ${collected} of ${offers.length}`}</SectionLabel>
-              {offers.map((o) => (
-                <Pressable
-                  key={o.id}
-                  accessibilityRole="button"
-                  accessibilityHint="Shows it on the map"
-                  onPress={() => onOffer(o.id)}
-                  style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-                  <View style={[styles.dot, { backgroundColor: REWARD_COLORS[o.rewardKind] }, o.collectedAt && styles.faded]} />
-                  <View style={styles.flex}>
-                    <Text style={[styles.rowTitle, o.collectedAt && styles.faded]} numberOfLines={1}>
-                      {offerTitle(o)}
-                    </Text>
-                    <Text style={styles.rowLine} numberOfLines={1}>
-                      {offerPlace(o)}
-                    </Text>
-                  </View>
-                  <Text style={[styles.tag, o.collectedAt && styles.tagDone]}>{offerLabel(o)}</Text>
-                </Pressable>
-              ))}
-            </View>
-          )}
+        {offers.length > 0 && (
+          <View style={styles.section}>
+            <SectionLabel>{`Detours today · ${collected} of ${offers.length}`}</SectionLabel>
+            {offers.map((o) => (
+              <Pressable
+                key={o.id}
+                accessibilityRole="button"
+                accessibilityHint="Shows it on the map"
+                onPress={() => onOffer(o)}
+                style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+                <View style={[styles.dot, { backgroundColor: REWARD_COLORS[o.rewardKind] }, o.collectedAt && styles.faded]} />
+                <View style={styles.flex}>
+                  <Text style={[styles.rowTitle, o.collectedAt && styles.faded]} numberOfLines={1}>
+                    {offerTitle(o)}
+                  </Text>
+                  <Text style={styles.rowLine} numberOfLines={1}>
+                    {offerPlace(o)}
+                  </Text>
+                </View>
+                <Text style={[styles.tag, o.collectedAt && styles.tagDone]}>{offerLabel(o)}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
 
-          {lairs.length > 0 && (
-            <View style={styles.section}>
-              <SectionLabel>Lairs in the Mist</SectionLabel>
-              {lairs.map((c) => (
-                <Pressable
-                  key={c.id}
-                  accessibilityRole="button"
-                  accessibilityHint="Opens the lair"
-                  onPress={() => onCamp(c.id)}
-                  style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-                  <View style={[styles.dot, styles.lairDot]} />
-                  <View style={styles.flex}>
-                    <Text style={styles.rowTitle} numberOfLines={1}>
-                      {CAMP_NAMES[c.kind]}
-                    </Text>
-                    <Text style={styles.rowLine} numberOfLines={1}>
-                      {`${campPlace(c)} · ${(c.distanceM / 1000).toFixed(1)} km from home`}
-                    </Text>
-                  </View>
-                  <Text style={[styles.tag, styles.tagLair]}>{defenseText(lairPossibilities(c))}</Text>
-                </Pressable>
-              ))}
-            </View>
-          )}
+        {lairs.length > 0 && (
+          <View style={styles.section}>
+            <SectionLabel>Lairs in the Mist</SectionLabel>
+            {lairs.map((c) => (
+              <Pressable
+                key={c.id}
+                accessibilityRole="button"
+                accessibilityHint="Opens the lair"
+                onPress={() => onCamp(c.id)}
+                style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+                <View style={[styles.dot, styles.lairDot]} />
+                <View style={styles.flex}>
+                  <Text style={styles.rowTitle} numberOfLines={1}>
+                    {CAMP_NAMES[c.kind]}
+                  </Text>
+                  <Text style={styles.rowLine} numberOfLines={1}>
+                    {`${campPlace(c)} · ${(c.distanceM / 1000).toFixed(1)} km from home`}
+                  </Text>
+                </View>
+                <Text style={[styles.tag, styles.tagLair]}>{defenseText(lairPossibilities(c))}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
 
-          {actions.length > 0 && (
-            <View style={styles.actions}>
-              {actions.map((a) => (
-                <Pressable
-                  key={a.key}
-                  accessibilityRole="button"
-                  onPress={a.onPress}
-                  style={({ pressed }) => [styles.action, a.on && styles.actionOn, pressed && styles.pressed]}>
-                  <Text style={styles.actionText}>{a.label}</Text>
-                </Pressable>
-              ))}
-            </View>
-          )}
-        </ScrollView>
-      )}
+        {actions.length > 0 && (
+          <View style={styles.actions}>
+            {actions.map((a) => (
+              <Pressable
+                key={a.key}
+                accessibilityRole="button"
+                onPress={a.onPress}
+                style={({ pressed }) => [styles.action, a.on && styles.actionOn, pressed && styles.pressed]}>
+                <Text style={styles.actionText}>{a.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+/** An arrow drawn from two edges of a turned square: the ⌃ and ⌄ characters sit off the middle of their line. */
+function Chevron({ up }: { up?: boolean }) {
+  return (
+    <View style={styles.chevronBox}>
+      <View style={[styles.chevron, up ? styles.chevronUp : styles.chevronDown]} />
     </View>
   );
 }
@@ -364,8 +367,12 @@ function Box({ label, value }: { label: string; value: string }) {
 }
 
 const SHOE_BUTTON = 60;
-/** The closed tab's height: a fifth of the open panel's. */
+/** The closed tab's height. */
 const TAB_HEIGHT = 40;
+/** The arrow's square and its stroke, and how far that puts the arrow's middle from the square's. */
+const CHEVRON = 9;
+const CHEVRON_LINE = 2.5;
+const CHEVRON_SHIFT = (CHEVRON - CHEVRON_LINE) / (2 * Math.SQRT2);
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
@@ -378,8 +385,8 @@ const styles = StyleSheet.create({
 
   // Closed: the tab on the left, the shoe on the right, the map between.
   closed: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10 },
+  tabSlot: { flexShrink: 1, marginBottom: (SHOE_BUTTON - TAB_HEIGHT) / 2 },
   tab: {
-    flexShrink: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -390,9 +397,11 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: UI.goldLine,
     backgroundColor: 'rgba(16,36,58,0.95)',
-    marginBottom: (SHOE_BUTTON - TAB_HEIGHT) / 2,
   },
-  tabChevron: { color: UI.gold, fontSize: 16, fontWeight: '800', marginTop: 4 },
+  chevronBox: { width: 14, height: 14, alignItems: 'center', justifyContent: 'center' },
+  chevron: { width: CHEVRON, height: CHEVRON, borderColor: UI.gold, borderRightWidth: CHEVRON_LINE, borderBottomWidth: CHEVRON_LINE },
+  chevronDown: { transform: [{ translateY: -CHEVRON_SHIFT }, { rotate: '45deg' }] },
+  chevronUp: { transform: [{ translateY: CHEVRON_SHIFT }, { rotate: '225deg' }] },
   tabTitle: { color: UI.cream, fontFamily: FONT.title, fontSize: 16, fontWeight: '700' },
   tabLine: { flexShrink: 1, color: UI.text, fontSize: 13, fontWeight: '600', fontVariant: ['tabular-nums'] },
   liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: UI.ember },
@@ -413,7 +422,9 @@ const styles = StyleSheet.create({
   // To the left of the shoe, at its middle.
   shoeHint: { position: 'absolute', right: SHOE_BUTTON + 6, top: SHOE_BUTTON / 2 - 15, width: 140, justifyContent: 'flex-end' },
 
+  // Gives way when the screen is too short for all of it; the list inside takes the cut.
   bar: {
+    flexShrink: 1,
     borderRadius: RADIUS.card,
     borderWidth: 1.5,
     borderColor: UI.goldLine,
@@ -436,7 +447,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     zIndex: 1,
   },
-  handleText: { color: UI.gold, fontSize: 16, fontWeight: '800', lineHeight: 18 },
   main: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   title: { color: UI.cream, fontFamily: FONT.title, fontSize: 20, fontWeight: '700' },
   line: { color: UI.text, fontSize: 13, fontStyle: 'italic', lineHeight: 18, marginTop: 2 },
@@ -474,8 +484,9 @@ const styles = StyleSheet.create({
   },
   stopSquare: { width: 8, height: 8, borderRadius: 1.5, backgroundColor: UI.cream },
 
-  scroll: { overflow: 'hidden', marginTop: 12 },
-  details: { gap: 14, paddingTop: 2 },
+  // Out to the bar's edge, so the scroll bar runs beside the rows.
+  scroll: { flexGrow: 0, flexShrink: 1, marginTop: 12, marginRight: -14 },
+  details: { gap: 14, paddingTop: 2, paddingRight: 14 },
   boxes: { flexDirection: 'row', gap: 8 },
   box: { flex: 1, backgroundColor: UI.well, borderRadius: RADIUS.box, borderWidth: 1, borderColor: UI.lineSoft, paddingVertical: 8, paddingHorizontal: 10 },
   boxLabel: { color: UI.muted, fontSize: 12 },
