@@ -190,8 +190,9 @@ export function mapPowers(powers: Powers | null): MapPower[] {
   return out;
 }
 
-export const MAP_POWER_TEXT: Record<MapPower, { label: string; aim: string }> = {
-  scry: { label: `🔮 Scry · ${formatResources(rules.spells.scry.cost)}`, aim: 'Tap the Mist to see what’s inside' },
-  ward: { label: `🛡️ Ward · ${formatResources(rules.spells.ward.cost)}`, aim: 'Tap the land you want to keep safe' },
-  beacon: { label: '🔥 Place a beacon', aim: 'Tap a place you walked near this week' },
+/** Each one's button in the castle's panel, and what the map asks for once it's picked. */
+export const MAP_POWER_TEXT: Record<MapPower, { label: string; glyph: string; cost?: string; aim: string }> = {
+  scry: { label: 'Scry', glyph: SPELL_GLYPHS.scry, cost: formatResources(rules.spells.scry.cost), aim: 'Tap the Mist to see what’s inside' },
+  ward: { label: 'Ward', glyph: SPELL_GLYPHS.ward, cost: formatResources(rules.spells.ward.cost), aim: 'Tap the land you want to keep safe' },
+  beacon: { label: 'Place a beacon', glyph: '🔥', aim: 'Tap a place you walked near this week' },
 };

@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { CAMP_NAMES } from '@/lib/army';
+import { clock as time, DIRECTION_NAMES } from '@/lib/scouts';
 import { DIRECTIONS, type Direction, type ScoutMission, type Scouts } from '@/lib/scoutsApi';
 
 import { LootTiles } from './celebration';
@@ -17,17 +18,6 @@ import { AppWindow } from './window';
 
 const COMPASS = require('@/assets/ui/icon-compass.png');
 const fmt = new Intl.NumberFormat('en-US');
-
-export const DIRECTION_NAMES: Record<Direction, string> = {
-  N: 'north',
-  NE: 'northeast',
-  E: 'east',
-  SE: 'southeast',
-  S: 'south',
-  SW: 'southwest',
-  W: 'west',
-  NW: 'northwest',
-};
 
 const MINE_NAMES: Record<string, string> = { gold_mine: 'Gold Mine', quarry: 'Quarry', sawmill: 'Sawmill' };
 
@@ -40,7 +30,6 @@ const ART_HEIGHT = 220;
 const weekday = (iso: string) => new Date(iso).toLocaleDateString('en-US', { weekday: 'short' });
 
 const km = (m: number) => `${(m / 1000).toFixed(1)} km`;
-const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
 /** One line on what a report found, for the Watchtower's rows. */
 export function reportLine(m: ScoutMission): string {
@@ -54,21 +43,26 @@ export function reportLine(m: ScoutMission): string {
   return parts.join(' · ') || 'Found nothing';
 }
 
-/** The compass: pick a direction to send a scout. */
-export function ScoutSend({
-  scouts,
-  gold,
-  busy,
-  onSend,
-  onClose,
-}: {
+type SendProps = {
   scouts: Scouts;
   gold: number;
   busy: boolean;
   /** Sends a scout; resolves with a line to show, or null when sent. */
   onSend: (direction: Direction) => Promise<string | null>;
   onClose: () => void;
-}) {
+};
+
+/** The compass on its own, over the map. */
+export function ScoutSendPopup(props: SendProps) {
+  return (
+    <AppWindow onClose={props.onClose}>
+      <ScoutSend {...props} />
+    </AppWindow>
+  );
+}
+
+/** The compass: pick a direction to send a scout. */
+export function ScoutSend({ scouts, gold, busy, onSend, onClose }: SendProps) {
   const { width } = useWindowDimensions();
   const [message, setMessage] = useState<string | null>(null);
   const home = scouts.total - scouts.out;

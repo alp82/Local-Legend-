@@ -216,10 +216,17 @@ script and run it again to repaint the tiles.
   to a slim Activity tab (today's km and the chests left) on the left, with the shoe as a round
   button of its own on the right, under the map buttons; it pulses while it tracks. Tap the tab or
   swipe it up for the full panel, with the shoe back beside the title: today's walk, the week's
-  next goal, the detours, the lairs, and the map's actions (Reclaim, Magic, Debug). The open panel
+  next goal, the detours, the lairs, and Debug. The open panel
   takes the map buttons' room and never goes past the tab bar; a longer list scrolls. Tapping a
   detour closes the panel and flies the map to its chest (from the Mage Guild's Lure it opens the
   chest's card), and tapping a lair opens its card.
+- **The castle's panel** (`components/castle-card.tsx`): tap the castle on the map, or its button,
+  which flies there. One row of picture buttons: Send a scout (with a Watchtower), Reclaim land,
+  Cast a spell (Scry, Ward and the beacon, the ones built; with only one, its own button) and Move
+  castle. It stays low, taking the map buttons' room, so the castle stays in view above it. These
+  are only here on the map, not in Activity. A mine, a chest or a lair over the castle wins the tap,
+  and while the map waits for a spot the castle doesn't take taps. The hero never does, standing
+  on what the player walked to.
 
 ## The kingdom scene
 

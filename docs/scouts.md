@@ -70,7 +70,9 @@ The Watchtower's screen has a **Scouts** section:
 
 - **Send a scout:** scouts home, the cost, the range and the trip time. It
   opens a compass with 8 directions; the ones scouted this week are grey,
-  with the day each opens again.
+  with the day each opens again. The castle on the map sends them too: tap it
+  and pick **Send a scout** (`mobile/src/hooks/use-scouts.ts`), and its panel
+  says who's out and when they're back.
 - **Scouts out:** each with its direction and when it's back.
 - **The last 5 reports:** one line on what each found, or "Lost in the Mist".
   A report opens under the scout's painting (`mobile/assets/scouts/scout-report.webp`)
@@ -78,7 +80,8 @@ The Watchtower's screen has a **Scouts** section:
 - **When a scout comes back,** their report pops up once, on the map or the
   Kingdom tab (on the Watchtower's screen if it's open). The app asks the
   server again a moment after the next scout is due (`nextScoutBackAt`
-  from `get_news`), and whenever the screen or the app comes back.
+  from `get_news`), and whenever the screen or the app comes back. On the map,
+  closing the report loads the lairs it found.
 
 ## API
 

@@ -12,7 +12,7 @@ const SEEN_KEY = 'news_seen';
  * Mines captured, chests opened, scouts back and deed tiers ready to claim since they were last
  * shown, one at a time:
  * loaded when the screen gains focus, when the app comes back, after every upload (a walk
- * captures and opens), and when the next scout is due back. `kinds` limits it to those kinds
+ * captures and opens), when the next scout is due back, and on `reload` (one was just sent). `kinds` limits it to those kinds
  * (the Kingdom tab shows only scouts). `dismiss` drops the first.
  */
 export function useNews(enabled: boolean, kinds?: readonly NewsKind[]) {
@@ -62,5 +62,5 @@ export function useNews(enabled: boolean, kinds?: readonly NewsKind[]) {
     };
   }, [navigation, enabled]);
 
-  return { item: queue[0] ?? null, dismiss: () => setQueue((q) => q.slice(1)) };
+  return { item: queue[0] ?? null, dismiss: () => setQueue((q) => q.slice(1)), reload: load };
 }

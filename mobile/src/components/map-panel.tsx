@@ -1,6 +1,6 @@
 // A small panel over the bottom of the map: what was tapped or asked, a line or two, and what to do
-// about it. The map stays in view and in reach above it. The "?" marks, a reclaim, a site that isn't
-// a mine, and the asks for the player's location all use it.
+// about it. The map stays in view and in reach above it. The "?" marks, a reclaim, the player's castle,
+// a site that isn't a mine, and the asks for the player's location all use it.
 
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -15,6 +15,7 @@ export function MapPanel({
   title,
   line,
   text,
+  children,
   actions = [],
   onClose,
 }: {
@@ -22,6 +23,8 @@ export function MapPanel({
   /** Under the title, in gold: what it is, how far. */
   line?: string;
   text?: ReactNode;
+  /** Under the words: anything else it shows. */
+  children?: ReactNode;
   /** Side by side, the one to press last. */
   actions?: PanelAction[];
   /** Without one, the panel waits for an answer. */
@@ -37,6 +40,7 @@ export function MapPanel({
         {onClose && <CloseButton inline onPress={onClose} />}
       </View>
       {text && <Text style={TEXT.body}>{text}</Text>}
+      {children}
       {actions.length > 0 && (
         <View style={styles.actions}>
           {actions.map((a) => (
