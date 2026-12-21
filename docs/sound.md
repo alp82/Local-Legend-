@@ -9,11 +9,11 @@ polite (`mobile/src/lib/feedback.ts`):
 - They **mix with other audio** and never pause or lower it (`interruptionMode: 'mixWithOthers'`).
 - They **play when the phone is on silent** too (`playsInSilentMode: true`). Many players keep their
   iPhone on silent all the time, and they heard nothing when the sounds followed the switch. The
-  Sound switch on the Ruler screen is the way to mute them.
+  Sounds switch in Settings is the way to mute them.
 - They play **only while the app is open**: never from the background location task.
 - They play at 70% volume, under the player's own audio.
-- **Sounds**, **Music** and **Vibration** can each be turned off on the Ruler screen ("Sound
-and vibration"). The choice is kept on the phone (`sound_off`, `music_off`, `haptics_off` in the local
+- **Sounds**, **Music** and **Vibration** can each be turned off in Settings, the gear on
+  the Ruler screen. The choice is kept on the phone (`sound_off`, `music_off`, `haptics_off` in the local
   key-value table).
 
 ## The moments
@@ -29,6 +29,10 @@ and vibration"). The choice is kept on the phone (`sound_off`, `music_off`, `hap
 | A building raised or a mine upgraded | `build` | Medium tap | `app/(tabs)/kingdom.tsx`, `components/mine-card.tsx` |
 | A spell cast or a beacon raised | `deed` | Success | `app/(tabs)/kingdom.tsx`, `app/(tabs)/index.tsx` |
 | A trade made | `chest-gold` | Success | `app/(tabs)/kingdom.tsx` |
+| A weekend boss is here, or a boss fight starts | `boss-roar` | – | `components/boss-windows.tsx`, `components/boss-fight.tsx` |
+| A strike in a boss fight | `strike-perfect`, `strike` or `strike-miss`, by how it landed | Heavy, medium or light tap | `components/boss-fight.tsx`, under the finger at once (`strikeFeedback`) |
+| A boss beaten, or one that got away | `victory`, `defeat` | Success, Error | `components/boss-windows.tsx` |
+| Three pieces merged into an artifact | `merge`: a rising shimmer that rings out | Light tap at the burst | `components/artifacts.tsx` |
 | March out, Build, Upgrade, Claim a deed | – | Light tap | as the button is pressed |
 
 ## The music

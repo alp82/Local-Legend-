@@ -50,6 +50,7 @@ export default function RootLayout() {
           <Stack.Screen name="ruler" options={{ animation: 'slide_from_bottom' }} />
           <Stack.Screen name="deeds" />
           <Stack.Screen name="friends" />
+          <Stack.Screen name="settings" />
           <Stack.Screen name="debug" options={{ headerShown: true, title: 'Debug' }} />
         </Stack>
       </WindowHost>

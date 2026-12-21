@@ -2,6 +2,11 @@
 //
 // POST { bbox: [west, south, east, north] } -> { sites: Site[], pending: number }
 // POST { firstMines: [lng, lat] } -> { ready: boolean, mines: FirstMine[] }
+// POST { bosses: true, at?: [lng, lat] } -> public.get_bosses, with its places when ready
+//
+// bosses is for the weekend's boss (docs/bosses.md): it fetches the areas around the player's
+// castle (or `at`, without one) that never loaded, a few per call, nearest first, then returns
+// public.get_bosses, which picks the places. Call again while `ready` is false.
 //
 // firstMines is for a new player's map reveal (docs/map-reveal.md): it fetches the areas in
 // reach of the player's position the same way, then returns public.first_mines: the two
@@ -109,6 +114,20 @@ Deno.serve(
       if (claimError) return failed(claimError);
       await ingestLeased(admin, (claimed ?? []) as { area: number; source: SourceFilter | null }[]);
       const { data, error } = await ctx.supabase.rpc('first_mines', { p_lng: lng, p_lat: lat });
+      if (error) return failed(error);
+      return Response.json(data);
+    }
+
+    if (body?.bosses !== undefined) {
+      const at = body.at == null ? null : parsePosition(body.at);
+      if (body.at != null && !at) {
+        return Response.json({ message: 'at must be [lng, lat]', code: '22023' }, { status: 400 });
+      }
+      const place = { p_lng: at?.[0] ?? null, p_lat: at?.[1] ?? null };
+      const { data: claimed, error: claimError } = await admin.rpc('claim_boss_areas', { p_user: ctx.userClaims!.id, ...place });
+      if (claimError) return failed(claimError);
+      await ingestLeased(admin, (claimed ?? []) as { area: number; source: SourceFilter | null }[]);
+      const { data, error } = await ctx.supabase.rpc('get_bosses', place);
       if (error) return failed(error);
       return Response.json(data);
     }

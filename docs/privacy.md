@@ -38,7 +38,7 @@ of your kingdom a day, the one friends see (described below), and the invite
 picture made from it. Each picture replaces the one before.
 
 **Analytics events** (app opens, walk batch counts, buildings, recruits,
-detours, weekly surge results) live in the same database. Those events hold
+detours, weekly surge results, boss fights) live in the same database. Those events hold
 counts, ids, and labels. They do not hold GPS coordinates, cell ids, or
 place names.
 
@@ -52,8 +52,9 @@ The map also uses your position to show where you are. That on-screen
 position is distinct from a recorded walk.
 
 Without a recorded walk, the app sends the server one position at a time, to
-find what's near you: today's detours and, until you have land, your first
-mines and the streets to paint on your map. If you don't allow location, the
+find what's near you: today's detours, the weekend boss's places and, until
+you have land, your first mines and the streets to paint on your map. When you
+tap Fight on a weekend boss, it sends your position once, to check you're near it. If you don't allow location, the
 app sends the place you pick on the map instead. You can play without allowing
 location at all; only recording walks needs it.
 
@@ -77,8 +78,8 @@ too.
   levels, how much land you have, and a rough outline of that land with a castle
   in the middle of its biggest area. It is updated once a day. They do not see
   your home, your walks, or where you are. The outline can still show which part
-  of town you walk in. Under Friends in the app you can hide your kingdom from
-  all friends, or remove a friend, at any time.
+  of town you walk in. You can hide your kingdom from all friends in Settings, or
+  remove a friend under Friends, at any time.
 - **Anyone who has your invite code** can see your Ruler's name. You can replace
   the code under Friends.
 - **Anyone you send your invite picture to**, and anyone they pass it on to. It

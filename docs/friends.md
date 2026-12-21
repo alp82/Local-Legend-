@@ -45,7 +45,7 @@ fair:
   player's own map stays exact.
 - **No holes around home.** Cutting the home clearing out of the outline
   would point straight at it, so the outline is shared as it is, blurred.
-- **A "Show my kingdom to friends" switch**, on until you turn it off, stops
+- **A "Show my kingdom to friends" switch** in Settings, on until you turn it off, stops
   sharing your snapshot with every friend without removing them.
 
 The app says this twice: on the Friends screen under "What friends see", and on

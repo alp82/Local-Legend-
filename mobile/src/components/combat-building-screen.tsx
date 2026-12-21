@@ -82,6 +82,7 @@ export function CombatBuildingScreen({
   levelFrom,
   levelTo,
   art,
+  artNote,
   icon,
   stats,
   cost,
@@ -100,6 +101,8 @@ export function CombatBuildingScreen({
   levelFrom: string;
   levelTo: string;
   art?: ImageSourcePropType;
+  /** On a tag at the painting's foot: that the next level looks new, or which one will. */
+  artNote?: string | null;
   /** Shown in the octagon next to the stats. */
   icon: ImageSourcePropType;
   stats: CombatStat[];
@@ -160,6 +163,12 @@ export function CombatBuildingScreen({
                   transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }],
                 }}
               />
+            )}
+
+            {art && artNote && (
+              <View style={[styles.artNote, { top: 414 * s }]} pointerEvents="none">
+                <Text style={[styles.artNoteText, { fontSize: f(26) }]}>{artNote}</Text>
+              </View>
             )}
 
             <View style={[at(SLOTS.title), styles.center]} accessibilityRole="header">
@@ -312,6 +321,17 @@ const styles = StyleSheet.create({
     textShadowRadius: 3,
     textShadowOffset: { width: 0, height: 1 },
   },
+  artNote: {
+    position: 'absolute',
+    alignSelf: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 2,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: UI.goldLine,
+    backgroundColor: UI.panel,
+  },
+  artNoteText: { color: UI.goldText, fontWeight: '800' },
   level: { color: UI.goldText, fontWeight: '800' },
   levelNext: { color: UI.good },
   stats: { justifyContent: 'center' },

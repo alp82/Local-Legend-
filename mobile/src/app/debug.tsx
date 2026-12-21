@@ -11,6 +11,7 @@ import { startMapReveal } from '@/hooks/use-map-reveal';
 import { startTutorial } from '@/hooks/use-tutorial';
 import { onQueueEvent } from '@/lib/db';
 import { COMPASS_SIZE, HERO_SIZE, setDebugSetting, useDebugSettings, type DebugToggle } from '@/lib/debugSettings';
+import { updateApp } from '@/lib/appUpdate';
 import { batchLog, getDiagnostics, sessionLog } from '@/lib/diagnostics';
 import { uploadNow } from '@/lib/queue';
 
@@ -89,31 +90,9 @@ export default function DebugScreen() {
   ];
 
   async function checkForUpdate() {
-    if (__DEV__) {
-      setStatus('Update checks are unavailable in development mode. Use a preview build.');
-      return;
-    }
-    if (!Updates.isEnabled) {
-      setStatus('expo-updates is disabled in this build.');
-      return;
-    }
     setBusy(true);
-    setStatus('Checking for update…');
-    try {
-      const check = await Updates.checkForUpdateAsync();
-      if (!check.isAvailable) {
-        setStatus('Already up to date.');
-        return;
-      }
-      setStatus('Downloading update…');
-      await Updates.fetchUpdateAsync();
-      setStatus('Restarting…');
-      await Updates.reloadAsync();
-    } catch (error) {
-      setStatus(`Update failed: ${error instanceof Error ? error.message : String(error)}`);
-    } finally {
-      setBusy(false);
-    }
+    await updateApp(setStatus);
+    setBusy(false);
   }
 
   function shareLog() {
@@ -239,7 +218,7 @@ export default function DebugScreen() {
 
         <Text style={[styles.heading, text]}>First steps</Text>
         <Text style={[styles.status, muted]}>
-          Starts the five first steps again, as after the welcome pages. Steps already done tick off at once. The welcome pages themselves are on the Ruler screen, under How to play.
+          Starts the five first steps again, as after the welcome pages. Steps already done tick off at once. The welcome pages themselves are in Settings, under How to play.
         </Text>
         <Pressable
           accessibilityRole="button"

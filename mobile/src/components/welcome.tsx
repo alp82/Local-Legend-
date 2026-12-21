@@ -1,7 +1,7 @@
 // The welcome pages a new player sees before picking a hero (docs/tutorial.md): three pages,
 // swiped or tapped through, on what the game is. Walk to claim land and earn, build the town,
 // and hold back the Mist. The first steps (components/tutorial-bar.tsx) teach the rest by doing.
-// Also opened from the Ruler screen ("How to play"), with a close button.
+// Also opened from the Settings ("How to play"), with a close button.
 
 import { useRef, useState } from 'react';
 import { Image, type ImageSourcePropType, ScrollView, type ScrollViewInstance, StyleSheet, Text, useWindowDimensions, View } from 'react-native';

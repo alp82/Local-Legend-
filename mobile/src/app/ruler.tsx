@@ -5,14 +5,14 @@
 // - the hero's gift (rename any time, change the hero once a season);
 // - the way to the Deeds (app/deeds.tsx), with how many tiers wait to be claimed;
 // - the way to the Friends (app/friends.tsx), to invite someone;
+// - the artifacts the weekend bosses leave, to look at and merge (components/artifacts.tsx);
 // - this week's walk against the next weekly goal, and the journey so far (km walked, land
 //   discovered, chests found);
 // - this Sunday's surge: the Mist's strength against your defense, how much is missing, and a way
 //   to the Walls;
 // - the kingdom (Keep, buildings, garrison, territory) over the castle view;
-// - the next three Ruler levels' unlocks;
-// - Sound & Feel: sounds, music and vibration on or off;
-// - How to play: the welcome pages again (components/welcome.tsx).
+// - the next three Ruler levels' unlocks.
+// The gear at the top right opens the Settings (app/settings.tsx).
 // The treasury (each resource against its storage, and what arrives each day) opens from the
 // resource strip in the top bar on every tab (components/treasury-card.tsx).
 // Everything comes from the server's kingdom state, get_ruler_stats, get_deeds and the rules;
@@ -27,20 +27,20 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ArtifactShelf } from '@/components/artifacts';
 import { DeedMedal } from '@/components/deed-medal';
 import { FriendsGlyph } from '@/components/friends-glyph';
+import { GearGlyph } from '@/components/gear-glyph';
 import { HERO_ART } from '@/components/hero-art';
 import { HeroPicker } from '@/components/hero-picker';
-import { Welcome } from '@/components/welcome';
 import { FONT, RADIUS, UI } from '@/components/theme';
-import { BackButton, ErrorNote } from '@/components/ui';
+import { BackButton, ErrorNote, TopIconButton } from '@/components/ui';
 import { unlockArt } from '@/components/unlock-art';
 import { AppWindow } from '@/components/window';
 import { useDeeds } from '@/hooks/use-deeds';
@@ -48,7 +48,6 @@ import { useFriends } from '@/hooks/use-friends';
 import { useKingdom } from '@/hooks/use-kingdom';
 import { useRuler } from '@/hooks/use-ruler';
 import { deedCounts, type DeedView, deedViews } from '@/lib/deeds';
-import { hapticsOn, musicOn, playSound, setHapticsOn, setMusicOn, setSoundOn, soundOn, tap } from '@/lib/feedback';
 import { acres } from '@/lib/format';
 import { HEROES, type HeroId, rulerTitle } from '@/lib/heroes';
 import { PLOTS } from '@/lib/kingdomApi';
@@ -121,7 +120,14 @@ export default function RulerScreen() {
     };
   }, []);
 
-  const back = <BackButton onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />;
+  const back = (
+    <>
+      <BackButton onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+      <TopIconButton accessibilityLabel="Settings" onPress={() => router.push('/settings')}>
+        <GearGlyph />
+      </TopIconButton>
+    </>
+  );
 
   if (!state) {
     return (
@@ -246,6 +252,11 @@ export default function RulerScreen() {
 
         <DeedsLink />
         <FriendsLink />
+
+        <View style={styles.card}>
+          <Title text="Artifacts" />
+          <ArtifactShelf />
+        </View>
 
         {/* This week's walk, and the journey so far. */}
         <View style={[styles.card, styles.split]}>
@@ -373,9 +384,6 @@ export default function RulerScreen() {
             </View>
           </View>
         )}
-
-        <FeelCard />
-        <HowToPlay />
       </ScrollView>
       {back}
       {editing && me && (
@@ -383,60 +391,6 @@ export default function RulerScreen() {
           <HeroPicker current={me} startWith={editing.startWith} onDone={() => setEditing(null)} onCancel={() => setEditing(null)} />
         </AppWindow>
       )}
-    </View>
-  );
-}
-
-/** Sounds and vibration for the reward moments, each on or off (lib/feedback.ts). */
-function FeelCard() {
-  const [sound, setSound] = useState(soundOn);
-  const [music, setMusic] = useState(musicOn);
-  const [haptics, setHaptics] = useState(hapticsOn);
-  return (
-    <View style={styles.card}>
-      <Title text="Sound and vibration" />
-      <View style={styles.feelRow}>
-        <Text style={styles.body}>Sounds</Text>
-        <Switch
-          accessibilityLabel="Sounds"
-          value={sound}
-          onValueChange={(on) => {
-            setSoundOn(on);
-            setSound(on);
-            if (on) playSound('chestGold');
-          }}
-          trackColor={{ true: UI.gold, false: UI.raised }}
-          thumbColor={UI.cream}
-        />
-      </View>
-      <View style={styles.feelRow}>
-        <Text style={styles.body}>Music</Text>
-        <Switch
-          accessibilityLabel="Music"
-          value={music}
-          onValueChange={(on) => {
-            setMusicOn(on);
-            setMusic(on);
-          }}
-          trackColor={{ true: UI.gold, false: UI.raised }}
-          thumbColor={UI.cream}
-        />
-      </View>
-      <View style={styles.feelRow}>
-        <Text style={styles.body}>Vibration</Text>
-        <Switch
-          accessibilityLabel="Vibration"
-          value={haptics}
-          onValueChange={(on) => {
-            setHapticsOn(on);
-            setHaptics(on);
-            if (on) tap();
-          }}
-          trackColor={{ true: UI.gold, false: UI.raised }}
-          thumbColor={UI.cream}
-        />
-      </View>
-      <Text style={styles.note}>They play alongside your own music or podcast, even on silent.</Text>
     </View>
   );
 }
@@ -455,33 +409,6 @@ function Title({ text, icon, overArt, lock }: { text: string; icon?: ImageSource
 }
 
 const MEDAL_RANK = { bronze: 1, silver: 2, gold: 3 } as const;
-
-/** The welcome pages again, from the start (docs/tutorial.md). */
-function HowToPlay() {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="How to play"
-        accessibilityHint="Shows the welcome pages again"
-        onPress={() => setOpen(true)}
-        style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
-        <View style={styles.deedsRow}>
-          <View style={styles.deedsText}>
-            <Title text="How to play" />
-          </View>
-          <Text style={styles.deedsChevron}>›</Text>
-        </View>
-      </Pressable>
-      {open && (
-        <AppWindow animation="slide" onClose={() => setOpen(false)}>
-          <Welcome last="Got it" onDone={() => setOpen(false)} onClose={() => setOpen(false)} />
-        </AppWindow>
-      )}
-    </>
-  );
-}
 
 /**
  * The way to the Deeds screen: a medal (a Deed with a reward to collect, else the best medal won), how many
@@ -672,7 +599,6 @@ const styles = StyleSheet.create({
   titleOverArt: { textShadowColor: 'rgba(0,0,0,0.9)', textShadowRadius: 5, textShadowOffset: { width: 0, height: 1 } },
   body: { color: UI.text, fontSize: 13, fontWeight: '600', lineHeight: 18 },
   note: { color: UI.muted, fontSize: 12, fontWeight: '600' },
-  feelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44 },
 
   track: { height: 10, borderRadius: 5, borderWidth: 1.5, borderColor: UI.line, backgroundColor: UI.well, overflow: 'hidden' },
   trackThin: { height: 8, borderWidth: 1 },

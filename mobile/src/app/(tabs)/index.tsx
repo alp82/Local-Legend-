@@ -5,6 +5,7 @@ import { Animated, AppState, Image, Linking, Platform, Pressable, StyleSheet, Te
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
+  BossLayer,
   CampsLayer,
   DetoursLayer,
   FogLayer,
@@ -23,6 +24,7 @@ import {
   TerritoryLayer,
   TrackLayer,
 } from '@/components/map-layers';
+import { BossHere, BossWindows } from '@/components/boss-windows';
 import { type Dialog, DialogCard } from '@/components/dialog-card';
 import { FriendCard } from '@/components/friend-card';
 import { FriendsGlyph } from '@/components/friends-glyph';
@@ -34,7 +36,7 @@ import { MysteryCard, RevealOverlay, StartAsk, StartPicker } from '@/components/
 import { PerfReadout, type PerfStats } from '@/components/perf-readout';
 import { GameHud } from '@/components/game-hud';
 import { HeroMapMarker } from '@/components/hero-map-marker';
-import { MapStats, type WalkAction, WalkBar } from '@/components/walk-bar';
+import { MapStats, WalkBar } from '@/components/walk-bar';
 import { MineCard } from '@/components/mine-card';
 import { NewsCard } from '@/components/news-card';
 import { CacheCard } from '@/components/cache-card';
@@ -49,6 +51,7 @@ import { campsJson, cellsJson, marchJson, marchPhase } from '@/lib/army';
 import { mineForSite } from '@/lib/mines';
 import { UI } from '@/components/theme';
 import { Chip, ErrorNote } from '@/components/ui';
+import { useBosses, useMinute } from '@/hooks/use-bosses';
 import { useDetours } from '@/hooks/use-detours';
 import { useEconomy } from '@/hooks/use-economy';
 import { useBuildingLevels } from '@/hooks/use-building-levels';
@@ -76,6 +79,7 @@ import { rules } from '@/lib/rules.generated';
 import { scoutsOut } from '@/lib/scouts';
 import { useSites } from '@/hooks/use-sites';
 import { setStartPlace, useStartPlace } from '@/hooks/use-start-place';
+import { bossJson, BOSSES, bossStatus, bossWhen, distanceText, spotName } from '@/lib/bosses';
 import { getKv, onQueueEvent, setKv } from '@/lib/db';
 import { cachePlace, detoursJson } from '@/lib/detours';
 import type { DetourOffer } from '@/lib/detoursApi';
@@ -291,6 +295,10 @@ export default function MapScreen() {
   const report = army?.march?.result && army.march.id !== reportSeen ? army.march : null;
   const out = army?.march && army.march.status !== 'home' ? army.march : null;
   const outPhase = out ? marchPhase(out, armyState.now) : null;
+  /** The weekend boss's card, opened from one of its places (null while it has none yet). */
+  const [bossOpen, setBossOpen] = useState<{ spot: number | null } | null>(null);
+  /** The weekend whose boss was announced: once each. */
+  const [bossTold, setBossTold] = useState(() => getKv('boss.told'));
   // Reclaiming land: the Reclaim button turns the next tap into a spot to reclaim around.
   const [reclaimMode, setReclaimMode] = useState(false);
   const [reclaimSpot, setReclaimSpot] = useState<ReclaimPreview | null>(null);
@@ -468,6 +476,22 @@ export default function MapScreen() {
     setSelectedFriend(null);
     setCastleOpen(false);
     setScouting(false);
+    setBossOpen(null);
+  }
+
+  /** The boss's card, over the place it's about: the one tapped, or the one near the castle. */
+  function openBoss(id?: number) {
+    const spot = bosses?.spots.find((s) => s.id === id) ?? bosses?.spots[0];
+    clearSelection();
+    setBarOpen(false);
+    setBossOpen({ spot: spot?.id ?? null });
+    if (spot) cam.flyTo([spot.lng, spot.lat]);
+  }
+
+  function bossSeen() {
+    if (!bosses) return;
+    setBossTold(bosses.weekend);
+    setKv('boss.told', bosses.weekend);
   }
 
   function openCastle() {
@@ -612,6 +636,22 @@ export default function MapScreen() {
   // Without location: the place they picked to start, or their castle.
   const away = permission !== null && (!canShowLocation || gps.lost);
   const position = gps.at ?? (away ? (picked ?? castleAt) : null);
+  // The weekend's boss (docs/bosses.md), around the castle, or where a player without one is.
+  const bossState = useBosses(onMap && !debug.fakeTerritory, position);
+  const bosses = fakeOn ? null : bossState.bosses;
+  const minute = useMinute();
+  const bossData = useMemo(() => bossJson(bosses, minute), [bosses, minute]);
+  const boss = bosses && bossStatus(bosses, minute);
+  const bossSpot = bosses?.spots[0];
+  const bossRow = bosses && {
+    name: BOSSES[bosses.boss].name,
+    line:
+      boss === 'won' || boss === 'lost'
+        ? `Next Saturday: ${BOSSES[bosses.next].name}`
+        : [bossWhen(bosses, minute), bossSpot && `${spotName(bossSpot)}, ${distanceText(bossSpot.distanceM)} from home`].filter(Boolean).join(' · '),
+    tag: boss === 'won' ? 'Beaten' : boss === 'lost' ? 'Got away' : boss === 'here' ? 'Here now' : 'Soon',
+    tone: boss === 'here' ? ('here' as const) : boss === 'won' ? ('won' as const) : ('calm' as const),
+  };
   const firstMines = useFirstMines({
     enabled: !debug.fakeTerritory,
     at: position,
@@ -661,9 +701,13 @@ export default function MapScreen() {
   const cam = useFollowCamera(cameraRef, canShowLocation, intro.holdCamera, castleAt ?? picked);
   // A new Ruler level, congratulated once every other card has had its turn.
   const levelUps = useLevelUps(debug.fakeTerritory ? undefined : economy.economy?.rulerLevel);
-  const newsUp = news.item && !offer && !selected && !camp && !report && !mystery && !friend && !castleOpen && !dialog ? news.item : null;
+  const newsUp = news.item && !offer && !selected && !camp && !report && !mystery && !friend && !castleOpen && !bossOpen && !dialog ? news.item : null;
   const showLevelUp = useSettled(
-    !!levelUps.up && onMap && !hudOff && !news.item && !offer && !selected && !camp && !report && !mystery && !friend && !castleOpen && !dialog && !reclaimSpot && !prompt && !startAsk,
+    !!levelUps.up && onMap && !hudOff && !news.item && !offer && !selected && !camp && !report && !mystery && !friend && !castleOpen && !bossOpen && !dialog && !reclaimSpot && !prompt && !startAsk,
+  );
+  // The boss is here: said once a weekend, after everything else, and not in the first steps.
+  const showBoss = useSettled(
+    boss === 'here' && bosses?.weekend !== bossTold && !!bossSpot && hasLand && !tutorialStep && onMap && !hudOff && !levelUps.up && !news.item && !offer && !selected && !camp && !report && !mystery && !friend && !castleOpen && !bossOpen && !dialog && !reclaimSpot && !prompt && !startAsk && !aiming && !barOpen,
   );
   const selectedMine = selected?.kind === 'mine' ? mineForSite(selected.subtype) : null;
   // The map's own controls sit just below the top bar and the button row.
@@ -674,7 +718,6 @@ export default function MapScreen() {
   // player's own ground, so far-off land stays parchment too.
   const [initialViewState] = useState(() => cam.initialViewState);
 
-  const walkActions: WalkAction[] = [{ key: 'debug', label: 'Debug', onPress: () => router.push('/debug') }];
   const castleUp = castleOpen && !!home && !fakeOn && !prompt;
 
   const real = !debug.fakeTerritory;
@@ -685,6 +728,7 @@ export default function MapScreen() {
     real ? problem('Detours', detoursState.error) : null,
     real ? problem('Mines', sitesState.error) : null,
     castleOpen ? problem('Scouts', scoutsState.error) : null,
+    real ? problem('Weekend boss', bossState.error) : null,
   ].filter((text, at, all): text is string => text !== null && all.indexOf(text) === at);
 
   return (
@@ -769,6 +813,7 @@ export default function MapScreen() {
         <PowersLayer data={zonesData} />
         <ReclaimLayer data={reclaimData} />
         <CampsLayer data={campsData} army={marchData} onPress={onCampPress} />
+        <BossLayer data={intro.mode === 'off' && !picking ? bossData : EMPTY_JSON} onPress={(f) => openBoss(Number(f.properties?.id))} />
         <TrackLayer data={trackJson} />
         {canShowLocation && debug.gpsDot && <NativeUserLocation />}
         {canShowLocation && (
@@ -938,6 +983,28 @@ export default function MapScreen() {
               />
             )}
 
+            {bossOpen && bosses && (
+              <BossWindows
+                bosses={bosses}
+                spotId={bossOpen.spot}
+                canLocate={canShowLocation}
+                onSpot={(spot) => openBoss(spot.id)}
+                onEconomy={economy.set}
+                onFought={() => {
+                  bossSeen();
+                  armyState.reload();
+                }}
+                onClose={clearSelection}
+              />
+            )}
+            {showBoss && bosses && (
+              <BossHere
+                bosses={bosses}
+                onShow={() => openBoss()}
+                onClose={bossSeen}
+              />
+            )}
+
             {startAsk && <StartAsk onPick={() => setPickMode(true)} onLater={putOffMapReveal} />}
 
             {newsUp && <NewsCard item={newsUp} rulerLevel={economy.economy?.rulerLevel ?? 1} onClose={newsSeen} />}
@@ -1046,12 +1113,13 @@ export default function MapScreen() {
                 else cam.flyTo([o.lng, o.lat]);
               }}
               camps={army?.camps ?? []}
+              boss={bossRow}
+              onBoss={() => openBoss()}
               onCamp={(id) => {
                 setBarOpen(false);
                 clearSelection();
                 setSelectedCamp(id);
               }}
-              actions={walkActions}
               pointShoe={tutorialStep?.id === 'walk'}
             />
           </View>

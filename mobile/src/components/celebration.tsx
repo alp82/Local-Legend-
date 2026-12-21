@@ -110,6 +110,8 @@ type Props = {
   button: string;
   /** What the button does besides closing the card. */
   onButton?: () => void;
+  /** The button doesn't close it: what it opens takes this card's place. */
+  stays?: boolean;
   /** A quiet way out under a button that does more than close it: "Later". */
   later?: string;
   onClose: () => void;
@@ -123,7 +125,7 @@ export function Celebration(props: Props) {
   );
 }
 
-function CelebrationCard({ color = UI.gold, title, plate, chargeMs = 220, onBurst, picture, children, button, onButton, later, onClose }: Props) {
+function CelebrationCard({ color = UI.gold, title, plate, chargeMs = 220, onBurst, picture, children, button, onButton, stays, later, onClose }: Props) {
   const { width, height } = useWindowDimensions();
   const cardW = Math.min(width - 28, 400);
   const [cardH, setCardH] = useState(640);
@@ -233,7 +235,7 @@ function CelebrationCard({ color = UI.gold, title, plate, chargeMs = 220, onBurs
             <MainButton
               label={button}
               onPress={() => {
-                onClose();
+                if (!stays) onClose();
                 onButton?.();
               }}>
               <Animated.View

@@ -4,7 +4,8 @@
 // the cost, Build or Upgrade, and what it trains, casts or sends. Two chips under the top
 // bar give the day's construction and the Mist's forecast, which opens the weekly Mist surge.
 // A building's first level is followed by a card on what it lets the player do now
-// (components/building-unlock-card.tsx). During the first steps (docs/tutorial.md), the scene
+// (components/building-unlock-card.tsx), and an upgrade that changes how it looks by the old
+// painting turning into the new (components/new-look-card.tsx). During the first steps (docs/tutorial.md), the scene
 // points at the building to build.
 
 import { router, useIsFocused } from 'expo-router';
@@ -20,6 +21,7 @@ import { BUILDING_ART, KingdomScene } from '@/components/kingdom-scene';
 import { lairStyles, NamePlate, PLATE, PopupCard, PopupCardView, popupWidth, RuledLine, SectionTitle, StatusBox, Versus } from '@/components/lair-ui';
 import { LevelUpCard } from '@/components/level-up-card';
 import { LOOT } from '@/components/loot-art';
+import { type NewLook, NewLookCard } from '@/components/new-look-card';
 import { RADIUS, UI } from '@/components/theme';
 import { reportLine, ScoutReportPopup, ScoutReportView, ScoutSend } from '@/components/scouts';
 import { TierUpCard } from '@/components/tier-up-card';
@@ -40,7 +42,7 @@ import { buildingUnlock } from '@/lib/buildingUnlocks';
 import { errorText } from '@/lib/errors';
 import { celebrate, tap } from '@/lib/feedback';
 import { timeOf } from '@/lib/format';
-import { artTier, constructionsReady, formatResources, nextLevel, type Blocker, weeklyRecruits } from '@/lib/kingdom';
+import { artTier, constructionsReady, formatResources, nextLevel, nextLook, type Blocker, weeklyRecruits } from '@/lib/kingdom';
 import {
   buildBuilding,
   recruitUnits,
@@ -309,6 +311,30 @@ function powerRows(building: BuildingId, level: number, powers: Powers | null, b
 }
 
 const WALLS_GATE = require('@/assets/kingdom/walls-gate.png');
+
+/** The tag on a building's painting: that the level shown looks new, or which level will. */
+function lookNote(building: BuildingId, level: number, maxLevel: number): string | null {
+  if (!BUILDING_ART[building] || level < 1) return null;
+  const at = nextLook(level, maxLevel);
+  if (at === null) return null;
+  return at === level + 1 ? 'New look' : `New look at level ${at}`;
+}
+
+/** How a building looked before and looks now, when `level` changed its painting. */
+function newLook(building: BuildingId, level: number): NewLook | null {
+  const { name, maxLevel } = rules.buildings[building];
+  const art = BUILDING_ART[building];
+  if (!art || level < 2) return null;
+  const [before, after] = [artTier(level - 1, maxLevel), artTier(level, maxLevel)];
+  if (before === after) return null;
+  return {
+    name,
+    level,
+    before: art[before],
+    after: art[after],
+    note: building === 'keep' ? 'Your castle looks like this on the map now, and on your friends’ maps.' : undefined,
+  };
+}
 
 /** A unit's name in the plural, as it goes by now: Pikemen, or Shieldwardens once Tier II is open. */
 function unitsNow(unit: UnitId, buildings: Partial<Record<string, number>>, rulerLevel: number): string {
@@ -593,6 +619,7 @@ function KingdomBuildingCard({
       levelFrom={levelFrom}
       levelTo={levelTo}
       art={building === 'walls' ? WALLS_GATE : BUILDING_ART[building]?.[artTier(Math.max(1, next?.level ?? level), def.maxLevel)]}
+      artNote={lookNote(building, level, def.maxLevel)}
       icon={COMBAT[building]}
       stats={combatStats(building, level, next?.level ?? null, state.rulerLevel)}
       cost={cost}
@@ -655,6 +682,8 @@ export default function KingdomScreen() {
   const [open, setOpen] = useState<BuildingId | 'mist' | null>(null);
   /** A building whose first level was just built: its card says what it opens. */
   const [unlocked, setUnlocked] = useState<BuildingId | null>(null);
+  /** An upgrade that changed how a building looks. */
+  const [grown, setGrown] = useState<NewLook | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [topHeight, setTopHeight] = useState(0);
 
@@ -676,7 +705,7 @@ export default function KingdomScreen() {
     return () => clearTimeout(t);
   }, [notice]);
 
-  const showLevelUp = useSettled(focused && !scoutBack && open === null && !unlocked && !tierUp.unit && !!levelUps.up, 700);
+  const showLevelUp = useSettled(focused && !scoutBack && open === null && !unlocked && !grown && !tierUp.unit && !!levelUps.up, 700);
 
   async function rest(on: boolean) {
     setNotice(null);
@@ -701,6 +730,9 @@ export default function KingdomScreen() {
     if (r.ok) setOpen(null);
     // A first level says what it opens, once the building has been seen standing in the town.
     if (r.ok && level === 1 && buildingUnlock(building)) setTimeout(() => setUnlocked(building), 450);
+    // An upgrade that changes its painting shows the old one turning into the new.
+    const look = r.ok ? newLook(building, level) : null;
+    if (look) setTimeout(() => setGrown(look), 450);
   }
 
   async function recruit(unit: RecruitableUnit, count: number, tier: Tier): Promise<string | null> {
@@ -895,8 +927,9 @@ export default function KingdomScreen() {
           }}
         />
       )}
-      {/* One card at a time: a new building's card first, then a unit's new tier, then a new Ruler level. */}
-      {focused && !scoutBack && open === null && !unlocked && tierUp.unit && (
+      {grown && open === null && !scoutBack && <NewLookCard look={grown} onClose={() => setGrown(null)} />}
+      {/* One card at a time: a new building's or a new look's card first, then a unit's new tier, then a new Ruler level. */}
+      {focused && !scoutBack && open === null && !unlocked && !grown && tierUp.unit && (
         <TierUpCard key={tierUp.unit} unit={tierUp.unit} kingdom={state.kingdom} onClose={tierUp.dismiss} />
       )}
       {showLevelUp && levelUps.up && <LevelUpCard {...levelUps.up} ruler={state.ruler ?? null} onClose={levelUps.dismiss} />}

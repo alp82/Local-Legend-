@@ -3,7 +3,7 @@
 // (app/_layout.tsx starts it). Sounds and music mix with whatever the player is listening to (never
 // pausing it), play even when the phone is on silent (the switches are the way to mute them), and
 // play only while the app is open. Sounds, music and vibration can each be
-// turned off on the Ruler screen; the choice is kept on the phone.
+// turned off in the Settings; the choice is kept on the phone.
 
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
@@ -22,6 +22,11 @@ const SOUNDS = {
   deed: require('@/assets/sounds/deed.wav'),
   build: require('@/assets/sounds/build.wav'),
   levelUp: require('@/assets/sounds/level-up.wav'),
+  bossRoar: require('@/assets/sounds/boss-roar.wav'),
+  strike: require('@/assets/sounds/strike.wav'),
+  strikePerfect: require('@/assets/sounds/strike-perfect.wav'),
+  strikeMiss: require('@/assets/sounds/strike-miss.wav'),
+  merge: require('@/assets/sounds/merge.wav'),
 } as const;
 export type Sound = keyof typeof SOUNDS;
 
@@ -130,6 +135,14 @@ export function celebrate(reward: Reward, chest?: RewardKind) {
   const moment = MOMENTS[reward];
   playSound(chest ? CHEST_SOUNDS[chest] : moment.sound);
   if (hapticsOn() && AppState.currentState === 'active') moment.buzz().catch(() => {});
+}
+
+/** One blow in a boss fight, under the finger at once: the sound of how it landed, and as hard a knock. */
+export function strikeFeedback(landed: 'miss' | 'good' | 'perfect') {
+  playSound(landed === 'perfect' ? 'strikePerfect' : landed === 'good' ? 'strike' : 'strikeMiss');
+  if (!hapticsOn()) return;
+  const { Light, Medium, Heavy } = Haptics.ImpactFeedbackStyle;
+  Haptics.impactAsync(landed === 'perfect' ? Heavy : landed === 'good' ? Medium : Light).catch(() => {});
 }
 
 /** The game is on screen (playMusic), so its music plays while the app is in front. */

@@ -1,6 +1,6 @@
 # Test distribution runbook
 
-**Android testers** can bookmark the [latest preview APK](https://github.com/alp82/Local-Legend-/releases/latest/download/Local-Legend.apk). Open the downloaded file and install over the existing app. The November preview needs this step once. On the December 12 preview, use **Debug → Check for update** to get the banner. Future native changes offer **Update now** in the app. Regular changes arrive over the air.
+**Android testers** can bookmark the [latest preview APK](https://github.com/alp82/Local-Legend-/releases/latest/download/Local-Legend.apk). Open the downloaded file and install over the existing app. The November preview needs this step once. On the December 12 preview, use **Check for update** on the Debug screen to get the banner. Future native changes offer **Update now** in the app. Regular changes arrive over the air.
 
 **iPhone testers** install [TestFlight](https://testflight.apple.com/) once and open the [Friends public link](https://testflight.apple.com/join/gJkpQWqB) on their phone. Turn on Automatic Updates for Local Legend. A registered device and Developer Mode are only needed for the separate ad hoc workflow below. The public link belongs to the Friends external group. New testers can join only while that group has an approved build in testing; the [privacy policy](privacy.md) is the URL Apple shows on Test Information.
 

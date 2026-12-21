@@ -41,6 +41,7 @@ code and the design document stay consistent.
 | Cache - Hidden chest | **Detour caches**: the chest overgrown with ivy, glowing in the cache's color on the map | `map/cache-*` | Map, cache card |
 | Camp - Monster lair | **Mist camps**: one lair for every camp, bigger for bigger camps, grey once defeated | `map/camp-*` | Map, camp card, battle report |
 | Camp - Lair monsters | **The lairs' monsters**: Goblin Trickster, Rhino Brute, Storm Shaman, Stone Elder, cut as round portraits | `monsters/*` | Camp card |
+| Camp - Lair monsters, again | **The weekend bosses**, until they get their own art ([bosses](bosses.md#art-and-sound)): each monster alone, fading into navy; its face in a spiked ring for the map; and the artifacts' medallions, whole, dim and in three pieces (`scripts/cut-boss-art.mjs`) | `bosses/*`, `map/boss-*` | Map, boss card, fight, Ruler screen |
 | Inside castle view (both mockups) | The reference for the interface style | `ui/tab-*`, `ui/ruler-portrait` | Tab bar, top bar |
 | Example - map screen | **The map screen's look**: the top bar, the stat chips and the walk bar; the chips' footsteps, flag and Mist orb are cut from it | `ui/icon-steps`, `ui/icon-flag`, `ui/icon-mist` | Map screen |
 | Example - deed earned | **The "Deed earned" card**: its laurel branch, ribbon (lettering painted out) and banners-and-mountains backdrop, each recolored for bronze, silver and gold by `scripts/generate-deed-art.mjs`, which also draws the light rays, glow, sparkle and gold leaf | `deeds/*` | Deeds screen |
@@ -216,7 +217,7 @@ script and run it again to repaint the tiles.
   to a slim Activity tab (today's km and the chests left) on the left, with the shoe as a round
   button of its own on the right, under the map buttons; it pulses while it tracks. Tap the tab or
   swipe it up for the full panel, with the shoe back beside the title: today's walk, the week's
-  next goal, the detours, the lairs, and Debug. The open panel
+  next goal, the detours, and the lairs. The open panel
   takes the map buttons' room and never goes past the tab bar; a longer list scrolls. Tapping a
   detour closes the panel and flies the map to its chest (from the Mage Guild's Lure it opens the
   chest's card), and tapping a lair opens its card.
@@ -425,6 +426,10 @@ Motion on, it all stands still, finished.
   title plate and the glow take the cache's color.
 - **A mine captured**: its painting lands in the light, with its first yield and what it pays
   each day.
+- **A weekend boss beaten**: the boss shakes and fades behind the light while its piece of the
+  artifact flies into the medallion. A flawless win brings two.
+- **An artifact merged**: its three pieces draw together and burst into the whole medallion, with
+  its stars.
 - **A Ruler level** (`components/level-up-card.tsx`): the player's hero under their new level on a
   shield, and what it brings within reach, or the next level that unlocks something. It comes after
   every other card, on the map or in the kingdom, once for each level (`hooks/use-level-ups.ts`);
@@ -450,6 +455,8 @@ glance over the Mist and the land (`components/map-layers.tsx`):
 - **A mine** stands in gold light along the front of its base, like the castle's ring cut in
   half, and flies the player's flag: a navy banner edged in gold with the mine's resource on it.
   Glow and flag grow and turn with the mine. Zoomed out, it sits on a soft gold beacon.
+- **A weekend boss** is its face in a spiked red ring, pointing at its place. It's faint, with
+  "Saturday" under it, until the weekend; then it glows red and pulses like a lair, with its name.
 - **A mine still under the Mist** doesn't show its painting. A gold "?" bobs over the spot, on a
   glow that breathes with it (`MysteryLayer`), inviting a walk there to find out what it is.
 

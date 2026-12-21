@@ -1,5 +1,5 @@
 // The shared pieces every screen and panel is built from, in the look of components/theme.ts: a
-// card, a button, a pill, the chips under the top bar, the Back and Skip buttons, an error line, a
+// card, a button, a pill, the chips under the top bar, the Back, Skip and Settings buttons, an error line, a
 // section label and a title. Use these before styling anew. The cards that open over a screen have
 // their own set on top of it, in components/lair-ui.tsx.
 
@@ -142,6 +142,21 @@ export function SkipButton({ onPress, accessibilityHint }: { onPress: () => void
   return <TopButton text="Skip ›" side={styles.topRight} onPress={onPress} accessibilityLabel="Skip" accessibilityHint={accessibilityHint} />;
 }
 
+/** A round button with a picture at the screen's top right: the way to the Settings. */
+export function TopIconButton({ children, onPress, accessibilityLabel }: { children: ReactNode; onPress: () => void; accessibilityLabel: string }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      hitSlop={8}
+      style={({ pressed }) => [styles.top, styles.topIcon, { top: insets.top + 8 }, pressed && styles.pressed]}>
+      {children}
+    </Pressable>
+  );
+}
+
 function TopButton({
   text,
   side,
@@ -276,6 +291,7 @@ const styles = StyleSheet.create({
   },
   topLeft: { left: 12 },
   topRight: { right: 12 },
+  topIcon: { right: 12, width: 40, height: 40, paddingHorizontal: 0, alignItems: 'center' },
   topText: { color: UI.cream, fontSize: 15, fontWeight: '700' },
   error: { color: UI.cream, backgroundColor: UI.ember, borderRadius: RADIUS.box, overflow: 'hidden', paddingHorizontal: 12, paddingVertical: 9, fontSize: 14, lineHeight: 19 },
   title: { color: UI.cream, fontFamily: FONT.title, fontWeight: '700' },
