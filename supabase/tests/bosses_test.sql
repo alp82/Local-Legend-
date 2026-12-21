@@ -276,8 +276,8 @@ select ok((public.get_bosses() -> 'spots') @> '[{"slot": 1}]' and jsonb_array_le
 select ok((public.fight_boss((public.get_bosses() -> 'spots' -> 0 ->> 'id')::bigint, 0, 0, 5, array['good'], gen_random_uuid())) ?& array['economy', 'bosses', 'reason'],
   'A refused fight says why, with what the app shows next');
 select is(public.merge_artifact('rhinoHorn', 1) ->> 'ok', 'false', 'Nothing to merge, nothing merged');
-select throws_ok($$ select * from public.boss_spots $$, '42501', 'Players can''t read the tables');
-select throws_ok($$ select * from public.claim_boss_areas(pg_temp.u(9)) $$, '42501', 'or lease map areas');
+select throws_ok($$ select * from public.boss_spots $$, '42501', null, 'Players can''t read the tables');
+select throws_ok($$ select * from public.claim_boss_areas(pg_temp.u(9)) $$, '42501', null, 'or lease map areas');
 reset role;
 
 select * from finish();
