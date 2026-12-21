@@ -63,7 +63,7 @@ describe('new building cards', () => {
     expect(buildingUnlock('watchtower')).toMatchObject({ action: 'Send a scout' });
     expect(buildingUnlock('watchtower')?.lines.join(' ')).toContain(`${rules.buildings.watchtower.levels[0].effects.mistSightM} m into the Mist`);
     expect(buildingUnlock('walls')?.lines[0]).toContain(`${rules.buildings.walls.levels[0].effects.defense} Defense`);
-    expect(buildingUnlock('treasury')?.lines[0]).toBe('It holds 5,000 gold, 60 wood and 60 stone.');
+    expect(buildingUnlock('treasury')?.lines[0]).toBe('Hold up to 5,000 gold, 60 wood and 60 stone.');
     expect(buildingUnlock('mageGuild')?.lines[0]).toContain('Lure');
     expect(buildingUnlock('stable')?.lines[0]).toContain(`level ${rules.units.knight.buildingLevel}`);
   });

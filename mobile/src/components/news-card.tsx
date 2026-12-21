@@ -7,14 +7,14 @@
 import { router } from 'expo-router';
 import { Animated, Image, StyleSheet, Text, View } from 'react-native';
 
-import { deedTierName, rewardText } from '@/lib/deeds';
-import { REWARD_COLORS } from '@/lib/detours';
+import { deedAbout, deedTierName, rewardText } from '@/lib/deeds';
+import { CHEST_NAMES, REWARD_COLORS } from '@/lib/detours';
 import { celebrate } from '@/lib/feedback';
 import { mineCard, mineForSite } from '@/lib/mines';
 import { type NewsChest, type NewsDeed, type NewsDeeds, type NewsItem, newsKey } from '@/lib/newsApi';
 import { type DeedId, type DeedTierId, rules } from '@/lib/rules.generated';
 
-import { CHEST_HERO, CHEST_HERO_RATIO, CHEST_NAMES } from './cache-card';
+import { CHEST_HERO, CHEST_HERO_RATIO } from './cache-card';
 import { Burst, Celebration, LootTiles, type Moment, Pop, Rays, Rise } from './celebration';
 import { DeedMedal, TIER_COLOR } from './deed-medal';
 import { LAIR_ART, lairStyles, PLATE, RuledLine, SectionTitle } from './lair-ui';
@@ -38,6 +38,7 @@ const tierOf = (d: NewsDeed) => deedOf(d)?.tiers.find((t) => t.tier === d.tier);
 function DeedReadyCard({ item, onClose }: { item: NewsDeeds; onClose: () => void }) {
   const n = item.ready.length;
   const one = n === 1 ? tierOf(item) : null;
+  const deed = n === 1 ? deedOf(item) : undefined;
   const shown = item.ready.slice(0, DEEDS_SHOWN);
   return (
     <Celebration
@@ -48,17 +49,17 @@ function DeedReadyCard({ item, onClose }: { item: NewsDeeds; onClose: () => void
       chargeMs={320}
       onBurst={() => celebrate('deed')}
       picture={(m) => <MedalPicture m={m} deed={item.deed} tier={item.tier} />}
-      button={n === 1 ? 'Claim it in Deeds' : 'Claim them in Deeds'}
+      button="Go to Deeds"
       onButton={() => router.push('/deeds')}
       later="Later"
       onClose={onClose}>
       {(m) => (
         <>
           <Rise m={m}>
-            <RuledLine>{n === 1 ? (deedOf(item)?.name ?? 'A deed') : 'The realm sings your name'}</RuledLine>
-            {n === 1 && <Text style={lairStyles.blurb}>{deedOf(item)?.description}</Text>}
+            {deed && <RuledLine>{deed.name}</RuledLine>}
+            {deed && <Text style={lairStyles.blurb}>{deedAbout(deed)}</Text>}
           </Rise>
-          <SectionTitle text={n === 1 ? 'ITS REWARD WAITS' : 'THEIR REWARDS WAIT'} />
+          <SectionTitle text={n === 1 ? 'YOUR REWARD' : 'YOUR REWARDS'} />
           {one ? (
             <LootTiles m={m} loot={{ ...one.reward, xp: one.xp }} />
           ) : (
@@ -85,7 +86,7 @@ function DeedReadyCard({ item, onClose }: { item: NewsDeeds; onClose: () => void
           )}
           {n > shown.length && (
             <Rise m={m}>
-              <Text style={styles.note}>{`And ${n - shown.length} more.`}</Text>
+              <Text style={styles.note}>{`And ${n - shown.length} more`}</Text>
             </Rise>
           )}
         </>
@@ -94,12 +95,6 @@ function DeedReadyCard({ item, onClose }: { item: NewsDeeds; onClose: () => void
   );
 }
 
-/** What's inside, by the kind of chest. */
-const CHEST_LINES: Record<NewsChest['rewardKind'], string> = {
-  common: 'The lid gives way, and the old treasure is yours.',
-  crystal: 'Cold blue light spills out: crystal, still humming.',
-  gem: 'The lid flies open on a glitter of gems!',
-};
 const CHEST_PLATES: Record<NewsChest['rewardKind'], string> = { common: PLATE.won, crystal: '#1E5C86', gem: '#7A2A6E' };
 
 /** A mine captured or a chest opened. */
@@ -114,20 +109,15 @@ function FindCard({ item, rulerLevel, onClose }: { item: Exclude<NewsItem, { kin
         chargeMs={1000}
         onBurst={() => celebrate('chest', item.rewardKind)}
         picture={(m) => <ChestPicture m={m} />}
-        button="Claim Treasure"
-        footer="Glory to the realm"
+        button="Collect"
         onClose={onClose}>
         {(m) => (
           <>
             <Rise m={m}>
-              <RuledLine>{item.name ? `${CHEST_NAMES[item.rewardKind]} at ${item.name}` : `${CHEST_NAMES[item.rewardKind]} off your route`}</RuledLine>
-              <Text style={lairStyles.blurb}>{CHEST_LINES[item.rewardKind]}</Text>
+              <RuledLine>{item.name ? `${CHEST_NAMES[item.rewardKind]} at ${item.name}` : CHEST_NAMES[item.rewardKind]}</RuledLine>
             </Rise>
-            <SectionTitle text="YOU FOUND" />
+            <SectionTitle text="YOU GOT" />
             <LootTiles m={m} loot={{ ...item.reward, xp: item.xp }} />
-            <Rise m={m}>
-              <Text style={styles.note}>Already in your treasury.</Text>
-            </Rise>
           </>
         )}
       </Celebration>
@@ -139,29 +129,27 @@ function FindCard({ item, rulerLevel, onClose }: { item: Exclude<NewsItem, { kin
   return (
     <Celebration
       id={newsKey(item)}
-      title="Mine captured!"
+      title="New mine!"
       plate={PLATE.won}
       chargeMs={320}
       onBurst={() => celebrate('deed')}
       picture={(m) => <MinePicture m={m} art={mine ? mineArt(mine) : null} />}
-      button="Glory to the realm"
+      button="Collect"
       onClose={onClose}>
       {(m) => (
         <>
           <Rise m={m}>
             <RuledLine>{`${info?.name ?? 'A mine'}${item.name ? ` · ${item.name}` : ''}`}</RuledLine>
-            <Text style={lairStyles.blurb}>Your banner flies over it: it stands on your land now.</Text>
           </Rise>
           {reward && (
             <>
-              <SectionTitle text="ITS FIRST YIELD" />
+              <SectionTitle text="YOU GOT" />
               <LootTiles m={m} loot={reward} />
             </>
           )}
           {info && (
             <Rise m={m}>
-              <Text style={styles.daily}>{`From tomorrow: +${info.outputPerDay} ${info.produces} every day`}</Text>
-              <Text style={styles.note}>{info.hint}</Text>
+              <Text style={styles.daily}>{`+${info.outputPerDay} ${info.produces} every day from tomorrow`}</Text>
             </Rise>
           )}
         </>

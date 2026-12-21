@@ -1,6 +1,6 @@
 # Local Legend privacy policy
 
-**Last updated:** 20 December 2026
+**Last updated:** 21 December 2026
 
 Local Legend is a walking game by Alper Ortac. This page describes what the
 app records, why, and how to ask for it to be deleted. It applies to the iOS
@@ -50,6 +50,12 @@ location lets a walk keep counting with the phone in your pocket.
 
 The map also uses your position to show where you are. That on-screen
 position is distinct from a recorded walk.
+
+Without a recorded walk, the app sends the server one position at a time, to
+find what's near you: today's detours and, until you have land, your first
+mines and the streets to paint on your map. If you don't allow location, the
+app sends the place you pick on the map instead. You can play without allowing
+location at all; only recording walks needs it.
 
 ## How long data is kept
 

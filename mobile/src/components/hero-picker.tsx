@@ -83,8 +83,8 @@ export function HeroPicker({ current, onDone, onCancel, startWith }: Props) {
           </Title>
           <Text style={styles.lead}>
             {current
-              ? 'You can change your hero once a season. Your name stays.'
-              : 'Your hero rules your kingdom and gives it one gift. You name them next.'}
+              ? 'You can change your hero once a season.'
+              : 'Each hero gives your kingdom a different bonus.'}
           </Text>
           <View style={styles.grid}>
             {HERO_IDS.map((id) => {
@@ -123,7 +123,7 @@ export function HeroPicker({ current, onDone, onCancel, startWith }: Props) {
 
   const h = HEROES[hero];
   const changing = current && current.hero !== hero;
-  const button = !current ? 'Begin your reign' : changing ? `Become the ${h.title}` : 'Save name';
+  const button = !current ? 'Start playing' : changing ? `Become the ${h.title}` : 'Save name';
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -146,7 +146,6 @@ export function HeroPicker({ current, onDone, onCancel, startWith }: Props) {
         <View style={styles.ability}>
           <Text style={styles.abilityHead}>{h.ability}</Text>
           <Text style={styles.abilityText}>{h.detail}</Text>
-          <Text style={styles.quote}>{`“${h.quote}”`}</Text>
         </View>
 
         <Text style={styles.label}>Your name</Text>
@@ -165,16 +164,16 @@ export function HeroPicker({ current, onDone, onCancel, startWith }: Props) {
           autoCorrect={false}
           autoComplete="given-name"
           returnKeyType="done"
-          accessibilityLabel="Your Ruler's name"
+          accessibilityLabel="Your name"
           style={styles.input}
         />
         <Text style={[styles.preview, touched && problem ? styles.problem : null]}>
-          {touched && problem ? problem : tidy.length >= 2 && !problem ? rulerTitle(tidy, hero) : `You’ll be known as: Name the ${h.title}`}
+          {touched && problem ? problem : tidy.length >= 2 && !problem ? rulerTitle(tidy, hero) : `You’ll be called “… the ${h.title}”`}
         </Text>
         {heroLocked && current && (
           <Text style={styles.note}>{`You can change your hero again on ${dateText(current.nextHeroChangeOn)}.`}</Text>
         )}
-        {!current && <Text style={styles.note}>You can rename any time, and change your hero once a season.</Text>}
+        {!current && <Text style={styles.note}>You can change your name any time, and your hero once a season.</Text>}
         {error && <Text style={[styles.note, styles.problem]}>{error}</Text>}
 
         {/* Its own margins come off: the page has them. */}
@@ -231,7 +230,6 @@ const styles = StyleSheet.create({
   },
   abilityHead: { color: UI.goldText, fontFamily: FONT.title, fontSize: 17, fontWeight: '700' },
   abilityText: { color: UI.text, fontSize: 14, lineHeight: 20, marginTop: 4 },
-  quote: { color: UI.muted, fontSize: 13, fontStyle: 'italic', marginTop: 8 },
   label: { color: CREAM, fontSize: 14, fontWeight: '700', marginTop: 20, marginBottom: 6 },
   input: {
     backgroundColor: UI.well,

@@ -35,11 +35,15 @@ describe('spellDialog', () => {
     expect(spellDialog('ward', powers, broke)).toMatchObject({ noteBad: true, note: expect.stringContaining('Missing') });
     expect(spellDialog('ward', { ...powers, mageGuildLevel: 0 }, rich).note).toContain(`Mage Guild level ${rules.spells.ward.mageGuildLevel}`);
     expect(spellDialog('lure', { ...powers, lureCastToday: true }, rich).note).toContain('tomorrow');
-    expect(spellDialog('rally', { ...powers, rallyReady: true }, rich).note).toContain('Already cast');
+    expect(spellDialog('rally', { ...powers, rallyReady: true }, rich).note).toContain('already');
   });
 
-  it('keeps the sheet’s notes to the designer out of every spell', () => {
-    for (const spell of Object.keys(rules.spells) as SpellId[]) expect(spellEffect(spell)).not.toMatch(/[()_]/);
+  it('describes each spell with the numbers in the sheet', () => {
+    const numbers = (text: string) => text.match(/\d+/g) ?? [];
+    for (const spell of Object.keys(rules.spells) as SpellId[]) {
+      expect(spellEffect(spell)).not.toMatch(/[()_]/);
+      if (spell !== 'rally') expect(numbers(spellEffect(spell))).toEqual(numbers(rules.spells[spell].effect));
+    }
   });
 });
 
@@ -55,7 +59,7 @@ describe('what came of it', () => {
     const offer = { id: 1, rewardKind: 'crystal', name: 'Old Mill', addedMin: 4, reward: { crystal: 1 }, xp: 10 };
     const seen = { ...powers, tomorrowOffers: [offer] } as unknown as Powers;
     expect(castDialog({ ok: true, spell: 'farSight', powers: seen } as never).lines).toHaveLength(1);
-    expect(tomorrowDialog(powers).body).toContain('Nothing yet');
+    expect(tomorrowDialog(powers).body).toContain('None yet');
   });
 
   it('shows a trade’s two sides, then its outcome', () => {
@@ -69,15 +73,15 @@ describe('what came of it', () => {
   });
 
   it('asks about the spot for an aimed spell and a beacon', () => {
-    expect(aimDialog('scry', powers, rich).title).toBe('Scry here?');
-    expect(aimDialog('beacon', powers, rich).title).toBe('A beacon here?');
+    expect(aimDialog('scry', powers, rich).title).toBe('Cast Scry here?');
+    expect(aimDialog('beacon', powers, rich).title).toBe('Place a beacon here?');
     expect(beaconDialog({ ok: false, reason: 'not_visited', radiusM: 150 }).tone).toBe('bad');
   });
 });
 
 describe('moving the castle', () => {
   it('says what moves with it before it does', () => {
-    expect(moveCastleDialog()).toMatchObject({ title: 'Move castle here?', note: expect.stringContaining('once a day') });
+    expect(moveCastleDialog()).toMatchObject({ title: 'Move your castle here?', note: expect.stringContaining('once a day') });
   });
 
   it('celebrates the move, and says why it stayed', () => {

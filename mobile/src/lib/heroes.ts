@@ -17,7 +17,6 @@ export type Hero = {
   detail: string;
   /** For which kind of player. */
   forWho: string;
-  quote: string;
 };
 
 export const HEROES: Record<HeroId, Hero> = {
@@ -25,65 +24,57 @@ export const HEROES: Record<HeroId, Hero> = {
     id: 'wayfinder',
     title: 'Wayfinder',
     ability: '+15% land claimed',
-    detail: 'Your walks claim a 35 m strip on each side instead of 30: about 15% more land from every walk.',
+    detail: 'Your walks claim 35 m on each side instead of 30.',
     forWho: 'For explorers',
-    quote: 'Every road is a door.',
   },
   treasurer: {
     id: 'treasurer',
     title: 'Treasurer',
     ability: '+15% daily gold',
-    detail: 'Your Keep’s daily gold tax is 15% higher, so the kingdom pays you even on busy days.',
+    detail: 'Your Keep pays 15% more gold every day, even when you don’t walk.',
     forWho: 'For busy routines',
-    quote: 'Coin sleeps; I wake it.',
   },
   warden: {
     id: 'warden',
     title: 'Warden',
     ability: 'Defends 10% better',
-    detail: 'Your Walls and garrison defend 10% better against the Mist’s Sunday surge.',
+    detail: 'Your Walls and units at home defend 10% better in the Sunday surge.',
     forWho: 'For steady defenders',
-    quote: 'Not one step further.',
   },
   warlord: {
     id: 'warlord',
     title: 'Warlord',
-    ability: 'Raids hit 10% harder',
-    detail: 'Your armies strike the Mist’s lairs with 10% more Attack, and you lead the charge from 200 m instead of 100.',
+    ability: '+10% Attack on lairs',
+    detail: 'Your armies have 10% more Attack on lairs, and you can lead the charge from 200 m away instead of 100.',
     forWho: 'For raiders',
-    quote: 'Sound the horns.',
   },
   pathfinder: {
     id: 'pathfinder',
     title: 'Pathfinder',
     ability: '+2 detours a day',
-    detail: 'You get 2 more detour offers every day: more caches to find on the way.',
+    detail: 'You get 2 more detours every day, so there are more chests to find.',
     forWho: 'For detour lovers',
-    quote: 'The long way is the best way.',
   },
   builder: {
     id: 'builder',
     title: 'Builder',
     ability: '−10% wood and stone',
-    detail: 'Every building costs 10% less wood and stone, the scarcest resources early on.',
+    detail: 'Every building costs 10% less wood and stone.',
     forWho: 'For kingdom builders',
-    quote: 'Measure twice, build once.',
   },
   seer: {
     id: 'seer',
     title: 'Seer',
-    ability: 'Sees deep into the Mist',
-    detail: 'You see 500 m further into the Mist, so hidden lairs show sooner, and your scouts always come back.',
+    ability: 'Sees further into the Mist',
+    detail: 'You see 500 m further into the Mist, so you find lairs sooner. Your scouts always come back.',
     forWho: 'For the curious',
-    quote: 'The Mist has no secrets from me.',
   },
   rider: {
     id: 'rider',
     title: 'Rider',
     ability: 'Armies 30% faster',
-    detail: 'Your armies and scouts travel 30% faster, so raids and reports come back sooner.',
+    detail: 'Your armies and scouts travel 30% faster.',
     forWho: 'For people on the move',
-    quote: 'Why walk when you can roll?',
   },
 };
 

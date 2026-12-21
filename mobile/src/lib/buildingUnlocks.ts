@@ -24,8 +24,8 @@ export function buildingUnlock(building: BuildingId): BuildingUnlock | null {
       const fx = b.treasury.levels[0].effects;
       return {
         lines: [
-          `It holds ${fmt.format(fx.goldCap)} gold, ${fmt.format(fx.woodCap)} wood and ${fmt.format(fx.stoneCap)} stone.`,
-          'From now on, walks pay up to what it holds: upgrade it to keep more.',
+          `Hold up to ${fmt.format(fx.goldCap)} gold, ${fmt.format(fx.woodCap)} wood and ${fmt.format(fx.stoneCap)} stone.`,
+          'Upgrade it to hold more.',
         ],
         action: null,
       };
@@ -33,79 +33,78 @@ export function buildingUnlock(building: BuildingId): BuildingUnlock | null {
     case 'walls':
       return {
         lines: [
-          `Your Walls add ${fmt.format(b.walls.levels[0].effects.defense)} Defense when the Mist surges on Sunday night.`,
-          'Each level adds more. Soldiers at home add theirs too.',
+          `Get ${fmt.format(b.walls.levels[0].effects.defense)} Defense in every Sunday surge.`,
         ],
-        action: 'See this week’s Mist',
+        action: 'See this week’s surge',
       };
     case 'barracks':
       return {
-        lines: ['Recruit Pikemen: sturdy soldiers who defend your land and raid lairs.', 'New recruits arrive every week, more with each level.'],
+        lines: ['Recruit Pikemen to defend your land and raid lairs.', 'Get new recruits every week.'],
         action: 'Recruit Pikemen',
       };
     case 'archeryRange':
       return {
-        lines: ['Recruit Archers: they strike hard, and the Mist never kills them on a march.'],
+        lines: ['Recruit Archers to raid lairs. They always come home, unless the lair is a trap.'],
         action: 'Recruit Archers',
       };
     case 'watchtower': {
       const fx = b.watchtower.levels[0].effects;
       return {
         lines: [
-          'Send scouts into the Mist: each one explores a direction and brings back lairs, mines and treasure.',
-          `You see ${fmt.format(fx.mistSightM)} m into the Mist, and get ${fx.offersPerDay} detour offers a day.`,
-          `Your defense against surges grows by ${pct(fx.defenseBonus)}.`,
+          'Send scouts into the Mist to find lairs, mines and gold.',
+          `See ${fmt.format(fx.mistSightM)} m into the Mist, and get ${fx.offersPerDay} detours a day.`,
+          `Defend ${pct(fx.defenseBonus)} better in surges.`,
         ],
         action: 'Send a scout',
       };
     }
     case 'tavern':
       return {
-        lines: [`${pct(b.tavern.levels[0].effects.gemOfferShare)} of your detour offers now pay gems.`, 'Upgrade it for richer offers and free rerolls.'],
+        lines: [`Find gems on ${pct(b.tavern.levels[0].effects.gemOfferShare)} of your detours.`],
         action: null,
       };
     case 'stable':
       return {
-        lines: [`Knights train here from Stable level ${rules.units.knight.buildingLevel}: fast riders who hit hard.`],
+        lines: [`Recruit Knights once the Stable is level ${rules.units.knight.buildingLevel}.`],
         action: 'See the Stable',
       };
     case 'mageGuild': {
       const spells = Object.values(rules.spells).filter((s) => s.mageGuildLevel <= 1);
       return {
         lines: [
-          `You can cast ${spells.map((s) => s.name).join(' and ')} now, and learn a new spell with each level.`,
-          `Battlemages train here from level ${rules.units.battlemage.buildingLevel}.`,
+          `Cast ${spells.map((s) => s.name).join(' and ')}, and learn a new spell with each level.`,
+          `Recruit Battlemages once the Mage Guild is level ${rules.units.battlemage.buildingLevel}.`,
         ],
         action: 'See your spells',
       };
     }
     case 'tradingPost':
       return {
-        lines: ['Trade one resource for another.', `${b.tradingPost.levels[0].effects.freeTicketsPerWeek} free trade tickets arrive every week.`],
+        lines: ['Trade one resource for another.', `Get ${b.tradingPost.levels[0].effects.freeTicketsPerWeek} free trade tickets every week.`],
         action: 'Trade',
       };
     case 'cartographersGuild': {
       const fx = b.cartographersGuild.levels[0].effects;
       return {
-        lines: [`New ground pays ${pct(fx.newGroundGoldBonus)} more gold.`, `The land you claim as you walk widens to ${fx.walkingStripM} m each side.`],
+        lines: [`Earn ${pct(fx.newGroundGoldBonus)} more gold on new land.`, `Claim ${fx.walkingStripM} m on each side as you walk.`],
         action: null,
       };
     }
     case 'orderOfTheDawn':
       return {
-        lines: [`Raise a beacon at a place you visit: the Mist keeps ${fmt.format(b.orderOfTheDawn.levels[0].effects.beaconRadiusM)} m away from it.`],
-        action: 'Raise a beacon',
+        lines: [`Place a beacon where you walk every week. Land within ${fmt.format(b.orderOfTheDawn.levels[0].effects.beaconRadiusM)} m of it is safe from surges.`],
+        action: 'Place a beacon',
       };
     case 'dawnGate': {
       const n = b.dawnGate.levels[0].effects.angelsPerWeek;
       return {
-        lines: [`${n === 1 ? 'An Angel descends' : `${n} Angels descend`} every week to guard your realm.`],
+        lines: [`Recruit ${n === 1 ? 'an Angel' : `${n} Angels`} every week.`],
         action: 'See the Angels',
       };
     }
     case 'grailWonder':
       return {
-        lines: ['3,000 gold a day, 25% more from every walk, and a frontier the Mist can never take.', 'Your legend is complete.'],
+        lines: ['Earn 3,000 gold a day and 25% more from every walk.', 'Keep all your land: the Mist can’t take it any more.'],
         action: null,
       };
   }

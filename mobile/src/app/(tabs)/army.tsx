@@ -33,7 +33,7 @@ function footerFor(unit: UnitId, kingdom: KingdomState['kingdom']): CardFooter {
   const status = unitStatus(unit, kingdom);
   if (status.kind === 'locked') return { text: `Needs ${status.building}${status.level > 1 ? ` Lv ${status.level}` : ''}`, tone: 'locked' };
   const available = isRecruitable(unit) ? (kingdom.recruits[unit]?.available ?? 0) : 0;
-  return available > 0 ? { text: `Recruit ${available} now`, tone: 'ready', ready: available } : { text: 'None left this week', tone: 'idle' };
+  return available > 0 ? { text: `Recruit up to ${available}`, tone: 'ready', ready: available } : { text: 'None left this week', tone: 'idle' };
 }
 
 export default function ArmyScreen() {
@@ -65,15 +65,15 @@ export default function ArmyScreen() {
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       <GameHud economy={state} />
       <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.summary} accessible accessibilityLabel={`Garrison power ${power}.`}>
+        <View style={styles.summary} accessible accessibilityLabel={`Army, total Defense ${power}`}>
           <Title size={26}>Army</Title>
-          <Text style={styles.power}>{`Garrison power ${power}`}</Text>
+          <Text style={styles.power}>{`Total Defense ${power}`}</Text>
           {state.army && unitCount(state.army.away) > 0 && (
-            <Text style={styles.away}>{`⚔ ${unitsText(state.army.away)} ${unitCount(state.army.away) === 1 ? 'is' : 'are'} out on a march, and won’t defend until they’re home.`}</Text>
+            <Text style={styles.away}>{`⚔ ${unitsText(state.army.away)} ${unitCount(state.army.away) === 1 ? 'is' : 'are'} out and can’t defend until they’re home.`}</Text>
           )}
           {!next.notYet && (
             <Text style={styles.muted}>
-              {`This Sunday the Mist surges with strength ${Math.round(next.strength)}; your Walls and garrison give ${Math.round(next.defense)}.`}
+              {`Sunday’s surge: ${Math.round(next.strength)} Attack. Your Defense with Walls: ${Math.round(next.defense)}`}
             </Text>
           )}
         </View>

@@ -47,11 +47,8 @@ const ART = {
   flake: require('@/assets/deeds/flake.png'),
 };
 
-const TAGLINE: Record<DeedTierId, string> = {
-  bronze: 'Your journey has reached a new milestone.',
-  silver: 'Your name is spreading across the realm.',
-  gold: 'The whole realm will sing of this.',
-};
+/** Only a gold Deed gets a line of its own (docs/words.md). */
+const GOLD_LINE = 'The whole kingdom will remember this.';
 
 /** Sparkles around the medal: [dx, dy] from its center in dp, size, delay in ms. */
 const SPARKLES: [number, number, number, number][] = [
@@ -302,11 +299,11 @@ export function DeedWonCard({ result, onClose }: { result: Claimed; onClose: () 
                 </Text>
                 <View style={styles.nameLine} />
               </View>
-              <Text style={styles.tagline}>{TAGLINE[tier]}</Text>
+              {tier === 'gold' && <Text style={styles.tagline}>{GOLD_LINE}</Text>}
             </Animated.View>
 
             <Animated.View style={[styles.receive, rise(words, 8)]}>
-              <SectionTitle text="YOU RECEIVE" />
+              <SectionTitle text="YOU GOT" />
             </Animated.View>
 
             <Animated.View
@@ -320,7 +317,7 @@ export function DeedWonCard({ result, onClose }: { result: Claimed; onClose: () 
               {result.xp > 0 && <Tile tier={tier} icon={LAIR_ART.xp} amount={result.xp} label="XP" />}
             </Animated.View>
 
-            {capped.length > 0 && <Text style={styles.note}>{`Your Treasury was full: some ${capped.join(' and ')} didn't fit.`}</Text>}
+            {capped.length > 0 && <Text style={styles.note}>{`Your Treasury was full: some ${capped.join(' and ')} was lost.`}</Text>}
             {result.levelUp && <Text style={styles.levelUp}>{`Ruler level ${result.rulerLevel}!`}</Text>}
 
             <View style={styles.collect}>

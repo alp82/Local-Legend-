@@ -22,7 +22,7 @@ resources.
   back), and a player's longest walking streak.
 - **The map announces tiers ready to claim**, once each, on a card like an
   opened chest's: the medal bursting into light, the reward waiting, and a
-  **Claim it in Deeds** button to the Deeds screen. Several tiers that become
+  **Go to Deeds** button to the Deeds screen. Several tiers that become
   ready at once are one announcement that lists them.
 
 ## The deeds

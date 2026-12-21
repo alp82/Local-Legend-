@@ -31,7 +31,7 @@ export type Unlock = {
 export function weekGoalLine(week: Pick<WeekGoals, 'km' | 'goals'>): string {
   const walked = `${(Math.floor(week.km * 10) / 10).toFixed(1)} km this week`;
   const next = week.goals.find((g) => !g.done);
-  if (!next) return `${walked} · every weekly goal reached`;
+  if (!next) return `${walked} · all goals reached`;
   const left = Math.max(0.1, Math.ceil((next.km - week.km) * 10) / 10);
   return `${walked} · ${left.toFixed(1)} km to the ${next.km} km goal (+${next.xp} XP)`;
 }
@@ -65,7 +65,7 @@ export function unlockLadder(): Unlock[] {
     add(b.unlockRulerLevel, { name: b.name, note: units ? units.map(unitPlural).join(', ') : null, art: { kind: 'building', id } });
   }
   add(rules.mines.unlockRulerLevel, { name: 'Mines', note: null, art: { kind: 'mines' } });
-  add(rules.construction.secondBuilderRulerLevel, { name: 'A second construction a day', note: null, art: { kind: 'builder' } });
+  add(rules.construction.secondBuilderRulerLevel, { name: 'Build twice a day', note: null, art: { kind: 'builder' } });
   // The Keep's levels: each one raises the cap on every other building.
   for (const l of rules.buildings.keep.levels) {
     if (l.level > 1) add(l.requiredRulerLevel, { name: `Keep Lv ${l.level}`, note: null, art: { kind: 'building', id: 'keep' } });

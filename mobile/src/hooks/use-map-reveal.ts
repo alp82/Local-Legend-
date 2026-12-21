@@ -1,7 +1,7 @@
 // Plays the map reveal (lib/mapReveal.ts, docs/map-reveal.md) once for a new player: due after
-// the welcome pages, it starts when the map is in front, the hero is chosen and the player's
-// position is known. While it's due the map shows only streets; while it plays it moves the
-// camera and tells the map screen what to draw at each beat.
+// the welcome pages, it starts when the map is in front, the hero is chosen and the app knows where
+// the player is, or where they picked to start (lib/startPlace.ts). While it's due the map shows
+// only streets; while it plays it moves the camera and tells the map screen what to draw at each beat.
 //
 // Whether it's due is kept on the phone (so a reveal cut short by closing the app plays again)
 // and shared like the tutorial's progress.
@@ -17,8 +17,12 @@ import { type Curtain, curtain, curtainRadius, MIST_CLOSE_MS, REVEAL_TIMELINE, t
 
 const KEY = 'map_reveal';
 
-/** pending: due, not started. playing: on screen now (kept as pending on the phone). done: seen or skipped. */
-export type RevealStatus = 'pending' | 'playing' | 'done';
+/**
+ * pending: due, not started. later: the player put off picking where to start, so the game goes on
+ * and it plays once a place is known. playing: on screen now (kept on the phone as it was before).
+ * done: seen or skipped.
+ */
+export type RevealStatus = 'pending' | 'later' | 'playing' | 'done';
 
 let status: RevealStatus | null = null;
 const listeners = new Set<() => void>();
@@ -26,7 +30,8 @@ const listeners = new Set<() => void>();
 function read(): RevealStatus {
   if (status) return status;
   try {
-    status = getKv(KEY) === 'pending' ? 'pending' : 'done';
+    const kept = getKv(KEY);
+    status = kept === 'pending' || kept === 'later' ? kept : 'done';
   } catch {
     status = 'done';
   }
@@ -60,6 +65,11 @@ export function startMapReveal() {
   write('pending');
 }
 
+/** No place to play it at, and the player would rather not pick one now: it waits, and the game goes on. */
+export function putOffMapReveal() {
+  write('later');
+}
+
 /** Seen to the end, or skipped: the map is the player's. */
 export function finishMapReveal() {
   write('done');
@@ -67,24 +77,34 @@ export function finishMapReveal() {
 
 /** A last known position younger than this will do. */
 const POSITION_MAX_AGE_MS = 5 * 60_000;
+/** No position after this long (indoors, or location switched off for the whole phone): it's lost. */
+const POSITION_LOST_MS = 12_000;
 
-/** Where the player is, [lng, lat], read once when `on` (location allowed), or null until then. */
-export function usePlayerPosition(on: boolean): [number, number] | null {
+/**
+ * Where the player is, [lng, lat], read once when `on` (location allowed), or null until then.
+ * `lost`: the phone can't say. A position that comes in later still counts.
+ */
+export function usePlayerPosition(on: boolean): { at: [number, number] | null; lost: boolean } {
   const [at, setAt] = useState<[number, number] | null>(null);
+  const [lost, setLost] = useState(false);
   const known = at !== null;
   useEffect(() => {
     if (!on || known) return;
     let cancelled = false;
+    const timer = setTimeout(() => setLost(true), POSITION_LOST_MS);
     (async () => {
       const last = await Location.getLastKnownPositionAsync({ maxAge: POSITION_MAX_AGE_MS }).catch(() => null);
       const fix = last ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => null));
-      if (!cancelled && fix) setAt([fix.coords.longitude, fix.coords.latitude]);
+      if (cancelled) return;
+      if (fix) setAt([fix.coords.longitude, fix.coords.latitude]);
+      else setLost(true);
     })();
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [on, known]);
-  return at;
+  return { at, lost: on && !known && lost };
 }
 
 /** Room left on screen around the marks: the words above, the button below. */
@@ -117,20 +137,23 @@ export type MapReveal = {
 
 export function useMapReveal({
   due,
+  busy,
   at,
   cameraRef,
   mines,
 }: {
   /** The map is in front and the hero is chosen. */
   due: boolean;
+  /** Something else has the player's attention, like the questions before a walk: it waits. */
+  busy: boolean;
   at: [number, number] | null;
   cameraRef: RefObject<CameraRef | null>;
   /** The "?" marks; they may come in late, while the last beat is on. */
   mines: readonly FirstMine[];
 }): MapReveal {
   const now = useMapRevealStatus();
-  const pending = now !== 'done';
   const playing = now === 'playing';
+  const pending = now === 'pending' || playing;
   const [phase, setPhase] = useState<RevealPhase | null>(null);
   const [shape, setShape] = useState<Curtain | null>(null);
   const [reduce, setReduce] = useState(false);
@@ -149,7 +172,7 @@ export function useMapReveal({
   }, []);
 
   // Starts once everything is ready.
-  const canStart = due && now === 'pending' && at !== null;
+  const canStart = due && !busy && (now === 'pending' || now === 'later') && at !== null;
   useEffect(() => {
     if (canStart) write('playing');
   }, [canStart]);

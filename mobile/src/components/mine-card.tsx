@@ -57,7 +57,7 @@ function upgradeOutcome(r: UpgradeMineResult, name: string): string {
     case 'keep_level':
       return `Level ${r.level} needs Keep level ${r.required}.`;
     case 'daily_limit':
-      return `Today's constructions are used. Next ${timeOf(r.nextBuildAt)}.`;
+      return `You’ve used today’s builds. Next one ${timeOf(r.nextBuildAt)}.`;
     case 'not_enough':
       return `Missing ${formatResources(r.missing)}.`;
   }
@@ -149,7 +149,7 @@ export function MineCard({
         disabled: busy || loading || to === null,
       }}
       message={message}
-      hint={`${card.captureLine}. ${card.hint}`}
+      hint={[card.captureLine, card.hint].filter(Boolean).join(' ') || null}
     />
   );
 }

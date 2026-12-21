@@ -12,7 +12,7 @@ import { fetchRulerStats } from '@/lib/rulerApi';
 import type { Resources } from '@/lib/rules.generated';
 
 import { RESOURCES } from './game-hud';
-import { CardFrame, CloseButton, lairStyles, NamePlate, PLATE, SectionTitle } from './lair-ui';
+import { CardFrame, CloseButton, lairStyles, NamePlate, PLATE } from './lair-ui';
 import { FONT, UI } from './theme';
 import { AppWindow } from './window';
 
@@ -20,11 +20,11 @@ const fmt = new Intl.NumberFormat('en-US');
 
 /** Where each resource comes from, in a few words. */
 const SOURCES: Record<keyof Resources, string> = {
-  gold: 'Keep tax, gold mines, loot',
+  gold: 'Your Keep, gold mines and loot',
   wood: 'Sawmills and loot',
   stone: 'Quarries and loot',
-  crystal: 'Crystal chests on walks',
-  gems: 'Jeweled chests on walks',
+  crystal: 'Crystal chests on detours',
+  gems: 'Gem chests on detours',
 };
 
 type Loaded = { caps: Partial<Record<keyof Resources, number>>; income: Resources | null };
@@ -109,12 +109,8 @@ export function TreasuryCard({ resources, focus, onClose }: { resources: Resourc
             );
           })}
 
-          <SectionTitle text="HOW IT FILLS" />
-          <Text style={lairStyles.tip}>
-            A day: the Keep’s tax and your mines. Gold, wood and stone stop at what the Treasury holds; build it higher to hold more. Crystal and gems
-            come from walking and are never capped.
-          </Text>
-          {failed && <Text style={lairStyles.message}>Couldn’t load the Treasury’s limits right now.</Text>}
+          <Text style={lairStyles.tip}>Upgrade the Treasury to hold more gold, wood and stone.</Text>
+          {failed && <Text style={lairStyles.message}>Couldn’t load what your Treasury holds. Try again later.</Text>}
           <CardFrame />
         </View>
       </View>

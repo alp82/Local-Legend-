@@ -61,10 +61,10 @@ describe('spellRow', () => {
     expect(row.note).toContain(`Mage Guild level ${rules.spells.ward.mageGuildLevel}`);
   });
 
-  it('casts Rally and Far Sight here, Scry and Ward on the map', () => {
+  it('says which spells are cast on the map or a detour', () => {
     const guild = { ...NONE, mageGuildLevel: 5 };
-    expect(spellRow('rally', guild, rich).note).toContain('Tap to cast');
-    expect(spellRow('scry', guild, rich).note).toContain('On the map');
+    expect(spellRow('rally', guild, rich).note).not.toContain('cast it');
+    expect(spellRow('scry', guild, rich).note).toContain('on the map');
     expect(spellRow('lure', guild, rich).note).toContain('detour');
   });
 

@@ -52,7 +52,7 @@ export function BuildingCard({
   action: CardAction;
   /** What came of the last tap on the button. */
   message?: string | null;
-  hint: string;
+  hint: string | null;
 }) {
   const width = popupWidth(useWindowDimensions().width);
   const artH = Math.round(width * 0.62);
@@ -75,7 +75,7 @@ export function BuildingCard({
 
       {costItems.length > 0 && (
         <>
-          <SectionTitle text="THE NEXT LEVEL" />
+          <SectionTitle text="NEXT LEVEL" />
           <View style={styles.costs}>
             {costItems.map((r) => {
               const amount = cost?.[r.key] ?? 0;
@@ -105,7 +105,7 @@ export function BuildingCard({
           {message}
         </Text>
       )}
-      <Text style={lairStyles.tip}>{hint}</Text>
+      {hint && <Text style={lairStyles.tip}>{hint}</Text>}
     </PopupCard>
   );
 }

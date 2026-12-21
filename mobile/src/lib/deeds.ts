@@ -45,6 +45,11 @@ const CATEGORY_NAMES: Record<Deed['category'], string> = {
   surges: 'Surges',
 };
 
+/** What a deed asks for: the workbook's line, with curly apostrophes like the app's own texts. */
+export function deedAbout(deed: { description: string }): string {
+  return deed.description.replace(/'/g, '’');
+}
+
 export function categoryName(deed: Deed): string {
   return CATEGORY_NAMES[deed.category];
 }

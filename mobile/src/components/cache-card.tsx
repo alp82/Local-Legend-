@@ -26,8 +26,8 @@ import {
 } from 'react-native';
 
 import { twinkleAt } from '@/lib/deeds';
-import { REWARD_COLORS } from '@/lib/detours';
-import type { DetourOffer, RewardKind } from '@/lib/detoursApi';
+import { CHEST_NAMES, REWARD_COLORS } from '@/lib/detours';
+import type { DetourOffer } from '@/lib/detoursApi';
 import { RESOURCE_IDS } from '@/lib/kingdom';
 
 import { CardFrame, CloseButton, LAIR_ART, LAIR_RADIUS, lairStyles, NamePlate, PLATE, SectionTitle, StatusBox } from './lair-ui';
@@ -52,18 +52,6 @@ const SHINE = {
   sparkle: require('@/assets/deeds/sparkle.png'),
 };
 const ICON_STEPS = require('@/assets/ui/icon-steps.png');
-
-/** The plate's name for each kind of cache, and its line of lore. */
-export const CHEST_NAMES: Record<RewardKind, string> = {
-  common: 'Hidden Chest',
-  crystal: 'Crystal Chest',
-  gem: 'Jeweled Chest',
-};
-const LORE: Record<RewardKind, string> = {
-  common: 'A weathered chest, overgrown and long forgotten… who knows what waits inside?',
-  crystal: 'Ivy has crept over the lid, yet something inside still hums with a cold blue light.',
-  gem: 'Roots and moss hold it fast, but the lid can barely keep the glitter in.',
-};
 
 /** Sparkles round the chest: [dx, dy] from its seam in dp, size, delay in ms. */
 const SPARKLES: [number, number, number, number][] = [
@@ -261,7 +249,7 @@ export function CacheCard({
                     { transform: [{ scale: hero.interpolate({ inputRange: [0, 1], outputRange: [1.1, 1] }) }] },
                   ]}
                   accessibilityIgnoresInvertColors
-                  accessibilityLabel={collected ? 'The opened chest' : 'A chest overgrown with ivy, glowing'}
+                  accessibilityLabel={collected ? 'The opened chest' : 'A glowing chest'}
                 />
                 {!collected && (
                   <>
@@ -333,16 +321,10 @@ export function CacheCard({
                   <Text style={{ color }}>{'⬥ '}</Text>
                   {place}
                 </Text>
-                <Text style={styles.detour}>{`A detour of +${offer.addedMin} min`}</Text>
-                <View style={styles.divider}>
-                  <View style={styles.dividerLine} />
-                  <Text style={styles.dividerStar}>✦</Text>
-                  <View style={styles.dividerLine} />
-                </View>
-                <Text style={styles.lore}>{collected ? 'Opened and emptied. Its treasure rides home with you.' : LORE[offer.rewardKind]}</Text>
+                <Text style={styles.detour}>{`+${offer.addedMin} min walk`}</Text>
               </Animated.View>
 
-              <SectionTitle text={collected ? 'YOU FOUND' : 'REWARDS'} />
+              <SectionTitle text={collected ? 'YOU GOT' : 'REWARD'} />
               <View style={styles.tiles}>
                 {rewards.map((r, i) => (
                   <Animated.View
@@ -367,7 +349,7 @@ export function CacheCard({
               </View>
 
               {collected ? (
-                <StatusBox good text="✓ Collected: it’s in your Treasury" />
+                <StatusBox good text="✓ Collected" />
               ) : (
                 <>
                   {/* How to open it. Tapping it closes the card, back to the map and the walk. */}
@@ -399,7 +381,7 @@ export function CacheCard({
                   {lure && (
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityHint="Casts Lure: pulls this cache up to 300 m closer to your route"
+                      accessibilityHint="Casts Lure, which moves this chest up to 300 m closer to your route"
                       onPress={lure.onPress}
                       style={({ pressed }) => [styles.lure, pressed && styles.lurePressed]}>
                       <Text style={styles.lureText} numberOfLines={1} adjustsFontSizeToFit>
@@ -427,19 +409,6 @@ const styles = StyleSheet.create({
   mote: { position: 'absolute', shadowOpacity: 0.9, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } },
   place: { color: CREAM, fontFamily: FONT.title, fontSize: 16, fontWeight: '700', textAlign: 'center', marginTop: 10, paddingHorizontal: 18 },
   detour: { color: UI.muted, fontFamily: FONT.title, fontSize: 14, fontStyle: 'italic', textAlign: 'center', marginTop: 2 },
-  divider: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, paddingHorizontal: 40 },
-  dividerLine: { flex: 1, height: 1, backgroundColor: UI.goldLine },
-  dividerStar: { color: UI.goldText, fontSize: 12 },
-  lore: {
-    color: UI.goldText,
-    fontFamily: FONT.title,
-    fontSize: 15,
-    fontStyle: 'italic',
-    lineHeight: 21,
-    textAlign: 'center',
-    marginTop: 8,
-    paddingHorizontal: 24,
-  },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 12, paddingHorizontal: 10 },
   // Four share one row, on narrow phones too.
   tile: {

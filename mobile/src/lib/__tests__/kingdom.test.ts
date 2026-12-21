@@ -141,14 +141,14 @@ describe('weeklyRecruits', () => {
 
 describe('constructionsReady', () => {
   it('counts down the founding day', () => {
-    expect(constructionsReady(kingdom({ foundingDay: true, buildsPerDay: 3 }))).toBe('Founding day: 3 constructions left');
-    expect(constructionsReady(kingdom({ foundingDay: true, buildsPerDay: 3, buildsToday: 2 }))).toBe('Founding day: 1 construction left');
+    expect(constructionsReady(kingdom({ foundingDay: true, buildsPerDay: 3 }))).toBe('First day: 3 builds left');
+    expect(constructionsReady(kingdom({ foundingDay: true, buildsPerDay: 3, buildsToday: 2 }))).toBe('First day: 1 build left');
     expect(constructionsReady(kingdom({ foundingDay: true, buildsPerDay: 3, buildsToday: 3 }))).toBeNull();
   });
 
   it('says how many are ready on other days', () => {
-    expect(constructionsReady(kingdom())).toBe('A construction is ready today');
-    expect(constructionsReady(kingdom({ buildsPerDay: 2 }))).toBe('2 constructions ready today');
+    expect(constructionsReady(kingdom())).toBe('You can build today');
+    expect(constructionsReady(kingdom({ buildsPerDay: 2 }))).toBe('You can build 2 times today');
     expect(constructionsReady(kingdom({ buildsToday: 1 }))).toBeNull();
   });
 });

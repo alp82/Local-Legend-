@@ -28,9 +28,9 @@ const ICONS: Record<TutorialStep['icon'], ImageSourcePropType> = {
 };
 
 const NEXT: { icon: ImageSourcePropType; text: string }[] = [
-  { icon: require('@/assets/ui/icon-steps.png'), text: 'Walk often: new streets pay the most and raise your Ruler level, which opens new buildings.' },
-  { icon: require('@/assets/ui/icon-hammer.png'), text: 'Build or upgrade once a day. Each new building opens something new.' },
-  { icon: require('@/assets/ui/icon-mist.png'), text: 'Keep soldiers home on Sunday night, when the Mist surges.' },
+  { icon: require('@/assets/ui/icon-steps.png'), text: 'Walk new streets. They pay the most and raise your level.' },
+  { icon: require('@/assets/ui/icon-hammer.png'), text: 'Build or upgrade something every day.' },
+  { icon: require('@/assets/ui/icon-mist.png'), text: 'Keep units home on Sunday night, when the Mist attacks.' },
 ];
 
 /** How long a finished step's tick stays before the next step. */
@@ -63,7 +63,8 @@ export function TutorialBar() {
   const path = usePathname();
   const tracking = useTracking();
   // The map reveal (docs/map-reveal.md) has the map to itself until it's over.
-  const revealing = useMapRevealStatus() !== 'done' && path === '/';
+  const reveal = useMapRevealStatus();
+  const revealing = (reveal === 'pending' || reveal === 'playing') && path === '/';
   const step = progress.on && !progress.finished ? currentStep(progress.done) : null;
   const allDone = progress.on && !progress.finished && step === null;
 
@@ -111,14 +112,14 @@ export function TutorialBar() {
     return (
       <View style={[styles.bar, styles.finish]} accessibilityLiveRegion="polite">
         <Text style={[TEXT.label, styles.kicker]}>FIRST STEPS DONE</Text>
-        <Title size={22}>Your realm is founded!</Title>
+        <Title size={22}>Your kingdom is ready!</Title>
         {NEXT.map((n) => (
           <View key={n.text} style={styles.nextRow}>
             <Image source={n.icon} style={styles.nextIcon} />
             <Text style={styles.nextText}>{n.text}</Text>
           </View>
         ))}
-        <Button label="Onward" onPress={finishTutorial} style={styles.finishButton} />
+        <Button label="Continue" onPress={finishTutorial} style={styles.finishButton} />
       </View>
     );
   }
@@ -156,10 +157,10 @@ export function TutorialBar() {
             tone: 'calm',
             icon: ICONS[step.icon],
             title: 'Skip the first steps?',
-            body: 'You can read how to play again from your Ruler’s screen.',
+            body: 'You can find “How to play” on your Ruler’s screen.',
             close: 'Keep going',
             confirm: {
-              label: 'Skip them',
+              label: 'Skip',
               run: () => {
                 finishTutorial();
                 return null;

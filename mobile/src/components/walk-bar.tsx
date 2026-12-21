@@ -55,7 +55,7 @@ export function MapStats({
   onMist,
 }: {
   todayKm: number | null;
-  /** The land held, in square meters; shown in acres, the realm's unit. */
+  /** The land held, in square meters; shown in acres, the kingdom's unit. */
   landM2: number | null;
   mistLabel: string;
   onMist: () => void;
@@ -75,7 +75,7 @@ export function MapStats({
         style={styles.chip}
         disabled={landM2 === null}
         onPress={() => setLandOpen(true)}
-        accessibilityLabel={`Land: ${landM2 === null ? 'under the Mist' : acres(landM2)}`}
+        accessibilityLabel={`Land: ${landM2 === null ? 'loading' : acres(landM2)}`}
         accessibilityHint="Says how big that is"
       />
       <Chip icon={ICON_MIST} text={mistLabel} tone="magic" style={styles.chip} onPress={onMist} accessibilityHint="Changes how thick the Mist is" />
@@ -83,10 +83,10 @@ export function MapStats({
         <DialogCard
           dialog={{
             tone: 'gold',
-            kicker: 'Your realm',
+            kicker: 'Your land',
             icon: ICON_FLAG,
             title: acres(landM2),
-            body: `That's ${pitches(landM2)}. An acre is about half a football pitch.\n\nEvery street you walk for the first time claims a strip 60 m wide; walking it again keeps it yours.`,
+            body: `That’s ${pitches(landM2)}. Every new street you walk adds more.`,
           }}
           onClose={() => setLandOpen(false)}
         />
@@ -215,12 +215,12 @@ export function WalkBar({ tracking, onToggleTracking, open, onOpen, today, week,
           accessibilityHint={open ? 'Hides your walk details' : 'Shows detours, lairs and goals'}
           onPress={() => setOpen(!open)}>
           <Text style={styles.title} numberOfLines={1}>
-            {tracking ? 'Walking' : 'Activity Tracking'}
+            {tracking ? 'Walking' : 'Activity'}
           </Text>
           <Text style={styles.line} numberOfLines={2}>
             {tracking
               ? `${km(walkedToday)} km today. Tap the shoe to stop.`
-              : 'Turn your walk into new land, resources and discoveries.'}
+              : 'Tap the shoe to record a walk.'}
           </Text>
         </Pressable>
         {shoe(false)}
@@ -230,8 +230,8 @@ export function WalkBar({ tracking, onToggleTracking, open, onOpen, today, week,
         <ScrollView style={[styles.scroll, { maxHeight: height * 0.42 }]} contentContainerStyle={styles.details} showsVerticalScrollIndicator={false}>
           {today && (
             <View style={styles.boxes}>
-              <Box label="New ground" value={`${today.newGroundKm.toFixed(2)} km`} />
-              <Box label="Own land" value={`${today.usualPaidKm.toFixed(1)} / ${today.usualCapKm.toFixed(0)} km`} />
+              <Box label="New land" value={`${today.newGroundKm.toFixed(2)} km`} />
+              <Box label="Your land" value={`${today.usualPaidKm.toFixed(1)} / ${today.usualCapKm.toFixed(0)} km`} />
             </View>
           )}
 

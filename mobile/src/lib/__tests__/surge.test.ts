@@ -52,9 +52,9 @@ describe('surgeSummary', () => {
     expect(surgeSummary(result())).toEqual({
       title: 'The Mist broke through',
       lines: [
-        'Defense 170 against strength 1,019.',
-        'The Mist took 154 cells of frontier (5%). Home and roads are safe.',
-        'The garrison lost 2 units.',
+        'Your Defense was 170, the Mist’s strength 1,019.',
+        'The Mist took 5% of the land at your edges.',
+        'You lost 2 units.',
       ],
     });
   });
@@ -68,23 +68,23 @@ describe('surgeSummary', () => {
       numbers: { ...numbers, strength: 900, defense: 960, held: true, gentle: true },
     });
     expect(surgeSummary(held)).toEqual({
-      title: 'Your walls held the Mist',
+      title: 'You held off the Mist',
       lines: [
-        'Defense 960 against strength 900 (a gentle first surge).',
+        'Your Defense was 960, the Mist’s strength 900.',
         '+500 gold, +1 trade ticket, +150 XP.',
-        'The garrison lost 10 units.',
+        'You lost 10 units.',
       ],
     });
   });
 
   it('mentions the partly-held XP', () => {
     const partly = result({ reward: { gold: 0, tickets: 0, xp: 75 } });
-    expect(surgeSummary(partly).lines.at(-1)).toBe('You held half its strength: +75 XP.');
+    expect(surgeSummary(partly).lines.at(-1)).toBe('+75 XP for holding half of it.');
   });
 
   it('words a rested week and a week before the first surge', () => {
-    expect(surgeSummary(result({ outcome: 'rested' })).title).toBe('You rested; the Mist passed you by');
-    expect(surgeSummary(result({ outcome: 'not_yet' })).title).toBe('The Mist is gathering');
+    expect(surgeSummary(result({ outcome: 'rested' })).title).toBe('You rested, so the surge skipped you');
+    expect(surgeSummary(result({ outcome: 'not_yet' })).title).toBe('No surge yet');
   });
 });
 

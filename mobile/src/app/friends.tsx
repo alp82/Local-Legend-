@@ -69,7 +69,7 @@ export default function FriendsScreen() {
   const onLink = useEffectEvent((text: string) => {
     const invite = readCode(text);
     if (invite) void open(invite);
-    else setProblem('That invite link is incomplete. Ask your friend for their code.');
+    else setProblem('This invite link doesn’t work. Ask your friend for their code.');
   });
   useEffect(() => {
     if (!linked) return;
@@ -99,8 +99,8 @@ export default function FriendsScreen() {
       tone: 'calm',
       kicker: 'Friends',
       glyph: '👋',
-      title: 'Part ways?',
-      body: `You and ${friendName(friend)} will no longer see each other’s kingdoms. You can become friends again with a code.`,
+      title: 'Remove this friend?',
+      body: `You and ${friendName(friend)} will no longer see each other’s kingdoms.`,
       confirm: {
         label: 'Remove',
         danger: true,
@@ -118,7 +118,7 @@ export default function FriendsScreen() {
       kicker: 'Friends',
       glyph: '✉️',
       title: 'Make a new code?',
-      body: 'The code and links you’ve sent stop working. Your friends stay.',
+      body: 'Your old code and links stop working. You keep your friends.',
       confirm: {
         label: 'New code',
         run: async () => {
@@ -144,7 +144,7 @@ export default function FriendsScreen() {
         <Title size={26} style={styles.center}>
           Friends
         </Title>
-        <Text style={[TEXT.muted, styles.center, styles.intro]}>See each other’s kingdoms on the map, each in its own color.</Text>
+        <Text style={[TEXT.muted, styles.center, styles.intro]}>See each other’s kingdoms on the map.</Text>
         {(problem ?? error) && <ErrorNote>{problem ?? error}</ErrorNote>}
 
         <Card strong style={styles.card}>
@@ -165,8 +165,8 @@ export default function FriendsScreen() {
             <>
               <Text style={[TEXT.muted, styles.center]}>
                 {friends?.shareKingdom === false
-                  ? 'Sends this picture with your code and a link. Your kingdom is hidden, so your land isn’t on it.'
-                  : 'Sends this picture with your code and a link. It shows the shape of your land, but no streets or places.'}
+                  ? 'Your kingdom is hidden, so your land isn’t in the picture.'
+                  : 'The picture shows the shape of your land, but no streets or places.'}
               </Text>
               <Pressable accessibilityRole="button" onPress={() => void invite(false)} hitSlop={8} style={({ pressed }) => [styles.center, pressed && styles.pressed]}>
                 <Text style={styles.linkText}>Send without the picture</Text>
@@ -202,7 +202,7 @@ export default function FriendsScreen() {
           <SectionLabel style={styles.section}>{list.length === 0 ? 'Your friends' : `Your friends · ${list.length} of ${friends.max}`}</SectionLabel>
         )}
         {friends && list.length === 0 && (
-          <Text style={[TEXT.muted, styles.center, styles.intro]}>None yet. Once a friend joins with your code, their castle stands on your map.</Text>
+          <Text style={[TEXT.muted, styles.center, styles.intro]}>No friends yet. When someone uses your code, their castle appears on your map.</Text>
         )}
         {list.map((f) => (
           <FriendRow key={f.id} friend={f} onMap={() => showOnMap(f)} onRemove={() => askRemove(f)} />
@@ -211,8 +211,8 @@ export default function FriendsScreen() {
 
         <Card style={styles.card}>
           <SectionLabel>What friends see</SectionLabel>
-          <Text style={TEXT.body}>{`Only friends see your kingdom: ${WHAT_FRIENDS_SEE}.`}</Text>
-          <Text style={TEXT.muted}>The outline can still show which part of town you walk in, so add people you know.</Text>
+          <Text style={TEXT.body}>{`Friends see ${WHAT_FRIENDS_SEE}.`}</Text>
+          <Text style={TEXT.muted}>The outline can show which part of town you walk in, so only add people you know.</Text>
           <View style={styles.row}>
             <Text style={[TEXT.body, styles.flex]}>Show my kingdom to friends</Text>
             <Switch

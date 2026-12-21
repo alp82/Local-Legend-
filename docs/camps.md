@@ -85,8 +85,8 @@ with winning, and pays more for it.
 
 `get_army` gives each camp its `renown`, and `rules` the `renownStep`,
 `renownMax` and the player's renown now per tier. The lair card shows
-"Renown 4: 36% stronger and richer" under its Defense, and a won fight says
-tomorrow's lair will be stronger.
+"36% stronger, with 36% more loot, because you keep winning" under its Defense, and a
+won fight says tomorrow's lair will be stronger.
 
 ## Scenarios
 
@@ -195,10 +195,10 @@ is a placeholder in `private.pocket_settings()`.
 - **No rewards:** reclaiming pays no walking resources or XP. Only the land
   comes back.
 
-In the app, the **⚑ Reclaim** button on the map turns the next tap into a
-spot: the cells that can be reclaimed light up in gold, a panel says how many
-(fenced-in and lost) and the Attack they need, or why nothing can be
-reclaimed there, and **Choose the army** opens the army picker.
+In the app, the **⚑ Reclaim land** button on the map turns the next tap into a
+spot: the cells that can be reclaimed light up in gold, a panel says how much land
+that is (in acres) and the Attack it needs, or why nothing can be reclaimed there, and
+**Choose units** opens the army picker.
 
 | Function | What it does |
 | -------- | ------------ |
@@ -227,14 +227,14 @@ later by the job or the next call.
 - **The camp card** (see [art](art.md#the-lair-screens)) shows the camp, where it is and how far,
   and its Defense. The possibilities stay under the hood: they don't appear as
   a list, only as the Defense range and in the odds; when only one is left,
-  the card names the scenario with its spoils. Then the army picker: units
-  with −, +, and All, Attack against Defense, the expected outcome ("Good odds
-  of victory. If it's a trap, about 21 Pikemen would fall."; with one
+  the card names the scenario with its loot. Then the army picker: units
+  with −, +, and All, Attack against Defense, the expected outcome ("You'd probably
+  win. If it's a trap, you'd lose about 21 Pikemen."; with one
   possibility left, the result and losses), whether leading the charge
   improves the odds, and the march time. A ✕ or a tap outside closes it.
-- **The battle report** shows once per march: victory, defeat or "A trap!",
+- **The battle report** shows once per march: victory, defeat or "It was a trap!",
   what the lair hid, Attack against Defense, whether the player led the
-  charge, who was sent, who fell, the spoils, and when the survivors are home.
+  charge, who was sent, who was lost, the loot, and when the rest are home.
   A win is animated like a deed earned.
 - **The Army tab** says which units are out on a march.
 

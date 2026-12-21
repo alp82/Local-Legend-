@@ -148,11 +148,11 @@ export function UnitScreen({
   const name = troopName(troopId(unit, tier));
 
   let why: string | null = null;
-  if (status.kind === 'locked') why = `Build the ${status.building} (level ${status.level}) to recruit them.`;
-  else if (pool && pool.available < 1) why = `No recruits left this week. More arrive ${timeOf(k.nextRecruitsAt)}.`;
+  if (status.kind === 'locked') why = `You need the ${status.building} at level ${status.level}.`;
+  else if (pool && pool.available < 1) why = `No recruits left this week. You get more ${timeOf(k.nextRecruitsAt)}.`;
   else if (canRecruit < 1) {
     const missing = shortfall(state.resources, unitCost(unit, 1, tier));
-    if (missing) why = `Missing ${formatResources(missing)} to recruit one ${name}.`;
+    if (missing) why = `Missing ${formatResources(missing)}.`;
   }
   // While Tier I recruits, what Tier II needs.
   const next = ready ? tier2NeedsText(unit, k.buildings, state.rulerLevel) : null;
@@ -208,24 +208,19 @@ export function UnitScreen({
 
       <Stat box={at(SLOTS.left)} icon={ICONS.swords} label="Attack" value={String(stats.attack)} gain={gain?.attack} s={s} />
       <Stat box={at(SLOTS.right)} icon={ICONS.shield} label="Defense" value={String(stats.defense)} gain={gain?.defense} s={s} />
-      <Stat box={at(SLOTS.wide)} icon={ICONS.castle} label="Garrison power" value={fmt.format(power)} sub={powerSub} s={s} />
+      <Stat box={at(SLOTS.wide)} icon={ICONS.castle} label="Total Defense" value={fmt.format(power)} sub={powerSub} s={s} />
 
-      {/* One line on the parchment: the passive if the unit has one, its joke otherwise. */}
+      {/* On the parchment: what the unit is good at, at this tier. */}
       <View style={[at(SLOTS.parchment), styles.center, { paddingHorizontal: 34 * s }]}>
-        {info.passive ? (
-          <Text style={[styles.passive, { fontSize: f(28), lineHeight: f(36) }]} numberOfLines={2}>
-            <Text style={styles.bold}>{`${info.passive.name}. `}</Text>
-            {info.passive.text}
-          </Text>
-        ) : (
-          <Text style={[styles.joke, { fontSize: f(28), lineHeight: f(36) }]} numberOfLines={2}>{`“${info.joke}”`}</Text>
-        )}
+        <Text style={[styles.about, { fontSize: f(28), lineHeight: f(36) }]} numberOfLines={2} adjustsFontSizeToFit>
+          {info.about[tier]}
+        </Text>
       </View>
 
       <View style={[at(SLOTS.rowL), styles.row, { paddingLeft: 86 * s, paddingRight: 16 * s }]}>
         <Image source={ICONS.calendar} style={[styles.rowIcon, { left: 18 * s, width: 56 * s, height: 56 * s }]} />
         <Text style={[styles.rowText, { fontSize: f(28) }]} numberOfLines={2}>
-          {pool ? `${pool.available} ready to recruit this week` : `${u.recruitsPerWeek} a week, once it can be recruited`}
+          {pool ? `${pool.available} left this week` : `${u.recruitsPerWeek} a week`}
         </Text>
       </View>
       <View style={[at(SLOTS.rowR), styles.row, { paddingLeft: 70 * s, paddingRight: 12 * s }]}>
@@ -358,9 +353,7 @@ const styles = StyleSheet.create({
   statValue: { color: CREAM, fontWeight: '800', includeFontPadding: false, fontVariant: ['tabular-nums'] },
   statNote: { color: UI.muted, fontWeight: '600' },
   statGain: { color: UI.goldText, fontWeight: '800' },
-  passive: { color: INK, textAlign: 'center' },
-  bold: { fontWeight: '800' },
-  joke: { color: '#6B4E32', fontStyle: 'italic', textAlign: 'center' },
+  about: { color: INK, textAlign: 'center' },
   rowText: { color: UI.text, fontWeight: '600', flexShrink: 1 },
   count: { color: CREAM, fontWeight: '800', fontVariant: ['tabular-nums'] },
   step: { color: UI.cream, fontWeight: '800' },

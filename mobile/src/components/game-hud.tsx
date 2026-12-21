@@ -43,8 +43,8 @@ function km(value: number) {
 /** Today's walking, for the map screen. */
 export function todayText(economy: Economy) {
   const t = economy.today;
-  return `Today: ${km(t.newGroundKm)} km new ground · ${km(t.usualPaidKm)}/${km(t.usualCapKm)} km own land`
-    + (economy.pendingTerrainKm > 0 ? ' · reading terrain…' : '');
+  return `Today: ${km(t.newGroundKm)} km new land · ${km(t.usualPaidKm)}/${km(t.usualCapKm)} km your land`
+    + (economy.pendingTerrainKm > 0 ? ' · loading…' : '');
 }
 
 type HudEconomy = Pick<Economy, 'resources' | 'rulerLevel' | 'rulerXp'>;
@@ -52,7 +52,7 @@ type HudEconomy = Pick<Economy, 'resources' | 'rulerLevel' | 'rulerXp'>;
 export function GameHud({ economy }: { economy: HudEconomy | null }) {
   const ruler = economy ? rulerProgress(economy.rulerXp) : null;
   const hero = useRuler().ruler;
-  const title = hero ? rulerTitle(hero.name, hero.hero) : 'Your realm';
+  const title = hero ? rulerTitle(hero.name, hero.hero) : 'Your kingdom';
   const [treasury, setTreasury] = useState<keyof Resources | null>(null);
   const xpText = !economy || !ruler ? '…' : ruler.levelSpan === null ? 'Top level' : `${full.format(ruler.intoLevel)} / ${full.format(ruler.levelSpan)} XP to level ${economy.rulerLevel + 1}`;
   return (

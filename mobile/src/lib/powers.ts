@@ -63,12 +63,12 @@ export function tradeRow(kind: TradeKind, powers: Powers, balances: Resources): 
   const row = { kind, title: def.title, give: formatResources(give), get: formatResources(get) };
   const tickets = `${powers.tradeTickets} ticket${powers.tradeTickets === 1 ? '' : 's'} left`;
   if (kind === 'buy_crystal' && powers.crystalBoughtThisWeek + 3 > t.weeklyCrystalLimit) {
-    return { ...row, note: `${t.weeklyCrystalLimit} crystal a week; bought them all`, ready: false };
+    return { ...row, note: `You’ve bought this week’s ${t.weeklyCrystalLimit} crystal`, ready: false };
   }
   if (kind === 'buy_gem' && powers.gemsBoughtThisWeek + 1 > t.weeklyGemLimit) {
-    return { ...row, note: `${t.weeklyGemLimit} gems a week; bought them all`, ready: false };
+    return { ...row, note: `You’ve bought this week’s ${t.weeklyGemLimit} gems`, ready: false };
   }
-  if (powers.tradeTickets < 1) return { ...row, note: 'No tickets left: hold a surge, or wait for Monday', ready: false };
+  if (powers.tradeTickets < 1) return { ...row, note: 'No tickets left. You get more on Monday.', ready: false };
   const short = missing(balances, give);
   if (short) return { ...row, note: `Missing ${formatResources(short)} · ${tickets}`, ready: false };
   return { ...row, note: `Uses a ticket · ${tickets}`, ready: true };
@@ -78,9 +78,17 @@ export const SPELL_ORDER: SpellId[] = ['lure', 'scry', 'ward', 'rally', 'farSigh
 
 export const SPELL_GLYPHS: Record<SpellId, string> = { lure: '🧲', scry: '🔮', ward: '🛡️', rally: '📯', farSight: '👁️' };
 
-/** What a spell does, in the game's words: the sheet's line, without its notes to the designer. */
+/** What a spell does, in the app's words (docs/words.md); the sheet's own lines are notes for the designer. */
+const SPELL_EFFECTS: Record<SpellId, string> = {
+  lure: 'Moves a chest up to 300 m closer to your route',
+  scry: 'Shows what’s inside a 500 m patch of Mist',
+  ward: 'Keeps one area safe from the Mist for 7 days',
+  rally: 'Gives your next army 25% more Attack',
+  farSight: 'Shows tomorrow’s detours',
+};
+
 export function spellEffect(spell: SpellId): string {
-  return spell === 'rally' ? 'Your next army marches 25% stronger' : rules.spells[spell].effect.replace(/ \([^)]*\)$/, '');
+  return SPELL_EFFECTS[spell];
 }
 
 /** Where a spell is cast: here on its row, on the map, or from a detour's card. */
@@ -102,41 +110,41 @@ export function spellRow(spell: SpellId, powers: Powers, balances: Resources): S
     return { ...row, note: `Mage Guild level ${def.mageGuildLevel} · ${spellEffect(spell)}`, ready: false };
   }
   if ((spell === 'lure' && powers.lureCastToday) || (spell === 'farSight' && powers.farSightCastToday)) {
-    return { ...row, note: spell === 'farSight' ? 'Cast today: tap to see tomorrow’s detours' : 'Cast today; again tomorrow', ready: spell === 'farSight' };
+    return { ...row, note: spell === 'farSight' ? 'Cast today. Tap to see tomorrow’s detours.' : 'Cast today. Try again tomorrow.', ready: spell === 'farSight' };
   }
-  if (spell === 'rally' && powers.rallyReady) return { ...row, note: 'Ready: your next army marches with it', ready: false };
+  if (spell === 'rally' && powers.rallyReady) return { ...row, note: 'Cast. Your next army gets it.', ready: false };
   const short = missing(balances, def.cost);
   if (short) return { ...row, note: `Missing ${formatResources(short)}`, ready: false };
   const where =
-    SPELL_WHERE[spell] === 'map' ? 'On the map: ✦ Magic' : SPELL_WHERE[spell] === 'detour' ? 'From a detour’s card' : 'Tap to cast';
-  return { ...row, note: `${spellEffect(spell)} · ${where}`, ready: true };
+    SPELL_WHERE[spell] === 'map' ? 'cast it on the map' : SPELL_WHERE[spell] === 'detour' ? 'cast it on a detour' : null;
+  return { ...row, note: where ? `${spellEffect(spell)} · ${where}` : spellEffect(spell), ready: true };
 }
 
 /** Why the server said no, in words. */
 export function refusalText(result: { ok: false; reason: string } & Record<string, unknown>): string {
   switch (result.reason) {
     case 'needs_building':
-      return typeof result.required === 'number' ? `That needs Mage Guild level ${result.required}.` : 'That needs its building first.';
+      return typeof result.required === 'number' ? `You need Mage Guild level ${result.required}.` : 'You need its building first.';
     case 'no_tickets':
-      return 'No trade tickets left. Hold a surge, or wait for next week’s.';
+      return 'No trade tickets left. You get more on Monday.';
     case 'weekly_limit':
-      return 'That’s this week’s limit. More on Monday.';
+      return 'You’ve reached this week’s limit. Try again on Monday.';
     case 'not_enough':
       return `Missing ${formatResources((result.missing ?? {}) as Partial<Resources>)}.`;
     case 'once_a_day':
-      return 'Once a day. Again tomorrow.';
+      return 'You can do this once a day. Try again tomorrow.';
     case 'no_offer':
-      return 'That detour is gone or already collected.';
+      return 'This chest is gone or already open.';
     case 'already_close':
-      return 'That detour is already as close as Lure can bring it.';
+      return 'This chest can’t come any closer.';
     case 'already_ready':
-      return 'Rally is already waiting for your next army.';
+      return 'Your next army already has it.';
     case 'all_placed':
-      return 'All your beacons are up. Take one down in the Order of the Dawn to raise it elsewhere.';
+      return 'You’ve placed all your beacons. Remove one in the Order of the Dawn first.';
     case 'not_visited':
-      return `A beacon goes where you walked this week: within ${result.radiusM} m of your walks.`;
+      return `Pick a place within ${result.radiusM} m of where you walked this week.`;
     default:
-      return 'That didn’t work. Try again.';
+      return 'Something went wrong. Try again.';
   }
 }
 
@@ -183,7 +191,7 @@ export function mapPowers(powers: Powers | null): MapPower[] {
 }
 
 export const MAP_POWER_TEXT: Record<MapPower, { label: string; aim: string }> = {
-  scry: { label: `🔮 Scry · ${formatResources(rules.spells.scry.cost)}`, aim: 'Tap the Mist to see what’s inside, 500 m around' },
-  ward: { label: `🛡️ Ward · ${formatResources(rules.spells.ward.cost)}`, aim: 'Tap the middle of the land to keep safe for 7 days' },
-  beacon: { label: '🔥 Raise a beacon', aim: 'Tap a place you walked near this week' },
+  scry: { label: `🔮 Scry · ${formatResources(rules.spells.scry.cost)}`, aim: 'Tap the Mist to see what’s inside' },
+  ward: { label: `🛡️ Ward · ${formatResources(rules.spells.ward.cost)}`, aim: 'Tap the land you want to keep safe' },
+  beacon: { label: '🔥 Place a beacon', aim: 'Tap a place you walked near this week' },
 };

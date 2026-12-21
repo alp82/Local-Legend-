@@ -39,18 +39,18 @@ export type RevealCaption = { title: string; sub?: string };
 
 export const REVEAL_CAPTIONS: Record<RevealPhase, RevealCaption> = {
   streets: { title: 'This is your neighborhood.' },
-  paint: { title: 'Here, it’s a realm.', sub: 'And it could be yours.' },
+  paint: { title: 'Here, it’s a kingdom.', sub: 'And it could be yours.' },
   mist: { title: 'But the Mist has swallowed it.', sub: 'Every street you walk pushes it back.' },
-  mines: { title: 'Something glints in the Mist.', sub: 'Mines! Walk there, and the land and its riches are yours.' },
+  mines: { title: 'Something glints in the Mist.', sub: 'Mines! Walk there, and they’re yours.' },
 };
 
 /** The last beat's words while the marks are still being looked for. */
-export const LOOKING_CAPTION: RevealCaption = { title: 'Something stirs in the Mist…' };
+export const LOOKING_CAPTION: RevealCaption = { title: 'Looking into the Mist…' };
 
 /** The last beat's words when there's no mine nearby. */
 export const NO_MINES_CAPTION: RevealCaption = {
   title: 'Walk, and the Mist gives way.',
-  sub: 'Every street you walk becomes yours, and what hides there too.',
+  sub: 'Every street you walk becomes yours.',
 };
 
 /** Ease in and out: slow start, slow finish. */

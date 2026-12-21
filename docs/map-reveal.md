@@ -11,14 +11,40 @@ key, `pending`). It plays once three things are true:
 
 - The hero has been chosen (the hero picker no longer covers the map).
 - The Map tab is in front.
-- The app knows where the player is.
+- The app knows where the player is, or where they want to start (below).
 
 Until then, the map shows only the street map: no painting and no Mist.
 
-If location isn't allowed yet, a card asks for it ("Where does your realm
-begin?"). It asks for foreground location only. The background permission is
-still asked when the player first taps the shoe. **Not now** ends the reveal
-for good. If the phone won't ask again, the card's button opens Settings.
+### Without location
+
+**The app asks for location in one place only: the shoe, when the player starts
+a walk.** Everything else works without it, so a new player can go straight to
+building.
+
+A new player whose position the app doesn't know gets a card on the map,
+"Where do you want to start?", with two answers. Neither is about location:
+
+- **Pick a place** opens the map with a flag in the middle ("Find your
+  neighborhood"). It starts at the city of the phone's time zone
+  (`mobile/src/lib/timeZonePlaces.ts`), since that's all the app knows. The
+  button says **Zoom in** until the view is close enough to be a neighborhood
+  (zoom 13), then **Start here**.
+- **Not now** goes on with the game: the map looks as usual, under the Mist, and
+  the first steps start. The card doesn't come back. A flag button on the map
+  opens the same picker, and the reveal waits (`later` in `map_reveal`) until
+  they pick a place or start their first walk with location on.
+
+The picked place (the phone's `start_place` key,
+`mobile/src/hooks/use-start-place.ts`, the pure part in
+`mobile/src/lib/startPlace.ts`) stands in for the player's position: the
+reveal plays there, the first mines and the first detours are looked for
+around it, and its streets are painted. A real position always wins over it.
+A player who has a castle and no location sees the map open there, and isn't
+asked.
+
+Only walking needs location, and with it everything a walk brings: land, the
+castle (it stands on walked land) and lairs near it. Tapping the shoe explains
+that and then asks. The reveal waits until those questions are answered.
 
 The reveal is kept as due until it ends, so closing the app halfway plays it
 again from the start. Players who had a Ruler before this shipped never see
@@ -33,7 +59,7 @@ it. The debug screen's **Play the map reveal again** makes it due again.
 | Starts at | Beat | On the map | Words |
 | --------- | ---- | ---------- | ----- |
 | 0 s | Streets | The plain street map, close in on the player (the hero marker) | This is your neighborhood. |
-| 2.6 s | Paint | The painted land washes in over 1.8 s; the camera tilts and turns | Here, it's a realm. |
+| 2.6 s | Paint | The painted land washes in over 1.8 s; the camera tilts and turns | Here, it's a kingdom. |
 | 6.4 s | Mist | The Mist closes in from 1.8 km out to the player over 2.8 s, with a thicker rolling front; the camera pulls back | But the Mist has swallowed it. |
 | 9.6 s | Mines | The "?" marks rise; the camera goes flat and frames the player and the marks | Something glints in the Mist. |
 
@@ -45,8 +71,8 @@ it. The debug screen's **Play the map reveal again** makes it due again.
   camera holds still meanwhile (`hold` in `use-follow-camera.ts`). Afterwards
   it follows the player again from the framed zoom.
 - If there's no mine near, the last beat says "Walk, and the Mist gives
-  way." While the mines are still being looked for, it says "Something stirs
-  in the Mist…".
+  way." While the mines are still being looked for, it says "Looking
+  into the Mist…".
 - With Reduce Motion on, the camera jumps instead of flying, and the Mist
   closes at once.
 

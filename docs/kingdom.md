@@ -230,12 +230,12 @@ Tier II should feel like the reward it is.
   `not_enough_units`.
 
 The app shows the tier a unit recruits at, by its Tier II name: the unit
-screen, its card on the Army tab and the building's "Trained here" row show
+screen, its card on the Army tab and the building's "Units" row show
 Tier II stats and art once it's open, with what Tier II adds (▲3) after Attack
 and Defense. The building level that opens a Tier II says so on the building's
-screen: "Pikemen become Shieldwardens, free", and their Attack / Defense
-2 / 6 → 3 / 9. When a Tier II opens, a card says so once ("Your Pikemen are
-now Shieldwardens!", `components/tier-up-card.tsx`, remembered in the
+screen: "Tier II opens: Shieldwardens", and their Attack / Defense
+2 / 6 → 3 / 9. When a Tier II opens, a card says so once ("Shieldwardens!
+Pikemen, now at Tier II", `components/tier-up-card.tsx`, remembered in the
 `tier2_shown` key of the phone's store). Names and gains are in
 `mobile/src/lib/troops.ts`.
 

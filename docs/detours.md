@@ -44,8 +44,9 @@ A player without such routes falls back, in this order, to:
 1. **Land:** the player's claimed cells, for a player whose walks are older
    than 28 days.
 1. **Position:** the phone's last known position, which the app sends when
-   location access is granted. A player who never walked gets offers around
-   where they are.
+   location access is granted, or else the place the player picked to start
+   from ([map-reveal.md](map-reveal.md#without-location)). A player who never
+   walked gets offers around where they are.
 
 If none of these is known, the day has no offers yet. The next call fills the
 day's empty slots once something is known.
@@ -202,7 +203,7 @@ what the batch collected.
 
 The app announces each opened chest once ("Chest opened!" with what was
 inside; the chest rattles, then bursts open, see [Celebrations](art.md#celebrations)),
-and each mine that comes onto the player's land ("Mine captured!", with its
+and each mine that comes onto the player's land ("New mine!", with its
 first yield and what it gives each day). `public.get_news()` lists both for the
 last 7 days; the app remembers which ones it has shown (`lib/newsApi.ts`,
 `hooks/use-news.ts`) and stays quiet about the week before its first call.

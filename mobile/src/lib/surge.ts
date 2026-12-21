@@ -87,29 +87,30 @@ function units(lost: Record<string, number>) {
 /** The headline and details of a resolved surge, for the Monday card. */
 export function surgeSummary(r: SurgeResult): { title: string; lines: string[] } {
   const n = r.numbers;
-  const versus = `Defense ${whole(n.defense)} against strength ${whole(n.strength)}${n.gentle ? ' (a gentle first surge)' : ''}.`;
+  const versus = `Your Defense was ${whole(n.defense)}, the Mist’s strength ${whole(n.strength)}.`;
+  const lost = Object.values(r.unitsLost).some((c) => c > 0) ? `You lost ${units(r.unitsLost)}.` : 'You lost no units.';
   switch (r.outcome) {
     case 'held': {
       const lines = [versus];
       if (r.reward) lines.push(`+${whole(r.reward.gold)} gold, +${whole(r.reward.tickets)} trade ticket, +${whole(r.reward.xp)} XP.`);
-      lines.push(`The garrison lost ${units(r.unitsLost)}.`);
-      return { title: 'Your walls held the Mist', lines };
+      lines.push(lost);
+      return { title: 'You held off the Mist', lines };
     }
     case 'broke_through': {
       const lines = [versus];
       lines.push(
         r.cellsLost > 0
-          ? `The Mist took ${whole(r.cellsLost)} cells of frontier (${Math.round(n.landLossShare * 1000) / 10}%). Home and roads are safe.`
-          : 'The Mist found no frontier to take. Home and roads are safe.',
+          ? `The Mist took ${Math.round(n.landLossShare * 1000) / 10}% of the land at your edges.`
+          : 'You lost no land.',
       );
-      lines.push(`The garrison lost ${units(r.unitsLost)}.`);
-      if (r.reward) lines.push(`You held half its strength: +${whole(r.reward.xp)} XP.`);
+      lines.push(lost);
+      if (r.reward) lines.push(`+${whole(r.reward.xp)} XP for holding half of it.`);
       return { title: 'The Mist broke through', lines };
     }
     case 'rested':
-      return { title: 'You rested; the Mist passed you by', lines: ['Nothing was lost or won.'] };
+      return { title: 'You rested, so the surge skipped you', lines: [] };
     case 'not_yet':
-      return { title: 'The Mist is gathering', lines: ['Your first surge comes next Sunday night, at half strength.'] };
+      return { title: 'No surge yet', lines: ['Your first surge comes next Sunday night, at half strength.'] };
   }
 }
 
