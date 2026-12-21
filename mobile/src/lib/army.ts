@@ -4,6 +4,7 @@
 // with the settings the server sends. The server fights the real battle.
 
 import type { ArmyRules, Camp, CampKind, LairPossibility, LairScenario, March } from './armyApi';
+import { cellSizeM } from './geo';
 import { troopName, type Troops, troopsTotal, unitOf, type TroopId } from './troops';
 
 export const CAMP_NAMES: Record<CampKind, string> = {
@@ -13,19 +14,19 @@ export const CAMP_NAMES: Record<CampKind, string> = {
 };
 
 export const CAMP_BLURBS: Record<CampKind, string> = {
-  raiders: 'A small lair close to home: a goblin and his brute. Easy pickings for a few Pikemen.',
-  warband: 'A Storm Shaman has gathered a warband in this lair to loot the realm. Bring Archers.',
-  stronghold: 'The Stone Elder’s own lair, deep in the Mist. Its spoils are worth a real army.',
+  raiders: 'A small lair. A few Pikemen are enough.',
+  warband: 'A bigger lair with more monsters. Bring Archers.',
+  stronghold: 'The toughest kind of lair, with the best loot.',
 };
 
-/** What a lair can hide, for the camp card and the battle report. */
-export const LAIR_SCENARIOS: Record<LairScenario, { name: string; line: string }> = {
-  ordinary: { name: 'Ordinary lair', line: 'The usual monsters, the usual spoils.' },
-  hoard: { name: 'Treasure hoard', line: 'A little better guarded, and piled high with loot.' },
-  sleeping: { name: 'Sleeping monsters', line: 'Half of them are snoring. Easy spoils.' },
-  empty: { name: 'Empty lair', line: 'Hardly anyone home, and nothing left to take.' },
-  warhost: { name: 'War host', line: 'An army gathers here: far stronger, with spoils to match.' },
-  trap: { name: 'Trap', line: 'It looks weak. Whoever goes in loses a big part of the army, Archers too.' },
+/** What a lair can hide: its `name` and `line` for the lair's card, and what the battle report says it `was`. */
+export const LAIR_SCENARIOS: Record<LairScenario, { name: string; line: string; was?: string }> = {
+  ordinary: { name: 'Ordinary lair', line: 'Nothing unusual about it.' },
+  hoard: { name: 'Treasure hoard', line: 'A little stronger, with a lot more loot.', was: 'It was a treasure hoard.' },
+  sleeping: { name: 'Sleeping monsters', line: 'Only half as strong, with the same loot.', was: 'The monsters were asleep.' },
+  empty: { name: 'Empty lair', line: 'Very weak, but there’s no loot.', was: 'It was almost empty.' },
+  warhost: { name: 'War host', line: 'Much stronger, with more loot.', was: 'It was a war host.' },
+  trap: { name: 'Trap', line: 'It looks weak, but you lose a big part of your army and get nothing.' },
 };
 
 /**
@@ -72,11 +73,11 @@ export function clearSightLevel(army: ArmyRules): number | null {
 export type MonsterId = 'goblin' | 'brute' | 'shaman' | 'elder';
 
 /** The monsters of the Mist's lairs (UI Assets/Camp - Lair monsters.png). */
-export const MONSTERS: Record<MonsterId, { name: string; line: string }> = {
-  goblin: { name: 'Goblin Trickster', line: 'Picks locks and pockets, and laughs the whole time.' },
-  brute: { name: 'Rhino Brute', line: 'Charges first and thinks never.' },
-  shaman: { name: 'Storm Shaman', line: 'Calls lightning down out of the Mist.' },
-  elder: { name: 'Stone Elder', line: 'The lairs’ old chief, with fists of living rock.' },
+export const MONSTERS: Record<MonsterId, string> = {
+  goblin: 'Goblin Trickster',
+  brute: 'Rhino Brute',
+  shaman: 'Storm Shaman',
+  elder: 'Stone Elder',
 };
 
 /** Who lives in each kind of camp: the bigger the camp, the more of them. */
@@ -90,7 +91,7 @@ const SPOT_PLACES: Record<string, string> = {
   place: 'by a landmark',
   park: 'in a park',
   square: 'on a square',
-  path: 'on a footway',
+  path: 'on a path',
 };
 
 const fmt = new Intl.NumberFormat('en-US');
@@ -225,12 +226,20 @@ export function marchJson(march: March | null, camps: Camp[], home: { lat: numbe
 
 const CELLS = 2 ** 21;
 
+/** The latitude of a row's upper edge, for zoom 21 cells. */
+const rowLat = (j: number) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * j) / CELLS))) * 180) / Math.PI;
+
+/** How much land zoom 21 cells cover, in square meters. */
+export function cellsM2(cells: number[]): number {
+  return cells.reduce((sum, cell) => sum + cellSizeM(rowLat((cell % CELLS) + 0.5)) ** 2, 0);
+}
+
 /** A zoom 21 cell (x × 2^21 + y) as a GeoJSON ring of [lng, lat]. */
 function cellRing(cell: number): [number, number][] {
   const x = Math.floor(cell / CELLS);
   const y = cell % CELLS;
   const lng = (i: number) => (i / CELLS) * 360 - 180;
-  const lat = (j: number) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * j) / CELLS))) * 180) / Math.PI;
+  const lat = rowLat;
   return [
     [lng(x), lat(y)],
     [lng(x + 1), lat(y)],

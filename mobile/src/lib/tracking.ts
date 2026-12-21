@@ -32,7 +32,7 @@ const TASK_OPTIONS: Location.LocationTaskOptions = {
   pausesUpdatesAutomatically: false,
   showsBackgroundLocationIndicator: true,
   foregroundService: {
-    notificationTitle: 'Clearing the Mist',
+    notificationTitle: 'Walk in progress',
     notificationBody: 'Sneakers & Swords is recording your walk.',
     notificationColor: '#208AEF',
     killServiceOnDestroy: false,

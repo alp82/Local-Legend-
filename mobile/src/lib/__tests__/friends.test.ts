@@ -56,7 +56,7 @@ describe('invite cards', () => {
   it('ask before becoming friends, and say what friends see', () => {
     const card = inviteDialog({ found: true, name: 'Ada', own: false, alreadyFriends: false }, accept);
     expect(card.title).toBe('Ada');
-    expect(card.body).toContain('Never your home');
+    expect(card.body).toContain('never see your home');
     expect(card.confirm?.run).toBe(accept);
   });
 
@@ -90,8 +90,8 @@ describe('friends on the map', () => {
 
   it('say what there is to see', () => {
     expect(kingdomLine(ada)).toBe('Ruler Lv 5 · Keep Lv 1 · 10 acres');
-    expect(kingdomLine(hidden)).toBe('Keeps their kingdom hidden');
+    expect(kingdomLine(hidden)).toBe('Their kingdom is hidden');
     expect(kingdomLine(landless)).toContain('no land yet');
-    expect(kingdomLine({ ...ada, kingdom: null })).toBe('Their kingdom shows by tomorrow');
+    expect(kingdomLine({ ...ada, kingdom: null })).toBe('Shows on your map by tomorrow');
   });
 });

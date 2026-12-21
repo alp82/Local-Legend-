@@ -77,7 +77,7 @@ function blockerText(b: Blocker) {
     case 'keep_level':
       return `Needs Keep level ${b.required}`;
     case 'daily_limit':
-      return `Next construction ${timeOf(b.nextBuildAt)}`;
+      return `You’ve used today’s builds. Next one ${timeOf(b.nextBuildAt)}.`;
     case 'not_enough':
       return `Missing ${formatResources(b.missing)}`;
   }
@@ -97,7 +97,7 @@ function buildOutcome(r: BuildResult) {
     case 'keep_level':
       return `${name} level ${r.level} needs Keep level ${r.required}.`;
     case 'daily_limit':
-      return `You've built today. Next construction ${timeOf(r.nextBuildAt)}.`;
+      return `You’ve used today’s builds. Next one ${timeOf(r.nextBuildAt)}.`;
     case 'not_enough':
       return `Missing ${formatResources(r.missing)}.`;
   }
@@ -108,7 +108,7 @@ function mistForecast(surge: Surge): { text: string; warn: boolean } {
   const next = surge.next;
   if (next.notYet) return { text: 'Mist: first surge next week', warn: false };
   if (surge.rest.on || next.rested) return { text: 'Mist: resting', warn: false };
-  return next.held ? { text: 'Mist: holding', warn: false } : { text: 'Mist: at risk', warn: true };
+  return next.held ? { text: 'Mist: you’re safe', warn: false } : { text: 'Mist: at risk', warn: true };
 }
 
 /**
@@ -141,7 +141,7 @@ function SurgeCard({
     <Frame onClose={onClose}>
       <Medallion tone="magic" kicker={`Season ${next.season}, week ${next.seasonWeek}`} icon={MIST_ICON} width={popupWidth(width)} />
       <NamePlate text="The Mist" color={PLATE.magic} />
-      <RuledLine>{`The next surge comes ${timeOf(next.dueAt)}`}</RuledLine>
+      <RuledLine>{`Next surge ${timeOf(next.dueAt)}`}</RuledLine>
       {summary && (
         <>
           <SectionTitle text="LAST SUNDAY" />
@@ -157,9 +157,9 @@ function SurgeCard({
       )}
       <SectionTitle text="THIS SUNDAY" />
       {next.notYet ? (
-        <StatusBox text="No surge yet. Your first one comes the Sunday after, at half strength." />
+        <StatusBox text="No surge this week. Your first one is next Sunday, at half strength." />
       ) : rest.on || next.rested ? (
-        <StatusBox good text="You’re resting: the surge will pass you by." />
+        <StatusBox good text="You’re resting, so the surge will skip you." />
       ) : (
         <Versus
           attack={fmt.format(Math.round(next.strength))}
@@ -169,7 +169,7 @@ function SurgeCard({
           defenseLabel="Your Defense"
           tone={next.held ? 'good' : 'bad'}>
           <Text style={[lairStyles.outcome, { color: next.held ? UI.good : UI.bad }]}>
-            {`${next.held ? '✓ Your defense would hold.' : 'The Mist would break through.'}${next.gentle ? ' A gentle first surge.' : ''}`}
+            {next.held ? '✓ You’d hold it off.' : 'The Mist would break through.'}
           </Text>
         </Versus>
       )}
@@ -180,7 +180,7 @@ function SurgeCard({
         onPress={() => onRest(!rest.on)}
         style={styles.rest}
       />
-      <Text style={lairStyles.tip}>{`While you rest, surges skip you. ${rest.left} of ${rest.perSeason} Rest days left this season.`}</Text>
+      <Text style={lairStyles.tip}>{`Going away? Surges skip you while you rest. ${rest.left} of ${rest.perSeason} rest days left this season.`}</Text>
     </Frame>
   );
 }
@@ -215,7 +215,7 @@ const COMBAT: Record<BuildingId, ImageSourcePropType> = {
 
 /** What a building will do that the game doesn't run yet. Everything else it does works now. */
 const COMING_NEXT: Partial<Record<BuildingId, string>> = {
-  stable: 'Coming later: bike rides that claim more land. It trains Knights now.',
+  stable: 'Coming later: bike rides that claim more land.',
 };
 
 const COMPASS_ICON = require('@/assets/ui/icon-compass.png');
@@ -247,7 +247,7 @@ function powerRows(building: BuildingId, level: number, powers: Powers | null, b
         title: 'Move your castle',
         icon: MAP_ICON,
         pills: [{ icon: SCREEN_ICONS.castle, text: 'Once a day' }],
-        note: 'Pick a spot in your realm. Detours and lairs gather around it.',
+        note: 'Detours and lairs appear around it.',
         onPress: act.castle,
       },
     ];
@@ -289,17 +289,17 @@ function powerRows(building: BuildingId, level: number, powers: Powers | null, b
       glyph: '🔥',
       pills: [{ icon: SCREEN_ICONS.shield, text: `${powers.beaconRadiusM} m around it` }],
       note: b.visitedThisWeek
-        ? 'Visited this week: its land is safe from this surge'
-        : `Walk within ${powers.beaconRadiusM} m of it this week to keep its land safe`,
+        ? 'Safe from this week’s surge'
+        : 'Walk near it this week to keep its land safe',
       ready: b.visitedThisWeek,
       onPress: () => act.beacon(b.id),
     }));
     const empty: CombatRow[] = Array.from({ length: Math.max(0, powers.beaconSlots - powers.beacons.length) }, (_, i) => ({
       key: `slot-${i}`,
-      title: 'Raise a beacon',
+      title: 'Place a beacon',
       glyph: '🕯️',
       pills: [],
-      note: 'On the map: ✦ Magic, then tap a place you walked near this week',
+      note: 'Pick a place you walked near this week',
       onPress: () => act.beacon(null),
     }));
     return [...placed, ...empty];
@@ -321,7 +321,7 @@ function combatStats(building: BuildingId, level: number, nextLvl: number | null
   const extra: CombatStat[] = [];
   if (building === 'stable') {
     const strip = (l: number) => `${rules.buildings.stable.levels[l - 1].effects.bikeStripM} m`;
-    extra.push({ label: 'Bike strip each side', now: level > 0 ? strip(level) : '—', next: preview ? strip(preview) : null });
+    extra.push({ label: 'Land from bike rides', now: level > 0 ? strip(level) : '—', next: preview ? strip(preview) : null });
   }
   if (building === 'mageGuild') {
     const spells = (l: number) => String(Object.values(rules.spells).filter((sp) => sp.mageGuildLevel <= l).length);
@@ -348,14 +348,14 @@ function combatStats(building: BuildingId, level: number, nextLvl: number | null
   }
   if (building === 'walls') {
     const def = (l: number) => (l > 0 ? fmt.format(rules.buildings.walls.levels[l - 1].effects.defense) : '0');
-    return [{ label: 'Surge defense', now: def(level), next: nextLvl ? def(nextLvl) : null }];
+    return [{ label: 'Defense', now: def(level), next: nextLvl ? def(nextLvl) : null }];
   }
   const pct = (v: number) => `+${Math.round(v * 100)}%`;
   if (building === 'keep') {
     const fx = (l: number) => rules.buildings.keep.levels[l - 1].effects;
     return [
-      { label: 'Gold tax a day', now: level > 0 ? fmt.format(fx(level).goldTaxPerDay) : '—', next: preview ? fmt.format(fx(preview).goldTaxPerDay) : null },
-      { label: 'Mine slots', now: level > 0 ? String(fx(level).mineSlots) : '—', next: preview ? String(fx(preview).mineSlots) : null },
+      { label: 'Gold a day', now: level > 0 ? fmt.format(fx(level).goldTaxPerDay) : '—', next: preview ? fmt.format(fx(preview).goldTaxPerDay) : null },
+      { label: 'Mines you can hold', now: level > 0 ? String(fx(level).mineSlots) : '—', next: preview ? String(fx(preview).mineSlots) : null },
     ];
   }
   if (building === 'treasury') {
@@ -372,44 +372,43 @@ function combatStats(building: BuildingId, level: number, nextLvl: number | null
   if (building === 'tavern') {
     const fx = (l: number) => rules.buildings.tavern.levels[l - 1].effects;
     return [
-      { label: 'Detour offers with gems', now: level > 0 ? `${Math.round(fx(level).gemOfferShare * 100)}%` : '—', next: preview ? `${Math.round(fx(preview).gemOfferShare * 100)}%` : null },
-      { label: 'Free rerolls a day', now: level > 0 ? String(fx(level).freeRerollsPerDay) : '—', next: preview ? String(fx(preview).freeRerollsPerDay) : null },
+      { label: 'Detours with gems', now: level > 0 ? `${Math.round(fx(level).gemOfferShare * 100)}%` : '—', next: preview ? `${Math.round(fx(preview).gemOfferShare * 100)}%` : null },
     ];
   }
   if (building === 'tradingPost') {
     const fx = (l: number) => rules.buildings.tradingPost.levels[l - 1].effects;
     return [
-      { label: 'Better trade rates', now: level > 0 ? pct(fx(level).rateImprovement) : '—', next: preview ? pct(fx(preview).rateImprovement) : null },
-      { label: 'Free trade tickets a week', now: level > 0 ? String(fx(level).freeTicketsPerWeek) : '—', next: preview ? String(fx(preview).freeTicketsPerWeek) : null },
+      { label: 'Better prices', now: level > 0 ? pct(fx(level).rateImprovement) : '—', next: preview ? pct(fx(preview).rateImprovement) : null },
+      { label: 'Trade tickets a week', now: level > 0 ? String(fx(level).freeTicketsPerWeek) : '—', next: preview ? String(fx(preview).freeTicketsPerWeek) : null },
     ];
   }
   if (building === 'cartographersGuild') {
     const fx = (l: number) => rules.buildings.cartographersGuild.levels[l - 1].effects;
     return [
-      { label: 'Walking strip', now: level > 0 ? `${fx(level).walkingStripM} m` : '—', next: preview ? `${fx(preview).walkingStripM} m` : null },
-      { label: 'New-ground gold', now: level > 0 ? pct(fx(level).newGroundGoldBonus) : '—', next: preview ? pct(fx(preview).newGroundGoldBonus) : null },
+      { label: 'Land on each side', now: level > 0 ? `${fx(level).walkingStripM} m` : '—', next: preview ? `${fx(preview).walkingStripM} m` : null },
+      { label: 'Gold on new land', now: level > 0 ? pct(fx(level).newGroundGoldBonus) : '—', next: preview ? pct(fx(preview).newGroundGoldBonus) : null },
     ];
   }
   if (building === 'orderOfTheDawn') {
     const fx = (l: number) => rules.buildings.orderOfTheDawn.levels[l - 1].effects;
     return [
       { label: 'Beacons', now: level > 0 ? String(fx(level).beacons) : '—', next: preview ? String(fx(preview).beacons) : null },
-      { label: 'Beacon radius', now: level > 0 ? `${fx(level).beaconRadiusM} m` : '—', next: preview ? `${fx(preview).beaconRadiusM} m` : null },
+      { label: 'Safe land around each', now: level > 0 ? `${fx(level).beaconRadiusM} m` : '—', next: preview ? `${fx(preview).beaconRadiusM} m` : null },
     ];
   }
   if (building === 'grailWonder') {
     const built = level > 0;
     return [
       { label: 'Gold a day', now: built ? '+3,000' : '—', next: preview ? '+3,000' : null },
-      { label: 'Walking harvest', now: built ? '+25%' : '—', next: preview ? '+25%' : null },
-      { label: 'Frontier lost to surges', now: built ? 'Never' : '—', next: preview ? 'Never' : null },
+      { label: 'Earned from walks', now: built ? '+25%' : '—', next: preview ? '+25%' : null },
+      { label: 'Land lost to surges', now: built ? 'None' : '—', next: preview ? 'None' : null },
     ];
   }
   if (building === 'watchtower') {
     const fx = (l: number) => rules.buildings.watchtower.levels[l - 1].effects;
     return [
-      { label: 'Detour offers a day', now: level > 0 ? String(fx(level).offersPerDay) : '—', next: preview ? String(fx(preview).offersPerDay) : null },
-      { label: 'Surge defense', now: level > 0 ? pct(fx(level).defenseBonus) : '—', next: preview ? pct(fx(preview).defenseBonus) : null },
+      { label: 'Detours a day', now: level > 0 ? String(fx(level).offersPerDay) : '—', next: preview ? String(fx(preview).offersPerDay) : null },
+      { label: 'Defense', now: level > 0 ? pct(fx(level).defenseBonus) : '—', next: preview ? pct(fx(preview).defenseBonus) : null },
     ];
   }
   return [];
@@ -428,13 +427,13 @@ function scoutRows(scouts: Scouts, onSend: () => void, onReport: (m: ScoutMissio
         { icon: SCREEN_ICONS.castle, text: `${home} of ${scouts.total} home` },
         resourcePill({ gold: scouts.costGold }, `${fmt.format(scouts.costGold)} gold`),
       ],
-      note: `${(scouts.rangeM / 1000).toFixed(1)} km out and back · ${scouts.tripMinutes} min`,
+      note: `Back in ${scouts.tripMinutes} min`,
       ready: home > 0,
       onPress: onSend,
     },
     ...scouts.missions.map((m) => ({
       key: `out-${m.id}`,
-      title: `Scout heading ${DIRECTION_NAMES[m.direction]}`,
+      title: `Scout going ${DIRECTION_NAMES[m.direction]}`,
       icon: STEPS_ICON,
       pills: [],
       note: `Back at ${time(m.returnAt)}`,
@@ -469,7 +468,7 @@ function unitRows(building: BuildingId, kingdom: KingdomState['kingdom'], rulerL
         { icon: SCREEN_ICONS.shield, text: `Defense ${stats.defense}${gain ? ` ▲${gain.defense}` : ''}` },
       ],
       note: `${garrisonOf(id, kingdom)} owned · ${
-        status.kind === 'ready' ? `${available} ready to recruit` : `${status.building} level ${status.level} needed`
+        status.kind === 'ready' ? `recruit up to ${available}` : `needs ${status.building} level ${status.level}`
       }`,
       ready: status.kind === 'ready',
       onPress: () => onOpen(id),
@@ -524,9 +523,9 @@ function KingdomBuildingCard({
 
   let hint: string | null = null;
   if (spot.kind === 'locked') {
-    hint = `Unlocks at Ruler level ${spot.required}. You’re level ${state.rulerLevel}: walk, take detours and build to level up.`;
+    hint = `Unlocks at Ruler level ${spot.required}. You’re level ${state.rulerLevel}. Walk, open chests and build to level up.`;
   } else if (next?.blocker) hint = blockerText(next.blocker);
-  else if (!next) hint = 'At its top level.';
+  else if (!next) hint = 'Top level reached.';
   const later = COMING_NEXT[building];
   if (later) hint = hint ? `${hint}\n${later}` : later;
 
@@ -564,7 +563,7 @@ function KingdomBuildingCard({
                   { icon: SCREEN_ICONS.swords, text: `Mist ${Math.round(surge.strength)}` },
                   { icon: SCREEN_ICONS.shield, text: `You ${Math.round(surge.defense)}` },
                 ],
-            note: surge.notYet ? 'Tap for the forecast and Rest' : surge.held ? 'Your defense would hold' : 'The Mist would break through',
+            note: surge.notYet ? 'Tap to see more' : surge.held ? 'You’d hold it off' : 'The Mist would break through',
             ready: !surge.notYet && surge.held,
             onPress: () => setMistOpen(true),
           },
@@ -582,7 +581,7 @@ function KingdomBuildingCard({
         : building === 'mageGuild' && level > 0
           ? 'UNITS AND SPELLS'
           : unitsTrainedAt(building).length > 0
-            ? 'TRAINED HERE'
+            ? 'UNITS'
             : building === 'watchtower' && level > 0
               ? 'SCOUTS'
               : undefined;
@@ -600,7 +599,7 @@ function KingdomBuildingCard({
       xp={xp}
       action={action}
       hint={hint}
-      costNote={spot.kind === 'locked' ? 'You’ll see its price once it unlocks' : undefined}
+      costNote={spot.kind === 'locked' ? 'Locked' : undefined}
       description={blurb}
       rowsTitle={rowsTitle}
       rows={rows}
@@ -682,7 +681,7 @@ export default function KingdomScreen() {
     setNotice(null);
     try {
       const r = await setRest(on);
-      if (!r.ok) setNotice('You have no Rest days left this season.');
+      if (!r.ok) setNotice('You have no rest days left this season.');
       reload();
     } catch (e) {
       setNotice(errorText(e));
@@ -714,10 +713,10 @@ export default function KingdomScreen() {
       const r = await sendScout(direction);
       reload();
       if (r.ok) return null;
-      if (r.reason === 'no_scouts') return 'Every scout is out.';
-      if (r.reason === 'scouted') return `A scout went that way this week. It opens again ${new Date(r.until).toLocaleDateString('en-US', { weekday: 'long' })}.`;
+      if (r.reason === 'no_scouts') return 'All your scouts are out.';
+      if (r.reason === 'scouted') return `You’ve scouted that way this week. It opens again ${new Date(r.until).toLocaleDateString('en-US', { weekday: 'long' })}.`;
       if (r.reason === 'not_enough') return `Missing ${formatResources(r.missing)}.`;
-      if (r.reason === 'no_home') return 'Claim some land on foot first.';
+      if (r.reason === 'no_home') return 'Go for a walk to claim land first.';
       return 'Build a Watchtower first.';
     } catch (e) {
       return errorText(e);
@@ -764,9 +763,9 @@ export default function KingdomScreen() {
       const card = spellDialog(spell, p, state.resources);
       if (card.note) setDialog(card);
       else if (spell === 'scry' || spell === 'ward') {
-        setDialog({ ...card, note: 'You cast it on a spot on the map.', confirm: { label: 'Aim on the map', run: () => toMap(spell) } });
+        setDialog({ ...card, confirm: { label: 'Choose on the map', run: () => toMap(spell) } });
       } else if (spell === 'lure') {
-        setDialog({ ...card, note: 'You cast it on a detour on the map.', confirm: { label: 'Pick a detour', run: () => toMap('detours') } });
+        setDialog({ ...card, confirm: { label: 'Choose a detour', run: () => toMap('detours') } });
       } else {
         setDialog({
           ...card,
@@ -785,13 +784,13 @@ export default function KingdomScreen() {
     },
     beacon(id) {
       if (id === null) {
-        setDialog({ ...raiseBeaconDialog(), confirm: { label: 'Pick a spot', run: () => toMap('beacon') } });
+        setDialog({ ...raiseBeaconDialog(), confirm: { label: 'Choose on the map', run: () => toMap('beacon') } });
         return;
       }
       setDialog({
         ...removeBeaconDialog(),
         confirm: {
-          label: 'Put it out',
+          label: 'Remove',
           danger: true,
           run: async () => {
             const r = await removeBeacon(id);
@@ -840,14 +839,14 @@ export default function KingdomScreen() {
         onLayout={(e) => setTopHeight(e.nativeEvent.layout.height)}>
         <GameHud economy={state} />
         <View style={styles.pills} pointerEvents="box-none">
-          <Chip icon={HAMMER_ICON} text={ready ?? `Next construction ${timeOf(k.nextBuildAt)}`} />
+          <Chip icon={HAMMER_ICON} text={ready ?? `Next build ${timeOf(k.nextBuildAt)}`} />
           <Chip
             icon={MIST_ICON}
             text={`${mist.text} ›`}
             tone={mist.warn ? 'bad' : 'magic'}
             onPress={() => setOpen('mist')}
             accessibilityLabel={mist.text}
-            accessibilityHint="Opens this week's Mist surge"
+            accessibilityHint="Shows this week’s surge"
           />
         </View>
       </SafeAreaView>

@@ -36,7 +36,6 @@ export function TierUpCard({ unit, kingdom, onClose }: { unit: UnitId; kingdom: 
   const cardW = Math.min(width - 28, 400);
   const portraitW = Math.min(cardW * 0.52, 190);
   const u = rules.units[unit];
-  const building = rules.buildings[u.building].name;
   const name = TIER2_NAMES[unit];
   const owned = garrisonOf(unit, kingdom);
 
@@ -135,19 +134,19 @@ export function TierUpCard({ unit, kingdom, onClose }: { unit: UnitId; kingdom: 
 
           <NamePlate text={`${name.many}!`} color={PLATE.proud} />
           <Animated.View style={rise}>
-            <RuledLine>{`Your ${unitPlural(unit)}, at Tier II`}</RuledLine>
+            <RuledLine>{`${unitPlural(unit)}, now at Tier II`}</RuledLine>
             <View style={styles.stats} accessible accessibilityLabel={`Attack ${u.attack} to ${u.tier2.attack}, Defense ${u.defense} to ${u.tier2.defense}`}>
               <StatJump icon={ART.swords} label="Attack" from={u.attack} to={u.tier2.attack} />
               <StatJump icon={ART.shield} label="Defense" from={u.defense} to={u.tier2.defense} />
             </View>
             <Text style={lairStyles.blurb}>
               {owned > 0
-                ? `The ${building} made it so. All ${fmt.format(owned)} of them trained up for free, and new recruits arrive as ${name.many}.`
-                : `The ${building} made it so. New recruits arrive as ${name.many}, at ${fmt.format(u.tier2.cost.gold)} gold each.`}
+                ? `All ${fmt.format(owned)} of yours are upgraded for free, and you recruit ${name.many} from now on.`
+                : `You recruit ${name.many} from now on, for ${fmt.format(u.tier2.cost.gold)} gold each.`}
             </Text>
           </Animated.View>
 
-          <MainButton label="Splendid" onPress={onClose} />
+          <MainButton label="OK" onPress={onClose} />
           <CardFrame />
         </Animated.View>
       </View>

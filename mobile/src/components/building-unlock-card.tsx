@@ -67,7 +67,7 @@ export function BuildingUnlockCard({
         </Animated.View>
       </View>
       <NamePlate text={name} color={PLATE.info} />
-      <RuledLine>Your new building stands!</RuledLine>
+      <RuledLine>Built!</RuledLine>
       <SectionTitle text="NOW YOU CAN" />
       <View style={styles.lines}>
         {unlock.lines.map((line) => (
@@ -83,7 +83,7 @@ export function BuildingUnlockCard({
           <QuietButton label="Later" onPress={onClose} />
         </>
       ) : (
-        <MainButton label="Splendid" onPress={onClose} />
+        <MainButton label="OK" onPress={onClose} />
       )}
     </PopupCard>
   );

@@ -6,12 +6,17 @@
 // Follow and the last camera view are saved, so the map opens the way it was left. While `hold`
 // is on (the map reveal moves the camera, docs/map-reveal.md) the player's position is kept but
 // the camera isn't moved; following picks up from wherever the camera was left.
+//
+// Without location the map opens at `away` (the castle, or the place the player picked to start),
+// and until there's one, on the part of the world their time zone is in.
 import type { CameraRef, InitialViewState, ViewStateChangeEvent } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react';
 
 import { getKv, setKv } from '@/lib/db';
+import { deviceTimeZone } from '@/lib/economyApi';
 import { watchLiveLocation } from '@/lib/liveLocation';
+import { type LngLat, ROUGH_ZOOM, roughPlace } from '@/lib/startPlace';
 
 const FOLLOW_KEY = 'map_follow';
 const VIEW_KEY = 'map_view';
@@ -28,21 +33,27 @@ const EASE_MS = 600;
 const FLY_MS = 1400;
 const PLACE_ZOOM = 16.5;
 
-type LngLat = [number, number];
-
 function readSavedView(): { center: LngLat; zoom: number } | null {
   try {
     const v = JSON.parse(getKv(VIEW_KEY) ?? 'null');
-    return Array.isArray(v?.center) && typeof v.zoom === 'number' ? v : null;
+    if (!Array.isArray(v?.center) || typeof v.zoom !== 'number') return null;
+    // Saved before there was anywhere to open the map (0°, 0°, out at sea): not a view.
+    return Math.abs(v.center[0]) < 0.01 && Math.abs(v.center[1]) < 0.01 ? null : v;
   } catch {
     return null;
   }
 }
 
-export function useFollowCamera(cameraRef: RefObject<CameraRef | null>, canShowLocation: boolean, hold = false) {
+export function useFollowCamera(cameraRef: RefObject<CameraRef | null>, canShowLocation: boolean, hold: boolean, away: LngLat | null) {
   const [follow, setFollowState] = useState(() => getKv(FOLLOW_KEY) !== '0');
-  const [initialViewState] = useState<InitialViewState>(() => readSavedView() ?? { zoom: DEFAULT_ZOOM });
-  const hasSavedView = useRef('center' in initialViewState);
+  const [opening] = useState<{ view: InitialViewState; placed: boolean }>(() => {
+    const saved = readSavedView();
+    if (saved) return { view: saved, placed: true };
+    if (away) return { view: { center: away, zoom: DEFAULT_ZOOM }, placed: true };
+    return { view: { center: roughPlace(deviceTimeZone(), new Date().getTimezoneOffset()), zoom: ROUGH_ZOOM }, placed: false };
+  });
+  /** The map shows somewhere that means something to the player, not just their part of the world. */
+  const placed = useRef(opening.placed);
   const me = useRef<LngLat | null>(null);
   const gesture = useRef(false);
   const held = useRef(hold);
@@ -57,20 +68,20 @@ export function useFollowCamera(cameraRef: RefObject<CameraRef | null>, canShowL
 
   useEffect(() => {
     // Not following and a saved view exists: leave the map where it was.
-    if (!canShowLocation || (!follow && hasSavedView.current)) return;
+    if (!canShowLocation || (!follow && placed.current)) return;
     let cancelled = false;
     let stop: (() => void) | null = null;
     const move = (p: LngLat) => {
       me.current = p;
       if (held.current) {
         // the camera has a view now: don't jump to the first-launch zoom afterwards
-        hasSavedView.current = true;
+        placed.current = true;
         return;
       }
       if (cancelled || gesture.current) return;
-      if (!hasSavedView.current) {
-        // First launch: the camera has no center yet (0°, 0°), so jump instead of easing.
-        hasSavedView.current = true;
+      if (!placed.current) {
+        // First launch: the camera is far out, so jump instead of easing.
+        placed.current = true;
         cameraRef.current?.jumpTo({ center: p, zoom: DEFAULT_ZOOM });
       } else {
         cameraRef.current?.easeTo({ center: p, duration: EASE_MS });
@@ -88,13 +99,24 @@ export function useFollowCamera(cameraRef: RefObject<CameraRef | null>, canShowL
     };
   }, [canShowLocation, follow, cameraRef]);
 
+  // No location to follow, and no view kept: open on the player's own place.
+  const awayKey = away ? away.join(',') : '';
+  const openAway = useEffectEvent(() => {
+    if (canShowLocation || placed.current || !away) return;
+    placed.current = true;
+    if (!held.current) cameraRef.current?.jumpTo({ center: away, zoom: DEFAULT_ZOOM });
+  });
+  useEffect(() => {
+    openAway();
+  }, [awayKey, canShowLocation]);
+
   const onRegionWillChange = (e: { nativeEvent: ViewStateChangeEvent }) => {
     if (e.nativeEvent.userInteraction) gesture.current = true;
   };
 
   const onRegionDidChange = (e: { nativeEvent: ViewStateChangeEvent }) => {
     const { center, zoom, bounds, userInteraction } = e.nativeEvent;
-    setKv(VIEW_KEY, JSON.stringify({ center, zoom }));
+    if (placed.current) setKv(VIEW_KEY, JSON.stringify({ center, zoom }));
     if (!userInteraction) return;
     gesture.current = false;
     if (!follow || !me.current) return;
@@ -111,9 +133,10 @@ export function useFollowCamera(cameraRef: RefObject<CameraRef | null>, canShowL
     /** Stops following and flies to a place, such as the castle. */
     flyTo: (center: LngLat) => {
       setFollow(false);
+      placed.current = true;
       cameraRef.current?.flyTo({ center, zoom: PLACE_ZOOM, duration: FLY_MS });
     },
-    initialViewState,
+    initialViewState: opening.view,
     onRegionWillChange,
     onRegionDidChange,
   };

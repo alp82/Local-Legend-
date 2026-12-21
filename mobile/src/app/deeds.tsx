@@ -16,6 +16,7 @@ import { BackButton, Button, Card, ErrorNote, Pill, TEXT, Title } from '@/compon
 import { useDeeds } from '@/hooks/use-deeds';
 import {
   categoryName,
+  deedAbout,
   deedCounts,
   type DeedView,
   deedViews,
@@ -46,7 +47,7 @@ export default function DeedsScreen() {
     tap();
     const r = await claim(v.deed.id, v.claimable.tier);
     if (r?.ok) setWon(r);
-    else if (r) setNotice(`${v.deed.name}: not yet. ${progressText(v.deed.counts, r.progress, r.target)}.`);
+    else if (r) setNotice(`${v.deed.name} isn’t done yet: ${progressText(v.deed.counts, r.progress, r.target)}.`);
   }
 
   return (
@@ -56,12 +57,12 @@ export default function DeedsScreen() {
           Deeds
         </Title>
         <Text style={[TEXT.muted, styles.center, styles.intro]}>
-          Long goals in bronze, silver and gold. Your past walks and battles count. Each tier pays once, when you claim it.
+          Long-term goals with a bronze, silver and gold reward. Everything you’ve done so far counts.
         </Text>
         {counts && (
           <View style={styles.summary}>
             <Pill>{`${counts.claimed} of ${counts.total} earned`}</Pill>
-            {counts.ready > 0 && <Pill tone="gold">{`${counts.ready} ready to claim`}</Pill>}
+            {counts.ready > 0 && <Pill tone="gold">{`${counts.ready} ready to collect`}</Pill>}
           </View>
         )}
         {(notice ?? error) && <ErrorNote>{notice ?? error}</ErrorNote>}
@@ -106,7 +107,7 @@ function DeedCard({ view: v, busy, disabled, onClaim }: { view: DeedView; busy: 
       <Title size={17} style={styles.name}>
         {d.name}
       </Title>
-      <Text style={styles.description}>{d.description}</Text>
+      <Text style={styles.description}>{deedAbout(d)}</Text>
 
       <View style={styles.cardBottom}>
         {v.next ? (
@@ -124,10 +125,10 @@ function DeedCard({ view: v, busy, disabled, onClaim }: { view: DeedView; busy: 
           <>
             <Text style={styles.reward}>{rewardText(v.claimable)}</Text>
             <Button
-              label={busy ? 'Claiming…' : `Claim ${TIER_NAMES[v.claimable.tier]}`}
+              label={busy ? 'Collecting…' : 'Collect'}
               onPress={onClaim}
               disabled={disabled}
-              accessibilityHint={`${d.name}: ${rewardText(v.claimable)}`}
+              accessibilityHint={`${d.name}, ${TIER_NAMES[v.claimable.tier].toLowerCase()}: ${rewardText(v.claimable)}`}
             />
           </>
         ) : v.next ? (

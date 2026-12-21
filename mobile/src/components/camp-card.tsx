@@ -55,11 +55,11 @@ const GREEN = UI.good;
 const fmt = new Intl.NumberFormat('en-US');
 
 const FAILURES: Record<string, string> = {
-  no_camp: 'This lair is gone: lairs change every day.',
-  camp_defeated: 'This lair is already cleared.',
-  army_away: 'Your army is out. Send it again when it’s home.',
-  no_units: 'Choose some units to send.',
-  not_enough_units: 'Some of those units aren’t in the garrison any more.',
+  no_camp: 'This lair is gone. New ones appear every day.',
+  camp_defeated: 'You’ve already cleared this lair.',
+  army_away: 'Your army is out. Try again when it’s home.',
+  no_units: 'Choose the units to send.',
+  not_enough_units: 'Some of these units aren’t home any more.',
 };
 
 export function CampCard({
@@ -106,11 +106,11 @@ export function CampCard({
   const atCap = army.rules.renownMax !== undefined && tierRenown >= army.rules.renownMax;
 
   let status: string | null = null;
-  if (camp.defeated && trapped) status = 'The trap is sprung. A new lair appears tomorrow.';
-  else if (camp.defeated) status = atCap ? '✓ Defeated. A new lair appears tomorrow.' : '✓ Defeated. Your renown grows: tomorrow’s lair is stronger, and richer.';
+  if (camp.defeated && trapped) status = 'It was a trap. A new lair appears tomorrow.';
+  else if (camp.defeated) status = atCap ? '✓ Cleared. A new lair appears tomorrow.' : '✓ Cleared. Tomorrow’s lair is stronger and has more loot.';
   else if (camp.targeted) status = 'Your army is on its way to this lair.';
-  else if (out) status = 'Your army is out. Send it here when it’s home.';
-  else if (available.length === 0) status = 'Your garrison is empty. Recruit units first.';
+  else if (out) status = 'Your army is out. You can send it here when it’s home.';
+  else if (available.length === 0) status = 'You have no units at home. Recruit some first.';
 
   return (
     <PopupCard onClose={onClose}>
@@ -126,15 +126,15 @@ export function CampCard({
       <RuledLine>{`${campPlace(camp).replace(/^./, (c) => c.toUpperCase())} · ${(camp.distanceM / 1000).toFixed(1)} km from home`}</RuledLine>
       <Text style={lairStyles.blurb}>{CAMP_BLURBS[camp.kind]}</Text>
 
-      <SectionTitle text={camp.defeated && !trapped ? 'DRIVEN OUT' : 'WHO LIVES HERE'} />
+      <SectionTitle text={camp.defeated && !trapped ? 'CLEARED' : 'MONSTERS'} />
       <View style={styles.monsters}>
         {CAMP_MONSTERS[camp.kind].map((m) => (
-          <View key={m} style={styles.monster} accessible accessibilityLabel={`${MONSTERS[m].name}: ${MONSTERS[m].line}`}>
+          <View key={m} style={styles.monster} accessible accessibilityLabel={MONSTERS[m]}>
             <View style={styles.monsterRing}>
               <Image source={MONSTER_ART[m]} style={[styles.monsterFace, camp.defeated && !trapped && styles.monsterGone]} />
             </View>
             <Text style={styles.monsterName} numberOfLines={2}>
-              {MONSTERS[m].name}
+              {MONSTERS[m]}
             </Text>
           </View>
         ))}
@@ -142,7 +142,7 @@ export function CampCard({
 
       {known && (
         <View style={[styles.verdict, known.scenario === 'trap' && styles.verdictTrap]}>
-          <Text style={TEXT.label}>{camp.scenario ? 'IT WAS' : 'YOUR WATCHTOWER SEES'}</Text>
+          <Text style={TEXT.label}>{camp.scenario ? 'IT WAS' : 'INSIDE'}</Text>
           <Text style={styles.verdictName}>{LAIR_SCENARIOS[known.scenario].name}</Text>
           <Text style={styles.verdictLine}>{LAIR_SCENARIOS[known.scenario].line}</Text>
         </View>
@@ -154,14 +154,14 @@ export function CampCard({
         <Text style={styles.defenseValue}>{defense}</Text>
       </View>
       {renown > 0 && (
-        <Text style={styles.renown}>{`Renown ${renown}: ${renownShare}% stronger and richer, for the lairs you’ve beaten.`}</Text>
+        <Text style={styles.renown}>{`${renownShare}% stronger, with ${renownShare}% more loot, because you keep winning`}</Text>
       )}
 
       {/* What an unseen lair could hide stays under the hood: it shapes the Defense range and the odds, not a list. */}
       {known && (
         <>
-          <SectionTitle text={camp.defeated && !trapped ? 'YOU TOOK' : 'SPOILS'} />
-          {Object.values(known.loot).some((n) => n > 0) ? <LootTiles loot={known.loot} /> : <Text style={styles.nothing}>Nothing to take.</Text>}
+          <SectionTitle text={camp.defeated && !trapped ? 'YOU GOT' : 'LOOT'} />
+          {Object.values(known.loot).some((n) => n > 0) ? <LootTiles loot={known.loot} /> : <Text style={styles.nothing}>No loot</Text>}
         </>
       )}
 
@@ -186,18 +186,18 @@ export function CampCard({
             )}
           </Versus>
           <Text style={lairStyles.tip}>
-            {`Walk within ${army.rules.leadRadiusM} m of the lair while they march there to lead the charge: +${Math.round(army.rules.leadBonus * 100)}% Attack. Units out on a march don’t defend in Sunday’s surge.`}
+            {`Lead the charge: be within ${army.rules.leadRadiusM} m of the lair while your army is on its way for +${Math.round(army.rules.leadBonus * 100)}% Attack. Units you send can’t defend until they’re back.`}
           </Text>
 
           <MainButton
-            label={minutes === null ? 'March out' : `March out · ${minutes} min each way`}
+            label={minutes === null ? 'Send army' : `Send army · ${minutes} min each way`}
             disabled={!canSend}
             onPress={async () => {
               tap();
               const r = await onSend(units);
               if (!r) return;
               if (r.ok) onClose();
-              else setMessage(FAILURES[r.reason] ?? 'The army couldn’t march.');
+              else setMessage(FAILURES[r.reason] ?? 'Something went wrong. Try again.');
             }}
           />
           {message && <Text style={lairStyles.message}>{message}</Text>}
@@ -207,24 +207,24 @@ export function CampCard({
   );
 }
 
-/** What one battle would bring: "Victory. About 3 Pikemen would fall." */
+/** What one battle would bring: "You’d win and lose about 3 Pikemen." */
 function outcomeText(o: LairPreview, led: LairPreview): string {
-  if (o.trap) return `It’s a trap: about ${unitsText(o.lost)} would fall, for nothing.`;
-  if (o.won) return unitCount(o.lost) === 0 ? 'Victory, without losses.' : `Victory. About ${unitsText(o.lost)} would fall.`;
-  if (led.won) return 'Not quite enough: lead the charge and it’s a victory.';
-  return unitCount(o.lost) === 0 ? 'Defeat, for no loot. Archers come home safe.' : `Defeat. About ${unitsText(o.lost)} would fall, for no loot.`;
+  if (o.trap) return `It’s a trap. You’d lose about ${unitsText(o.lost)} and get nothing.`;
+  if (o.won) return unitCount(o.lost) === 0 ? 'You’d win and lose no one.' : `You’d win and lose about ${unitsText(o.lost)}.`;
+  if (led.won) return 'Not enough, unless you lead the charge.';
+  return unitCount(o.lost) === 0 ? 'Not enough. You’d get no loot.' : `Not enough. You’d lose about ${unitsText(o.lost)}.`;
 }
 
-/** The odds while the lair could hide several things, without naming them: "Good odds of victory. If it's a trap, ..." */
+/** The odds while the lair could hide several things, without naming them: "You’d probably win. If it’s a trap, ..." */
 function outlookText(outlook: LairPreview[], led: LairPreview[]): string {
   const share = (o: LairPreview[]) => o.filter((x) => x.won).length / o.length;
   const odds = share(outlook);
   const parts = [
-    odds === 1 ? 'Victory, whatever waits inside.' : odds >= 0.5 ? 'Good odds of victory.' : odds > 0 ? 'Risky: it could go either way.' : 'Poor odds: the lair is likely too strong.',
+    odds === 1 ? 'You’d win.' : odds >= 0.5 ? 'You’d probably win.' : odds > 0 ? 'It’s risky.' : 'You’d probably lose.',
   ];
   const trap = outlook.find((o) => o.trap);
-  if (share(led) > odds) parts.push('Leading the charge improves your odds.');
-  if (trap && unitCount(trap.lost) > 0) parts.push(`If it’s a trap, about ${unitsText(trap.lost)} would fall.`);
+  if (share(led) > odds) parts.push('Leading the charge would help.');
+  if (trap && unitCount(trap.lost) > 0) parts.push(`If it’s a trap, you’d lose about ${unitsText(trap.lost)}.`);
   return parts.join(' ');
 }
 

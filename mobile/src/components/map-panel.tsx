@@ -40,7 +40,7 @@ export function MapPanel({
       {actions.length > 0 && (
         <View style={styles.actions}>
           {actions.map((a) => (
-            <Button key={a.label} label={a.label} kind={a.kind} onPress={a.onPress} style={a.kind === 'secondary' ? styles.flex : styles.main} />
+            <Button key={a.label} label={a.label} kind={a.kind} onPress={a.onPress} style={styles.action} />
           ))}
         </View>
       )}
@@ -50,8 +50,8 @@ export function MapPanel({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  // Wider than the way out beside it, so its words fit.
-  main: { flex: 1.5 },
+  // As wide as its words need, sharing the space left over.
+  action: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto' },
   panel: { gap: 10 },
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   line: { color: UI.goldText, fontSize: 14, fontWeight: '700', marginTop: 2 },

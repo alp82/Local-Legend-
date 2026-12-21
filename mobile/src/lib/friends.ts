@@ -20,7 +20,7 @@ export function friendColor(friend: Pick<Friend, 'color'>): string {
 }
 
 export function friendName(friend: { name: string | null }): string {
-  return friend.name ?? 'A nameless Ruler';
+  return friend.name ?? 'A new Ruler';
 }
 
 /** Invite codes: 8 characters without 0/O and 1/I/L (private.invite_alphabet). */
@@ -60,20 +60,20 @@ export function inviteMessage(code: string, server: string | undefined): string 
 }
 
 /** What a friend sees, said before anyone agrees to it. */
-export const WHAT_FRIENDS_SEE = 'the rough outline of your land, your hero and your levels, updated once a day. Never your home, your walks or where you are';
+export const WHAT_FRIENDS_SEE = 'the rough outline of your land, your hero and your levels, updated once a day. They never see your home, your walks or where you are';
 
 /** The card a friend's code opens. `accept` makes them friends and returns the card to show next. */
 export function inviteDialog(invite: InvitePeek, accept: () => Promise<Dialog>): Dialog {
   if (!invite.found) return refusedInvite('unknown_code');
   if (invite.own) return refusedInvite('own_code');
   const name = friendName(invite);
-  if (invite.alreadyFriends) return { tone: 'gold', kicker: 'Friends', glyph: '🤝', title: name, body: 'You’re already friends. Look for their castle on the map.' };
+  if (invite.alreadyFriends) return { tone: 'gold', kicker: 'Friends', glyph: '🤝', title: name, body: 'You’re already friends. Their castle is on your map.' };
   return {
     tone: 'gold',
     kicker: 'Friends',
     glyph: '🤝',
     title: name,
-    body: `Become friends? You’ll see each other’s kingdoms on the map: ${WHAT_FRIENDS_SEE}.`,
+    body: `Become friends? You’ll see each other’s kingdoms on the map. Friends see ${WHAT_FRIENDS_SEE}.`,
     confirm: { label: 'Become friends', run: accept },
   };
 }
@@ -83,13 +83,13 @@ function refusedInvite(reason: Extract<AcceptResult, { ok: false }>['reason'], m
   const base = { tone: 'bad' as const, kicker: 'Friends', glyph: '✉️', close: 'Close' };
   switch (reason) {
     case 'unknown_code':
-      return { ...base, title: 'Nobody has this code', body: 'Check it with your friend. They may have made a new one since.' };
+      return { ...base, title: 'Code not found', body: 'Check it with your friend. They may have made a new one.' };
     case 'own_code':
-      return { ...base, title: 'That’s your own code', body: 'Send it to a friend, and they enter it on their phone.' };
+      return { ...base, title: 'That’s your own code', body: 'Send it to a friend to enter on their phone.' };
     case 'too_many_friends':
-      return { ...base, title: 'Your hall is full', body: `You can have ${max} friends. Remove one to make room.` };
+      return { ...base, title: 'Your friends list is full', body: `You can have ${max} friends. Remove one to make room.` };
     case 'inviter_full':
-      return { ...base, title: 'Their hall is full', body: `They already have ${max} friends, the most anyone can have.` };
+      return { ...base, title: 'Their friends list is full', body: `They already have ${max} friends, the most there can be.` };
   }
 }
 
@@ -101,17 +101,16 @@ export function acceptedDialog(r: AcceptResult): Dialog {
     kicker: 'Friends',
     glyph: '🤝',
     title: friendName(r.friend),
-    body: 'You’re friends now! Look for their castle on your map; they’ll find yours on theirs.',
+    body: 'You’re friends now! Their castle is on your map.',
     done: true,
-    close: 'Splendid',
   };
 }
 
 /** "Ruler Lv 5 · Keep Lv 3 · 14 acres", or why there's nothing to see. */
 export function kingdomLine(friend: Friend): string {
   const k = friend.kingdom;
-  if (friend.hidden) return 'Keeps their kingdom hidden';
-  if (!k) return 'Their kingdom shows by tomorrow';
+  if (friend.hidden) return 'Their kingdom is hidden';
+  if (!k) return 'Shows on your map by tomorrow';
   return `Ruler Lv ${k.rulerLevel} · Keep Lv ${k.keepLevel} · ${k.castle ? acres(k.areaM2) : 'no land yet'}`;
 }
 

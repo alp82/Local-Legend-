@@ -1,6 +1,6 @@
-// What each unit's card says. Numbers come from the rules (lib/rules.generated.ts); the type,
-// the passive and the joke come from the design document (section 11). The server recruits the
-// units in RECRUITABLE_UNITS (lib/kingdomApi.ts): all of them, at Tier I or II (lib/troops.ts).
+// What each unit's card says. Numbers come from the rules (lib/rules.generated.ts). The server
+// recruits the units in RECRUITABLE_UNITS (lib/kingdomApi.ts): all of them, at Tier I or II
+// (lib/troops.ts).
 
 import { formatResources } from './kingdom';
 import { type Kingdom, RECRUITABLE_UNITS, type RecruitableUnit, type RecruitResult } from './kingdomApi';
@@ -10,37 +10,45 @@ import { type Tier, troopId, troopName } from './troops';
 export type UnitInfo = {
   /** Shown on the card's gold plaque. */
   type: string;
-  /** A rule that's in the game, shown first on the parchment. */
-  passive: { name: string; text: string } | null;
-  /** One line in the game's voice. */
-  joke: string;
+  /** What it's good at, in plain words, for each tier (docs/words.md). Two lines on its screen. */
+  about: Record<Tier, string>;
 };
 
 export const UNIT_INFO: Record<UnitId, UnitInfo> = {
   pikeman: {
     type: 'Infantry',
-    passive: { name: 'Stand firm', text: 'Loses half as many as other units when the Mist breaks through.' },
-    joke: 'Has held this corner since Tuesday. Nobody told him he can leave.',
+    about: {
+      1: 'Cheap and sturdy. Keep them home: if the Mist breaks through, you lose only half as many.',
+      2: 'A Pikeman with a heavier shield. The most Defense you can get for your gold.',
+    },
   },
   archer: {
     type: 'Ranged',
-    passive: null,
-    joke: 'Can hit a pigeon at two hundred paces. The pigeon has filed a complaint.',
+    about: {
+      1: 'Good at raiding lairs. Archers always come home, unless the lair is a trap.',
+      2: 'Hits harder than an Archer, and still comes home from every lair that isn’t a trap.',
+    },
   },
   knight: {
     type: 'Cavalry',
-    passive: null,
-    joke: 'Rides into the Mist without fear, and without directions.',
+    about: {
+      1: 'Good at attack and defense, and twice as fast as units on foot.',
+      2: 'A stronger Knight. Send Dawn Riders on their own to reach far lairs quickly.',
+    },
   },
   battlemage: {
     type: 'Magic',
-    passive: null,
-    joke: 'Nine years studying fire. Mostly uses it to dry socks.',
+    about: {
+      1: 'Hits harder than a Knight but is easy to hurt. Best sent to raid lairs.',
+      2: 'High Attack, low Defense. Send Stormcallers to the toughest lairs.',
+    },
   },
   angel: {
     type: 'Light',
-    passive: null,
-    joke: 'Came down from the heavens to defend your kingdom. Still surprised by the potholes.',
+    about: {
+      1: 'Worth about six Knights, and the fastest unit you can send.',
+      2: 'The strongest unit in the game, at home and on a raid.',
+    },
   },
 };
 
@@ -67,7 +75,7 @@ export function recruitOutcome(r: RecruitResult): string {
     case 'ruler_level':
       return `${units} need Ruler level ${r.required}.`;
     case 'not_enough_recruits':
-      return `Only ${r.available} recruits are available this week.`;
+      return `You can recruit only ${r.available} more this week.`;
     case 'not_enough':
       return `Missing ${formatResources(r.missing)}.`;
   }

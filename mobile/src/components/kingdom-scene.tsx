@@ -132,7 +132,7 @@ function label(spot: Spot, state: SpotState) {
   const name = rules.buildings[spot.building].name;
   switch (state.kind) {
     case 'build':
-      return `${name}: empty plot. ${state.ready ? 'Ready to build.' : 'Tap to see what it needs.'}`;
+      return `${name}: not built yet. ${state.ready ? 'Ready to build.' : 'Tap to see what it needs.'}`;
     case 'built':
       return `${name}, level ${state.level} of ${state.maxLevel}.${state.upgradeReady ? ' Upgrade ready.' : ''}`;
     case 'locked':

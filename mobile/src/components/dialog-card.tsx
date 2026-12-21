@@ -75,7 +75,7 @@ const fmt = new Intl.NumberFormat('en-US');
 
 /** What went wrong, as a card. */
 export function failedDialog(e: unknown): Dialog {
-  return { tone: 'bad', glyph: '⚠️', title: 'Not this time', body: errorText(e), close: 'Close' };
+  return { tone: 'bad', glyph: '⚠️', title: 'That didn’t work', body: errorText(e), close: 'Close' };
 }
 
 export function DialogCard({ dialog, onClose }: { dialog: Dialog; onClose: () => void }) {
@@ -156,7 +156,7 @@ export function DialogCard({ dialog, onClose }: { dialog: Dialog; onClose: () =>
                 <QuietButton label={shown.close ?? 'Not now'} onPress={close} disabled={busy} />
               </>
             ) : (
-              <MainButton label={shown.close ?? 'Very well'} onPress={close} disabled={busy} />
+              <MainButton label={shown.close ?? 'OK'} onPress={close} disabled={busy} />
             )}
           </ScrollView>
           <CardFrame />

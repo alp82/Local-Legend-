@@ -89,7 +89,7 @@ export function CombatBuildingScreen({
   xp,
   action,
   hint,
-  costNote = 'Nothing to pay',
+  costNote = 'Nothing left to upgrade',
   description,
   rowsTitle,
   rows,

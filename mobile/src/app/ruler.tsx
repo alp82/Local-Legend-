@@ -185,7 +185,7 @@ export default function RulerScreen() {
               <Text style={styles.name} accessibilityRole="header" numberOfLines={2} adjustsFontSizeToFit>
                 {me ? rulerTitle(me.name, me.hero) : 'Your Ruler'}
               </Text>
-              <Text style={styles.subtitle} numberOfLines={1} adjustsFontSizeToFit>{`Ruler Level ${state.rulerLevel}  •  Keep Level ${keep}`}</Text>
+              <Text style={styles.subtitle} numberOfLines={1} adjustsFontSizeToFit>{`Ruler level ${state.rulerLevel}  ·  Keep level ${keep}`}</Text>
               <Bar share={ruler.fraction} style={styles.xpBar} label={ruler.levelSpan === null ? 'Top level' : `${ruler.intoLevel} of ${ruler.levelSpan} XP to level ${ruler.level + 1}`} />
               <Text style={styles.xpText}>
                 {ruler.levelSpan === null
@@ -205,7 +205,7 @@ export default function RulerScreen() {
                 </View>
                 <View style={styles.flex}>
                   <Text style={styles.giftTitle} numberOfLines={2} accessibilityRole="header">
-                    {`The ${hero.title}’s Gift`}
+                    {`The ${hero.title}’s bonus`}
                   </Text>
                   <View style={styles.pill}>
                     <Text style={styles.pillText} numberOfLines={1} adjustsFontSizeToFit>
@@ -231,7 +231,7 @@ export default function RulerScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityState={{ disabled: !me.canChangeHero }}
-                accessibilityHint={me.canChangeHero ? 'You can change your hero once a season' : `Next change on ${dateText(me.nextHeroChangeOn)}`}
+                accessibilityHint={me.canChangeHero ? 'Once a season' : `Next change on ${dateText(me.nextHeroChangeOn)}`}
                 disabled={!me.canChangeHero}
                 onPress={() => setEditing({})}
                 hitSlop={6}
@@ -250,7 +250,7 @@ export default function RulerScreen() {
         {/* This week's walk, and the journey so far. */}
         <View style={[styles.card, styles.split]}>
           <View style={styles.half}>
-            <Title icon={ICONS.calendar} text="This Week’s Walk" />
+            <Title icon={ICONS.calendar} text="This week" />
             <View style={styles.spread}>
               {week && goal ? (
                 <Text style={styles.big} accessibilityLabel={`${km(week.km)} of the ${goal.km} km goal`}>
@@ -265,16 +265,16 @@ export default function RulerScreen() {
             {week && goal ? (
               <>
                 <Bar share={weekShare} thin />
-                <Text style={styles.note}>{allGoals ? 'Every weekly goal reached' : `+${fmt.format(goal.xp)} XP at ${goal.km} km`}</Text>
+                <Text style={styles.note}>{allGoals ? 'All goals reached' : `+${fmt.format(goal.xp)} XP at ${goal.km} km`}</Text>
               </>
             ) : null}
           </View>
           <View style={styles.vDivider} />
           <View style={[styles.half, styles.journey]}>
-            <Title icon={ICONS.map} text="Your Journey" />
+            <Title icon={ICONS.map} text="All time" />
             <View style={styles.journeyRow}>
               <Figure icon={ICONS.compass} value={stats ? km(stats.totalKm) : '–'} label="Walked" />
-              <Figure icon={ICONS.map} value={stats ? area(stats.discoveredM2) : '–'} label="Discovered" />
+              <Figure icon={ICONS.map} value={stats ? area(stats.discoveredM2) : '–'} label="Explored" />
               <Figure icon={ICONS.chest} value={stats ? fmt.format(stats.chestsFound) : '–'} label="Chests" />
             </View>
           </View>
@@ -282,9 +282,9 @@ export default function RulerScreen() {
 
         <View style={styles.card}>
           <Image source={MIST} style={styles.mist} resizeMode="cover" />
-          <Title icon={ICONS.swords} text="This Sunday’s Surge" />
+          <Title icon={ICONS.swords} text="This Sunday’s surge" />
           {surge.notYet ? (
-            <Text style={styles.body}>Your first surge comes next week. Build Walls and train Pikemen before then.</Text>
+            <Text style={styles.body}>Your first surge is next week. Build Walls and recruit Pikemen before then.</Text>
           ) : (
             <>
               <View style={styles.surgeRow}>
@@ -298,7 +298,7 @@ export default function RulerScreen() {
                 <Text style={styles.vs}>vs</Text>
                 <View style={styles.versus} accessible accessibilityLabel={`Your defense: ${Math.round(surge.defense)}`}>
                   <View>
-                    <Text style={styles.versusLabel}>Your Walls</Text>
+                    <Text style={styles.versusLabel}>You</Text>
                     <Text style={styles.versusValue}>{fmt.format(Math.round(surge.defense))}</Text>
                   </View>
                   <Image source={ICONS.defense} style={styles.versusIcon} />
@@ -306,15 +306,15 @@ export default function RulerScreen() {
               </View>
               <View style={styles.surgeFoot}>
                 <View style={[styles.verdict, holding ? styles.verdictGood : styles.verdictBad]}>
-                  <Text style={styles.verdictText}>{holding ? '✓ Holding' : '⚠ At risk'}</Text>
+                  <Text style={styles.verdictText}>{holding ? '✓ Safe' : '⚠ At risk'}</Text>
                 </View>
                 <Text style={styles.surgeNote} numberOfLines={2}>
-                  {holding ? 'Your defense would hold this Sunday.' : `${fmt.format(missing)} more defense needed`}
+                  {holding ? 'You’d hold it off.' : `You need ${fmt.format(missing)} more Defense`}
                 </Text>
                 {!holding && (
                   <Pressable
                     accessibilityRole="link"
-                    accessibilityHint="Opens the kingdom, where the Walls and Barracks raise your defense"
+                    accessibilityHint="Opens your kingdom, where Walls and units add Defense"
                     onPress={() => router.navigate('/kingdom')}
                     hitSlop={8}
                     style={({ pressed }) => pressed && styles.pressed}>
@@ -328,19 +328,19 @@ export default function RulerScreen() {
 
         <View style={[styles.card, styles.kingdomCard]}>
           <KingdomArt />
-          <Title icon={ICONS.castle} text="Your Kingdom" overArt />
+          <Title icon={ICONS.castle} text="Your kingdom" overArt />
           <View style={{ height: KINGDOM_WINDOW }} />
           <View style={styles.statRow}>
             <Stat icon={ICONS.castle} label="Keep" value={`Lv ${keep}`} />
             <Stat icon={ICONS.hammer} label="Buildings" value={String(built)} />
-            <Stat icon={ICONS.swords} label="Garrison" value={fmt.format(owned)} />
-            <Stat icon={ICONS.map} label="Territory" value={areaM2 === null ? '–' : area(areaM2)} />
+            <Stat icon={ICONS.swords} label="Units" value={fmt.format(owned)} />
+            <Stat icon={ICONS.map} label="Land" value={areaM2 === null ? '–' : area(areaM2)} />
           </View>
         </View>
 
         {unlocks.length > 0 && (
           <View style={styles.card}>
-            <Title text="Next Unlocks" lock />
+            <Title text="Next unlocks" lock />
             <View style={styles.unlockRow}>
               {unlocks.map((u, i) => {
                 const first = u.entries[0];
@@ -394,9 +394,9 @@ function FeelCard() {
   const [haptics, setHaptics] = useState(hapticsOn);
   return (
     <View style={styles.card}>
-      <Title text="Sound & Feel" />
+      <Title text="Sound and vibration" />
       <View style={styles.feelRow}>
-        <Text style={styles.body}>Sounds for chests, battles and deeds</Text>
+        <Text style={styles.body}>Sounds</Text>
         <Switch
           accessibilityLabel="Sounds"
           value={sound}
@@ -436,7 +436,7 @@ function FeelCard() {
           thumbColor={UI.cream}
         />
       </View>
-      <Text style={styles.note}>Sounds and music play under your own music or podcast, even with your phone on silent.</Text>
+      <Text style={styles.note}>They play alongside your own music or podcast, even on silent.</Text>
     </View>
   );
 }
@@ -470,7 +470,6 @@ function HowToPlay() {
         <View style={styles.deedsRow}>
           <View style={styles.deedsText}>
             <Title text="How to play" />
-            <Text style={styles.body}>Walking, building and the Mist, in three pages</Text>
           </View>
           <Text style={styles.deedsChevron}>›</Text>
         </View>
@@ -485,8 +484,8 @@ function HowToPlay() {
 }
 
 /**
- * The way to the Deeds screen: a medal (a deed ready to claim, else the best medal won), how many
- * tiers wait to be claimed, and how many are earned.
+ * The way to the Deeds screen: a medal (a Deed with a reward to collect, else the best medal won), how many
+ * rewards wait to be collected, and how many are earned.
  */
 function DeedsLink() {
   const { deeds } = useDeeds();
@@ -496,9 +495,9 @@ function DeedsLink() {
   const featured = views.find((v) => v.claimable) ?? views.reduce<DeedView | null>((best, v) => (!best || rank(v) > rank(best) ? v : best), null);
   const ready = counts?.ready ?? 0;
   const line = !counts
-    ? 'Long goals in bronze, silver and gold'
+    ? 'Long-term goals with rewards'
     : ready > 0
-      ? `${ready} ready to claim · ${counts.claimed} of ${counts.total} earned`
+      ? `${ready} ready to collect · ${counts.claimed} of ${counts.total} earned`
       : `${counts.claimed} of ${counts.total} earned`;
   return (
     <Pressable
@@ -521,7 +520,7 @@ function DeedsLink() {
 /** The way to the Friends screen: how many there are, or what inviting one brings. */
 function FriendsLink() {
   const count = useFriends().friends?.friends.length ?? 0;
-  const line = count === 0 ? 'Invite someone and see their kingdom on your map' : `${count} friend${count === 1 ? '' : 's'} · Invite another`;
+  const line = count === 0 ? 'Invite a friend to see their kingdom on your map' : `${count} friend${count === 1 ? '' : 's'} · Invite another`;
   return (
     <Pressable
       accessibilityRole="button"

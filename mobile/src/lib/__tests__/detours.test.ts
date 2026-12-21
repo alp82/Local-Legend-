@@ -30,9 +30,9 @@ function offer(overrides: Partial<DetourOffer> = {}): DetourOffer {
 
 describe('offer text', () => {
   it('names the offer by its reward kind', () => {
-    expect(offerTitle(offer())).toBe('Supply cache');
-    expect(offerTitle(offer({ rewardKind: 'crystal' }))).toBe('Crystal vein');
-    expect(offerTitle(offer({ rewardKind: 'gem' }))).toBe('Gem cache');
+    expect(offerTitle(offer())).toBe('Supply chest');
+    expect(offerTitle(offer({ rewardKind: 'crystal' }))).toBe('Crystal chest');
+    expect(offerTitle(offer({ rewardKind: 'gem' }))).toBe('Gem chest');
   });
 
   it('labels open offers with the added time and collected ones with a check', () => {
@@ -47,9 +47,9 @@ describe('offer text', () => {
 
   it('says where the offer is', () => {
     expect(offerPlace(offer())).toBe('at Smok Wawelski');
-    expect(offerPlace(offer({ name: null, spotKind: 'path' }))).toBe('on a footway');
+    expect(offerPlace(offer({ name: null, spotKind: 'path' }))).toBe('on a path');
     expect(offerPlace(offer({ name: null, spotKind: 'street' }))).toBe('on a side street');
-    expect(offerPlace(offer({ name: null, spotKind: 'square' }))).toBe('on a pedestrian square');
+    expect(offerPlace(offer({ name: null, spotKind: 'square' }))).toBe('on a square');
     expect(offerPlace(offer({ name: null }))).toBe('by an artwork');
     expect(offerPlace(offer({ name: null, spotSubtype: null }))).toBe('by a landmark');
   });
@@ -86,6 +86,6 @@ describe('offerDistance', () => {
 describe('cachePlace', () => {
   it('says where the cache is and how far, capitalized', () => {
     expect(cachePlace(offer({ name: 'Smok Wawelski', offRouteM: 80.6 }), 'routes')).toBe('At Smok Wawelski · 81 m off your usual route');
-    expect(cachePlace(offer({ name: null, spotKind: 'path', offRouteM: 80.6 }), null)).toBe('On a footway · 81 m away');
+    expect(cachePlace(offer({ name: null, spotKind: 'path', offRouteM: 80.6 }), null)).toBe('On a path · 81 m away');
   });
 });

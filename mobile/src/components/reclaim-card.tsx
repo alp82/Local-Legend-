@@ -1,13 +1,14 @@
 // Reclaiming land with the army: a short panel over the map once the player picks a spot (the
 // cells show in gold on the map), and the card to choose the army. Only land the player lost
-// to the Mist, or fog fenced in by their own land, within 150 m of the spot; open Mist has to be
+// to the Mist, or Mist fenced in by their own land, within 150 m of the spot; open Mist has to be
 // walked (docs/camps.md). The server checks everything again and reclaims on arrival.
 
 import { useState } from 'react';
 import { Text, useWindowDimensions } from 'react-native';
 
-import { marchMinutes, previewReclaimMarch, unitCount, type Units, unitsText } from '@/lib/army';
+import { cellsM2, marchMinutes, previewReclaimMarch, unitCount, type Units, unitsText } from '@/lib/army';
 import type { Army, ReclaimPreview, SendResult } from '@/lib/armyApi';
+import { acres } from '@/lib/format';
 
 import { UnitRows } from './camp-card';
 import { Medallion } from './dialog-card';
@@ -19,20 +20,17 @@ const FLAG = require('@/assets/ui/icon-flag.png');
 const fmt = new Intl.NumberFormat('en-US');
 
 const FAILURES: Record<string, string> = {
-  no_home: 'Claim some land on foot first.',
-  nothing_to_reclaim: 'There’s nothing to reclaim here any more.',
-  army_away: 'Your army is out. Send it again when it’s home.',
-  no_units: 'Choose some units to send.',
-  not_enough_units: 'Some of those units aren’t in the garrison any more.',
-  too_weak: 'Not enough Attack for this much land.',
+  no_home: 'Go for a walk to claim land first.',
+  nothing_to_reclaim: 'There’s nothing left to reclaim here.',
+  army_away: 'Your army is out. Try again when it’s home.',
+  no_units: 'Choose the units to send.',
+  not_enough_units: 'Some of these units aren’t home any more.',
+  too_weak: 'You need more Attack for this much land.',
 };
 
-/** What the land around the spot is: "9 fenced-in and 2 lost cells". */
+/** How much land it is: "0.4 acres". */
 function landText(p: ReclaimPreview): string {
-  const parts = [];
-  if (p.pocket > 0) parts.push(`${p.pocket} fenced-in`);
-  if (p.lost > 0) parts.push(`${p.lost} lost`);
-  return `${parts.join(' and ')} cell${p.pocket + p.lost === 1 ? '' : 's'}`;
+  return acres(cellsM2(p.cells));
 }
 
 /** How far the land is from home, if there's a home to march from. */
@@ -46,7 +44,7 @@ export function ReclaimPanel({ preview, onChoose, onClose }: { preview: ReclaimP
     return (
       <MapPanel
         title="Nothing to reclaim here"
-        text={`The army reclaims only land you lost to the Mist, or fog fenced in by your own land, within ${preview.radiusM} m. Open Mist has to be walked.`}
+        text="You can reclaim land the Mist took, or Mist surrounded by your land."
         onClose={onClose}
       />
     );
@@ -55,8 +53,8 @@ export function ReclaimPanel({ preview, onChoose, onClose }: { preview: ReclaimP
     <MapPanel
       title="Reclaim this land"
       line={`${landText(preview)}${farText(preview)}`}
-      text={`It takes ⚔ ${fmt.format(preview.required)} Attack to drive the Mist out.`}
-      actions={[{ label: 'Choose the army', onPress: onChoose }]}
+      text={`Your army needs ${fmt.format(preview.required)} Attack.`}
+      actions={[{ label: 'Choose units', onPress: onChoose }]}
       onClose={onClose}
     />
   );
@@ -92,13 +90,13 @@ export function ReclaimCard({
       <NamePlate text="Lost land" color={PLATE.gold} />
       <RuledLine>{landText(preview)}</RuledLine>
       <Text style={lairStyles.blurb}>
-        {`Your army drives the Mist out, and the land comes back as yours when they arrive. The Mist fights back: ${Math.round(army.rules.reclaimLoss * 100)}% of each unit sent falls, but never Archers.`}
+        {`The land is yours again when your army gets there. You lose ${Math.round(army.rules.reclaimLoss * 100)}% of the units you send, but never Archers.`}
       </Text>
 
       {out ? (
-        <StatusBox text="Your army is out. Reclaim this when it’s home." />
+        <StatusBox text="Your army is out. You can reclaim this when it’s home." />
       ) : empty ? (
-        <StatusBox text="Your garrison is empty. Recruit units first." />
+        <StatusBox text="You have no units at home. Recruit some first." />
       ) : (
         <>
           <SectionTitle text="SEND YOUR ARMY" />
@@ -114,21 +112,21 @@ export function ReclaimCard({
               <Text style={[lairStyles.outcome, { color: verdict.enough ? UI.good : UI.bad }]} accessibilityLiveRegion="polite">
                 {verdict.enough
                   ? unitCount(verdict.lost) === 0
-                    ? '✓ Enough. No one would fall.'
-                    : `✓ Enough. About ${unitsText(verdict.lost)} would fall.`
-                  : `Not enough: ⚔ ${fmt.format(preview.required - verdict.attack)} more.`}
+                    ? '✓ Enough. You’d lose no one.'
+                    : `✓ Enough. You’d lose about ${unitsText(verdict.lost)}.`
+                  : `You need ${fmt.format(preview.required - verdict.attack)} more.`}
               </Text>
             )}
           </Versus>
-          <Text style={lairStyles.tip}>Units out on a march don’t defend in Sunday’s surge.</Text>
+          <Text style={lairStyles.tip}>Units you send can’t defend until they’re back.</Text>
           <MainButton
-            label={minutes === null ? 'March out' : `March out · ${minutes} min each way`}
+            label={minutes === null ? 'Send army' : `Send army · ${minutes} min each way`}
             disabled={!canSend}
             onPress={async () => {
               const r = await onSend(units);
               if (!r) return;
               if (r.ok) onClose();
-              else setMessage(FAILURES[r.reason] ?? 'The army couldn’t march.');
+              else setMessage(FAILURES[r.reason] ?? 'Something went wrong. Try again.');
             }}
           />
           {message && <Text style={lairStyles.message}>{message}</Text>}

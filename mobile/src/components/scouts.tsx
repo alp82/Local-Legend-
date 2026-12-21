@@ -51,7 +51,7 @@ export function reportLine(m: ScoutMission): string {
   if (r.camps.length > 0) parts.push(r.camps.map((c) => CAMP_NAMES[c.kind]).join(', '));
   if (r.mines.length > 0) parts.push(`${r.mines.length} mine${r.mines.length === 1 ? '' : 's'}`);
   if (r.found) parts.push(`${fmt.format(r.found.gold)} gold${r.found.crystal > 0 ? ` + ${r.found.crystal} crystal` : ''}`);
-  return parts.join(' · ') || 'Nothing but Mist';
+  return parts.join(' · ') || 'Found nothing';
 }
 
 /** The compass: pick a direction to send a scout. */
@@ -77,9 +77,9 @@ export function ScoutSend({
   let why: string | null = null;
   const scouted = scouts.scouted ?? {};
   const used = DIRECTIONS.filter((d) => scouted[d]);
-  if (home < 1) why = `Every scout is out. The next is back at ${scouts.missions[0] ? time(scouts.missions[0].returnAt) : 'soon'}.`;
-  else if (short) why = `Hiring a scout takes ${fmt.format(scouts.costGold)} gold.`;
-  else if (used.length === DIRECTIONS.length) why = 'Every direction was scouted this week.';
+  if (home < 1) why = `All your scouts are out. ${scouts.missions[0] ? `The next one is back at ${time(scouts.missions[0].returnAt)}.` : 'Try again soon.'}`;
+  else if (short) why = `You need ${fmt.format(scouts.costGold)} gold to send a scout.`;
+  else if (used.length === DIRECTIONS.length) why = 'You’ve scouted every direction this week.';
 
   return (
     <PopupCardView onClose={onClose}>
@@ -87,7 +87,7 @@ export function ScoutSend({
       <NamePlate text="Send a scout" color={PLATE.proud} />
       <RuledLine>{`${home} of ${scouts.total} home · ${fmt.format(scouts.costGold)} gold each`}</RuledLine>
       <Text style={lairStyles.blurb}>
-        {`A scout walks ${km(scouts.rangeM)} into the Mist and back in ${scouts.tripMinutes} min, and reports the lairs and mines that way. Some never come back.`}
+        {`A scout goes ${km(scouts.rangeM)} into the Mist and finds lairs, mines and gold. They’re back in ${scouts.tripMinutes} min, but some get lost.`}
       </Text>
 
       <SectionTitle text="WHICH WAY?" />
@@ -104,7 +104,7 @@ export function ScoutSend({
             <Pressable
               key={d}
               accessibilityRole="button"
-              accessibilityLabel={until ? `${DIRECTION_NAMES[d]}: scouted this week, open again ${weekday(until)}` : `Send a scout ${DIRECTION_NAMES[d]}`}
+              accessibilityLabel={until ? `${DIRECTION_NAMES[d]}: already scouted, opens again ${weekday(until)}` : `Send a scout ${DIRECTION_NAMES[d]}`}
               accessibilityState={{ disabled: off }}
               disabled={off}
               onPress={async () => setMessage(await onSend(d))}
@@ -121,9 +121,7 @@ export function ScoutSend({
         })}
       </View>
       <Text style={lairStyles.tip}>
-        {used.length > 0 && used.length < DIRECTIONS.length
-          ? 'Each way once a week. The grey ones open again on the day shown.'
-          : 'Each way once a week: nothing new turns up sooner.'}
+        {`You can scout each direction once a week.${used.length > 0 ? ' Grey ones open again on the day shown.' : ''}`}
       </Text>
       {(message ?? why) && <Text style={lairStyles.message}>{message ?? why}</Text>}
     </PopupCardView>
@@ -151,34 +149,34 @@ export function ScoutReportView({ mission, onClose }: { mission: ScoutMission; o
       {!r ? (
         <Text style={lairStyles.blurb}>The scout is still out.</Text>
       ) : r.lost ? (
-        <Text style={lairStyles.blurb}>Your scout walked into the Mist and never came back. No report, no find.</Text>
+        <Text style={lairStyles.blurb}>Your scout didn’t come back, so there’s no report.</Text>
       ) : (
         <>
           <SectionTitle text="LAIRS" />
           {r.camps.length === 0 ? (
-            <Text style={styles.line}>No lairs that way.</Text>
+            <Text style={styles.line}>None that way</Text>
           ) : (
             r.camps.map((c) => (
-              <Text key={c.id} style={[styles.line, styles.found]}>{`${CAMP_NAMES[c.kind]}, ${km(c.distanceM)} out · now on your map`}</Text>
+              <Text key={c.id} style={[styles.line, styles.found]}>{`${CAMP_NAMES[c.kind]}, ${km(c.distanceM)} away`}</Text>
             ))
           )}
           <SectionTitle text="MINES" />
           {r.mines.length === 0 ? (
-            <Text style={styles.line}>No mines that way.</Text>
+            <Text style={styles.line}>None that way</Text>
           ) : (
             r.mines.map((m, i) => (
-              <Text key={i} style={styles.line}>{`${MINE_NAMES[m.subtype] ?? 'Mine'}${m.name ? ` “${m.name}”` : ''}, ${km(m.distanceM)} out`}</Text>
+              <Text key={i} style={styles.line}>{`${MINE_NAMES[m.subtype] ?? 'Mine'}${m.name ? ` “${m.name}”` : ''}, ${km(m.distanceM)} away`}</Text>
             ))
           )}
           {r.found && (
             <>
-              <SectionTitle text="FOUND ON THE WAY" />
+              <SectionTitle text="YOU GOT" />
               <LootTiles loot={{ gold: r.found.gold, crystal: r.found.crystal, xp: 0 }} />
             </>
           )}
         </>
       )}
-      <MainButton label={r?.lost ? 'Farewell, friend' : 'Well done'} onPress={onClose} />
+      <MainButton label="OK" onPress={onClose} />
     </PopupCardView>
   );
 }

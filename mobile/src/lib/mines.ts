@@ -74,8 +74,10 @@ export type MineCardInfo = {
   /** The button's label. */
   actionLabel: string;
   /** "Capture it: +15 stone, +30 XP", or what capturing it paid once it's the player's. */
-  captureLine: string;
-  hint: string;
+  /** What claiming it pays, once; null once it's theirs. */
+  captureLine: string | null;
+  /** What an upgrade waits for, if there's one to make. */
+  hint: string | null;
 };
 
 /**
@@ -92,7 +94,7 @@ export function mineCard(id: MineId, owned: boolean, rulerLevel: number, state: 
   const base = {
     name: mine.name,
     produces: mine.produces,
-    captureLine: owned ? `Captured: ${paid}, paid once` : `Capture it: ${paid}, once`,
+    captureLine: owned ? null : `You get ${paid} when you claim it.`,
   };
   if (!owned) {
     return {
@@ -100,15 +102,14 @@ export function mineCard(id: MineId, owned: boolean, rulerLevel: number, state: 
       outputPerDay: mine.levels[0].outputPerDay,
       upgradeTo: null,
       levelLine: 'Under the Mist',
-      yieldsLine: `Once yours: +${mine.levels[0].outputPerDay} ${mine.produces} a day`,
+      yieldsLine: `+${mine.levels[0].outputPerDay} ${mine.produces} a day`,
       actionLabel: 'Walk there first',
-      hint: `Walk around it to make its land yours. Then it makes ${mine.levels[0].outputPerDay} ${mine.produces} every day.`,
+      hint: 'Walk the streets around it to make it yours.',
     };
   }
   const yieldsLine = `+${current.outputPerDay} ${mine.produces} a day${next ? ` · Lv ${level + 1}: +${next.outputPerDay}` : ''}`;
-  const pays = 'It pays into your treasury every day, from the day after you captured it.';
   if (!next) {
-    return { ...base, outputPerDay: current.outputPerDay, upgradeTo: null, levelLine: `Yours · Lv ${level} · Max`, yieldsLine, actionLabel: 'At its top level', hint: pays };
+    return { ...base, outputPerDay: current.outputPerDay, upgradeTo: null, levelLine: `Yours · Lv ${level}`, yieldsLine, actionLabel: 'Top level', hint: null };
   }
   const cost = heroCost(next.cost, state.hero);
   const withNext = { ...base, outputPerDay: current.outputPerDay, cost, xp: next.constructionXp, yieldsLine };
@@ -117,9 +118,9 @@ export function mineCard(id: MineId, owned: boolean, rulerLevel: number, state: 
     return {
       ...withNext,
       upgradeTo: null,
-      levelLine: `Yours · Lv ${level} · Lv ${level + 1} at Ruler Lv ${ruler}`,
-      actionLabel: `Upgrade at Ruler Lv ${ruler}`,
-      hint: `${pays} Level ${level + 1} needs Ruler level ${ruler}; you're level ${rulerLevel}.`,
+      levelLine: `Yours · Lv ${level} → Lv ${level + 1}`,
+      actionLabel: `Needs Ruler level ${ruler}`,
+      hint: `You’re level ${rulerLevel}. Walk, open chests and build to level up.`,
     };
   }
   const levelLine = `Yours · Lv ${level} → Lv ${level + 1}`;
@@ -128,22 +129,22 @@ export function mineCard(id: MineId, owned: boolean, rulerLevel: number, state: 
       ...withNext,
       upgradeTo: null,
       levelLine,
-      actionLabel: `Upgrade at Keep Lv ${next.requiredKeepLevel}`,
-      hint: `${pays} Level ${level + 1} needs Keep level ${next.requiredKeepLevel}.`,
+      actionLabel: `Needs Keep level ${next.requiredKeepLevel}`,
+      hint: 'Upgrade your Keep first.',
     };
   }
   if (!state.constructionOpen) {
-    return { ...withNext, upgradeTo: null, levelLine, actionLabel: 'Upgrade tomorrow', hint: `${pays} An upgrade is a construction, and today's are used.` };
+    return { ...withNext, upgradeTo: null, levelLine, actionLabel: 'Upgrade tomorrow', hint: 'You’ve used today’s builds.' };
   }
   const missing = state.balances ? shortfall(state.balances, cost) : null;
   if (missing) {
-    return { ...withNext, upgradeTo: null, levelLine, actionLabel: 'Upgrade', hint: `${pays} Missing ${formatResources(missing)}.` };
+    return { ...withNext, upgradeTo: null, levelLine, actionLabel: 'Upgrade', hint: `Missing ${formatResources(missing)}.` };
   }
   return {
     ...withNext,
     upgradeTo: level + 1,
     levelLine,
     actionLabel: `Upgrade to Lv ${level + 1}`,
-    hint: `${pays} Upgrading uses one of today's constructions.`,
+    hint: 'This uses one of today’s builds.',
   };
 }

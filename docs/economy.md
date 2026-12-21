@@ -208,8 +208,8 @@ It paid 5 days at first; mines captured then keep what they paid. The SQL is
 `supabase/migrations/*_mine_capture.sql` (`private.pay_mine_captures`, called by
 `private.claim_settled`), the tests `supabase/tests/mine_capture_test.sql`. The 2 days and 30 XP
 are placeholders in `private.mine_capture_settings()`, mirrored in `mobile/src/lib/mines.ts` for
-the card. The mine card says what capturing it pays and what the mine makes a day, and the "Mine
-captured!" announcement shows what it paid.
+the card. The mine card says what capturing it pays and what the mine makes a day, and the "New
+mine!" announcement shows what it paid.
 
 ## Ruler XP and levels
 

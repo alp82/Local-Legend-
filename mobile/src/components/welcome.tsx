@@ -23,29 +23,29 @@ type Page = { kicker: string; title: string; text: string; points: { icon: Image
 const PAGES: Page[] = [
   {
     kicker: 'YOUR WALKS',
-    title: 'Every step builds your legend',
+    title: 'Walk to claim land',
     text: 'The streets you walk in real life become your land on the map.',
     points: [
       { icon: require('@/assets/ui/resource-gold.png'), text: 'Walking pays gold, wood and stone.' },
-      { icon: require('@/assets/ui/icon-steps.png'), text: 'New streets pay the most, and earn your Ruler levels.' },
+      { icon: require('@/assets/ui/icon-steps.png'), text: 'New streets pay the most and raise your level.' },
     ],
   },
   {
     kicker: 'YOUR KINGDOM',
-    title: 'Raise a town worth defending',
-    text: 'Spend what you earn on buildings, and each one opens something new.',
+    title: 'Build your town',
+    text: 'Spend what you earn on buildings. Each one gives you something new.',
     points: [
-      { icon: require('@/assets/ui/icon-hammer.png'), text: 'One construction a day, three on your first.' },
-      { icon: require('@/assets/ui/icon-castle.png'), text: 'Your Keep pays gold every day, even when you rest.' },
+      { icon: require('@/assets/ui/icon-hammer.png'), text: 'Build once a day, and three times on your first day.' },
+      { icon: require('@/assets/ui/icon-castle.png'), text: 'Your Keep pays gold every day, even when you don’t walk.' },
     ],
   },
   {
     kicker: 'THE MIST',
     title: 'Hold back the Mist',
-    text: 'Every Sunday night the Mist surges against your land.',
+    text: 'Every Sunday night the Mist attacks your land. We call it the surge.',
     points: [
-      { icon: require('@/assets/ui/icon-shield.png'), text: 'Walls and soldiers at home hold it back.' },
-      { icon: require('@/assets/ui/icon-swords.png'), text: 'Raid the lairs hiding in the Mist for loot.' },
+      { icon: require('@/assets/ui/icon-shield.png'), text: 'Walls and units at home hold it back.' },
+      { icon: require('@/assets/ui/icon-swords.png'), text: 'Send your army to lairs in the Mist for loot.' },
     ],
   },
 ];

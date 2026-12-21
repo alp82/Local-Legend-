@@ -11,7 +11,7 @@ describe('unlockLadder', () => {
     expect(at(rules.buildings.archeryRange.unlockRulerLevel)).toContain('Archery Range (Archers)');
     expect(at(rules.buildings.tradingPost.unlockRulerLevel)).toContain('Trading Post');
     expect(at(rules.mines.unlockRulerLevel)).toContain('Mines');
-    expect(at(rules.construction.secondBuilderRulerLevel)).toContain('A second construction a day');
+    expect(at(rules.construction.secondBuilderRulerLevel)).toContain('Build twice a day');
   });
 
   it('puts units trained above level 1 where their building level needs the Ruler', () => {
@@ -40,6 +40,6 @@ describe('weekGoalLine', () => {
   });
 
   it('says when every goal is reached', () => {
-    expect(weekGoalLine({ km: 45, goals: goals.map((g) => ({ ...g, done: true })) })).toBe('45.0 km this week · every weekly goal reached');
+    expect(weekGoalLine({ km: 45, goals: goals.map((g) => ({ ...g, done: true })) })).toBe('45.0 km this week · all goals reached');
   });
 });

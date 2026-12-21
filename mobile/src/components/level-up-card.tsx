@@ -11,7 +11,7 @@ import type { Ruler } from '@/lib/rulerApi';
 
 import { Burst, Celebration, type Moment, Pop, Rays, Rise } from './celebration';
 import { HERO_ART } from './hero-art';
-import { LAIR_NAVY, lairStyles, PLATE, SectionTitle } from './lair-ui';
+import { LAIR_NAVY, PLATE, SectionTitle } from './lair-ui';
 import { FONT, UI } from './theme';
 import { unlockArt } from './unlock-art';
 
@@ -38,24 +38,22 @@ export function LevelUpCard({ from, to, ruler, onClose }: { from: number; to: nu
       chargeMs={320}
       onBurst={() => celebrate('levelUp')}
       picture={(m) => <HeroPicture m={m} ruler={ruler} level={to} />}
-      button="Onward"
-      footer="Long may you walk"
+      button="Continue"
       onClose={onClose}>
       {(m) => (
         <>
           <Rise m={m}>
-            <Text style={styles.congrats}>{ruler ? `Congratulations, ${rulerTitle(ruler.name, ruler.hero)}!` : 'Congratulations, Ruler!'}</Text>
-            <Text style={lairStyles.blurb}>Your steps have made your name known across the realm.</Text>
+            <Text style={styles.congrats}>{ruler ? `Congratulations, ${rulerTitle(ruler.name, ruler.hero)}!` : 'Congratulations!'}</Text>
           </Rise>
           {opened.length > 0 ? (
             <>
-              <SectionTitle text="NOW WITHIN REACH" />
+              <SectionTitle text="UNLOCKED" />
               <Unlocks m={m} items={opened.slice(0, MAX_ITEMS)} />
             </>
           ) : (
             next && (
               <>
-                <SectionTitle text={`NEXT, AT LEVEL ${next.level}`} />
+                <SectionTitle text={`NEXT AT LEVEL ${next.level}`} />
                 <Unlocks m={m} items={next.entries.slice(0, 3)} faded />
               </>
             )

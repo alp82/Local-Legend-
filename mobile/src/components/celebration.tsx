@@ -112,7 +112,6 @@ type Props = {
   onButton?: () => void;
   /** A quiet way out under a button that does more than close it: "Later". */
   later?: string;
-  footer?: string;
   onClose: () => void;
 };
 
@@ -124,7 +123,7 @@ export function Celebration(props: Props) {
   );
 }
 
-function CelebrationCard({ color = UI.gold, title, plate, chargeMs = 220, onBurst, picture, children, button, onButton, later, footer, onClose }: Props) {
+function CelebrationCard({ color = UI.gold, title, plate, chargeMs = 220, onBurst, picture, children, button, onButton, later, onClose }: Props) {
   const { width, height } = useWindowDimensions();
   const cardW = Math.min(width - 28, 400);
   const [cardH, setCardH] = useState(640);
@@ -246,7 +245,6 @@ function CelebrationCard({ color = UI.gold, title, plate, chargeMs = 220, onBurs
               />
             </MainButton>
             {later && <QuietButton label={later} onPress={onClose} />}
-            {footer && <Text style={styles.footer}>{`◆ ${footer} ◆`}</Text>}
           </ScrollView>
 
           {/* Gold drifting down the card, each piece on its own share of one 8 s loop. */}
@@ -425,7 +423,6 @@ const styles = StyleSheet.create({
   picture: { overflow: 'hidden' },
   clip: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
   gleam: { position: 'absolute', top: -10, bottom: -10, left: 0, width: 46, backgroundColor: 'rgba(255,255,255,0.22)' },
-  footer: { color: UI.goldText, fontFamily: FONT.title, fontSize: 14, fontWeight: '700', textAlign: 'center', marginTop: 12, letterSpacing: 1 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 10, paddingHorizontal: 10 },
   tile: {
     height: 84,

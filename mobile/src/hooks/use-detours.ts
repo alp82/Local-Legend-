@@ -3,6 +3,7 @@ import { useNavigation } from 'expo-router';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
+import { startPlace } from '@/hooks/use-start-place';
 import { onQueueEvent } from '@/lib/db';
 import { fetchDetours, type Detours } from '@/lib/detoursApi';
 import { errorText } from '@/lib/errors';
@@ -19,15 +20,21 @@ const MAX_RETRIES = 6;
 /** A position older than this isn't worth sending. */
 const POSITION_MAX_AGE_MS = 30 * 60 * 1000;
 
-/** The phone's last known position, if location access is granted. Never prompts. */
+/** The place the player picked to start from, if they did (lib/startPlace.ts). */
+function pickedPosition(): { lat: number; lng: number } | null {
+  const place = startPlace();
+  return place && { lng: place[0], lat: place[1] };
+}
+
+/** The phone's last known position, if location access is granted, or else the picked place. Never prompts. */
 async function lastPosition(): Promise<{ lat: number; lng: number } | null> {
   try {
     const permission = await Location.getForegroundPermissionsAsync();
-    if (!permission.granted) return null;
+    if (!permission.granted) return pickedPosition();
     const last = await Location.getLastKnownPositionAsync({ maxAge: POSITION_MAX_AGE_MS });
-    return last ? { lat: last.coords.latitude, lng: last.coords.longitude } : null;
+    return last ? { lat: last.coords.latitude, lng: last.coords.longitude } : pickedPosition();
   } catch {
-    return null;
+    return pickedPosition();
   }
 }
 

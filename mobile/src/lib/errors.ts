@@ -1,7 +1,7 @@
 // What went wrong, in words for the player. Supabase hands back plain objects as well as Errors, and
 // what a phone says without a connection ("TypeError: Network request failed") helps nobody on a walk.
 
-export const NO_CONNECTION = 'No connection right now. Try again once you’re online.';
+export const NO_CONNECTION = 'You’re offline. Try again when you’re connected.';
 
 const OFFLINE =
   /network request failed|failed to fetch|fetch failed|failed to send a request|network error|network connection|internet connection|unable to resolve host|timed out/i;

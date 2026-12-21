@@ -4,13 +4,14 @@
 import type { DetourOffer, Detours, RewardKind } from './detoursApi';
 import { formatResources } from './kingdom';
 
-const TITLES: Record<RewardKind, string> = {
-  common: 'Supply cache',
-  crystal: 'Crystal vein',
-  gem: 'Gem cache',
+/** What the chest at the end of a detour is called, by what's inside: supplies are gold, wood and stone. */
+export const CHEST_NAMES: Record<RewardKind, string> = {
+  common: 'Supply chest',
+  crystal: 'Crystal chest',
+  gem: 'Gem chest',
 };
 
-/** Cache colors by reward kind, matching the resource bar: the chest's glow on the map and its card. */
+/** Chest colors by reward kind, matching the resource bar: the chest's glow on the map and its card. */
 export const REWARD_COLORS: Record<RewardKind, string> = {
   common: '#E8B23A',
   crystal: '#8FD3F4',
@@ -18,7 +19,7 @@ export const REWARD_COLORS: Record<RewardKind, string> = {
 };
 
 export function offerTitle(offer: Pick<DetourOffer, 'rewardKind'>): string {
-  return TITLES[offer.rewardKind];
+  return CHEST_NAMES[offer.rewardKind];
 }
 
 /** The pennant label: the time the detour adds, or a check mark once collected. */
@@ -40,16 +41,16 @@ const UNNAMED: Record<string, string> = {
   ruins: 'by ruins',
 };
 
-/** Where the offer is, for the card: "at Smok Wawelski", "by an artwork", "on a footway". */
+/** Where the offer is, for the card: "at Smok Wawelski", "by an artwork", "on a path". */
 export function offerPlace(offer: Pick<DetourOffer, 'name' | 'spotKind' | 'spotSubtype'>): string {
   if (offer.name) return `at ${offer.name}`;
   switch (offer.spotKind) {
     case 'place':
       return UNNAMED[offer.spotSubtype ?? ''] ?? 'by a landmark';
     case 'square':
-      return 'on a pedestrian square';
+      return 'on a square';
     case 'path':
-      return 'on a footway';
+      return 'on a path';
     case 'street':
       return 'on a side street';
     default:
@@ -75,7 +76,7 @@ export function offerDistance(offer: Pick<DetourOffer, 'offRouteM'>, source: Det
   return source ? `${meters} ${MEASURED_FROM[source]}` : `${meters} away`;
 }
 
-/** The cache card's line on where it is: "At Smok Wawelski · 81 m off your usual route". */
+/** The chest card's line on where it is: "At Smok Wawelski · 81 m off your usual route". */
 export function cachePlace(offer: Pick<DetourOffer, 'name' | 'spotKind' | 'spotSubtype' | 'offRouteM'>, source: Detours['source']): string {
   const place = offerPlace(offer);
   return `${place.charAt(0).toUpperCase()}${place.slice(1)} · ${offerDistance(offer, source)}`;

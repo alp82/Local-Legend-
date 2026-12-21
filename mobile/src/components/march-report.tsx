@@ -184,17 +184,15 @@ export function MarchReport({ march, camp, onClose }: { march: March; camp: Camp
   const scenario = !reclaim && r.scenario ? LAIR_SCENARIOS[r.scenario] : null;
   const lost = unitCount(r.lost);
   const victory = won && !reclaim;
-  const title = reclaim ? (won ? 'Land reclaimed!' : 'The Mist held') : r.trap ? 'A trap!' : won ? 'Victory!' : 'Defeat';
+  const title = reclaim ? (won ? 'Land reclaimed!' : 'Not enough Attack') : r.trap ? 'It was a trap!' : won ? 'Victory!' : 'Defeat';
   const line = reclaim
     ? won
-      ? `${fmt.format(r.cells ?? 0)} cell${r.cells === 1 ? '' : 's'} of land are yours again.`
-      : 'Not enough Attack to push the Mist back.'
+      ? 'The land is yours again.'
+      : 'The Mist kept the land.'
     : r.trap
-      ? (scenario?.line ?? 'It was a trap.')
-      : won
-        ? `${scenario ? scenario.name : 'The lair'} cleared. The road is safe again.`
-        : `The monsters held their lair.${scenario ? ` It was: ${scenario.name}.` : ''}`;
-  const badge = !won ? null : r.led ? 'Led the charge · +25%' : lost === 0 ? 'Clean Victory' : 'Hard-won Victory';
+      ? 'You get no loot from a trap.'
+      : [won ? 'You cleared the lair.' : 'The lair was too strong.', scenario?.was].filter(Boolean).join(' ');
+  const badge = won && r.led ? 'You led the charge: +25% Attack' : null;
   // A reclaim pays in land, and may bring nothing else home.
   const spoils = { ...r.loot, xp: r.loot?.xp ?? 0 };
   const anySpoils = Object.values(spoils).some((n) => n > 0);
@@ -349,16 +347,16 @@ export function MarchReport({ march, camp, onClose }: { march: March; camp: Camp
 
                 <View style={styles.lines}>
                   <Text style={styles.armyLine}>{`Sent: ${unitsText(march.units)}`}</Text>
-                  <Text style={[styles.armyLine, lost > 0 && styles.fallen]}>{lost > 0 ? `Fallen: ${unitsText(r.lost)}` : 'No one fell'}</Text>
+                  <Text style={[styles.armyLine, lost > 0 && styles.fallen]}>{lost > 0 ? `Lost: ${unitsText(r.lost)}` : 'No units lost'}</Text>
                   <Text style={styles.armyLine}>
-                    {home ? `Returned home: ${unitsText(survivors)}` : `${unitsText(survivors)} march home, back at ${back}`}
+                    {home ? `Home: ${unitsText(survivors)}` : `Home at ${back}: ${unitsText(survivors)}`}
                   </Text>
                 </View>
               </Animated.View>
 
               {won && (
                 <>
-                  {anySpoils && <SectionTitle text="SPOILS" />}
+                  {anySpoils && <SectionTitle text="YOU GOT" />}
                   {anySpoils && <LootTiles m={{ tiles }} loot={spoils} />}
                   {!reclaim && (
                     <Animated.View style={[styles.chestBox, { opacity: tiles }]}>
@@ -377,7 +375,7 @@ export function MarchReport({ march, camp, onClose }: { march: March; camp: Camp
                 </>
               )}
 
-              <MainButton label={won ? (reclaim ? 'Glory to the realm' : 'Claim Spoils') : 'Regroup'} onPress={onClose}>
+              <MainButton label={victory ? 'Collect' : 'OK'} onPress={onClose}>
                 {won && (
                   <Animated.View
                     pointerEvents="none"
@@ -388,7 +386,6 @@ export function MarchReport({ march, camp, onClose }: { march: March; camp: Camp
                   />
                 )}
               </MainButton>
-              {victory && <Text style={styles.footer}>◆ Glory to the realm ◆</Text>}
             </ScrollView>
 
             {/* Gold drifting down the card on a win, each piece on its own share of one 8 s loop. */}
@@ -455,5 +452,4 @@ const styles = StyleSheet.create({
   fallen: { color: UI.bad },
   chestBox: { marginTop: 10 },
   gleam: { position: 'absolute', top: -10, bottom: -10, left: 0, width: 46, backgroundColor: 'rgba(255,255,255,0.22)' },
-  footer: { color: UI.goldText, fontFamily: FONT.title, fontSize: 14, fontWeight: '700', textAlign: 'center', marginTop: 12, letterSpacing: 1 },
 });

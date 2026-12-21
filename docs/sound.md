@@ -12,8 +12,8 @@ polite (`mobile/src/lib/feedback.ts`):
   Sound switch on the Ruler screen is the way to mute them.
 - They play **only while the app is open**: never from the background location task.
 - They play at 70% volume, under the player's own audio.
-- **Sounds**, **Music** and **Vibration** can each be turned off on the Ruler screen ("Sound &
-  Feel"). The choice is kept on the phone (`sound_off`, `music_off`, `haptics_off` in the local
+- **Sounds**, **Music** and **Vibration** can each be turned off on the Ruler screen ("Sound
+and vibration"). The choice is kept on the phone (`sound_off`, `music_off`, `haptics_off` in the local
   key-value table).
 
 ## The moments

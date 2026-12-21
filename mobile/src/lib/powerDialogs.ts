@@ -24,9 +24,9 @@ export function spellDialog(spell: SpellId, powers: Powers, balances: Resources 
     cost: def.cost,
     balances,
   };
-  if (powers.mageGuildLevel < def.mageGuildLevel) return { ...base, note: `Your mages learn it at Mage Guild level ${def.mageGuildLevel}.` };
-  if (spell === 'lure' && powers.lureCastToday) return { ...base, note: 'Cast today. Your mages can cast it again tomorrow.' };
-  if (spell === 'rally' && powers.rallyReady) return { ...base, note: 'Already cast: your next army marches with it.' };
+  if (powers.mageGuildLevel < def.mageGuildLevel) return { ...base, note: `You need Mage Guild level ${def.mageGuildLevel}.` };
+  if (spell === 'lure' && powers.lureCastToday) return { ...base, note: 'You’ve cast it today. Try again tomorrow.' };
+  if (spell === 'rally' && powers.rallyReady) return { ...base, note: 'Your next army already has it.' };
   const row = balances ? spellRow(spell, powers, balances) : null;
   return row && !row.ready ? { ...base, note: row.note, noteBad: true } : base;
 }
@@ -39,7 +39,7 @@ export function tomorrowDialog(powers: Powers, done = false): Dialog {
     kicker: 'Far Sight',
     glyph: SPELL_GLYPHS.farSight,
     title: 'Tomorrow’s detours',
-    body: offers.length === 0 ? 'Nothing yet: walk your usual routes and they’ll appear around them.' : undefined,
+    body: offers.length === 0 ? 'None yet. Try again later.' : undefined,
     lines: offers.map((o) => ({
       resource: REWARD_RESOURCES[o.rewardKind],
       title: `${offerTitle(o)}${o.name ? ` at ${o.name}` : ''}`,
@@ -52,24 +52,24 @@ export function tomorrowDialog(powers: Powers, done = false): Dialog {
 function castLine(r: SpellResult & { ok: true }): string {
   switch (r.spell) {
     case 'lure':
-      return `The detour drifted closer: ${Math.round(r.offRouteM ?? 0)} m from your route now, +${r.addedMin ?? 0} min.`;
+      return `The chest is now ${Math.round(r.offRouteM ?? 0)} m from your route, a +${r.addedMin ?? 0} min detour.`;
     case 'scry':
-      return 'The Mist thins there for your eyes. See what it was hiding.';
+      return 'You can now see what’s inside.';
     case 'ward':
-      return 'For 7 days, the Mist can’t take that land.';
+      return 'The Mist can’t take this land for 7 days.';
     case 'rally':
       return `${spellEffect(r.spell)}.`;
     case 'farSight':
-      return 'Tomorrow’s detours are yours to see.';
+      return 'You can now see tomorrow’s detours.';
   }
 }
 
 /** What came of casting a spell. */
 export function castDialog(r: SpellResult): Dialog {
   const base = { kicker: 'Mage Guild', glyph: SPELL_GLYPHS[r.spell] };
-  if (!r.ok) return { ...base, tone: 'bad', title: 'The spell fizzled', body: refusalText(r), close: 'Close' };
+  if (!r.ok) return { ...base, tone: 'bad', title: 'The spell didn’t work', body: refusalText(r), close: 'Close' };
   if (r.spell === 'farSight') return tomorrowDialog(r.powers, true);
-  return { ...base, tone: 'magic', title: `${rules.spells[r.spell].name} cast!`, body: castLine(r), done: true, close: 'Splendid' };
+  return { ...base, tone: 'magic', title: `${rules.spells[r.spell].name} cast!`, body: castLine(r), done: true };
 }
 
 export function tradeDialog(kind: TradeKind, powers: Powers, balances: Resources): Dialog {
@@ -81,68 +81,67 @@ export function tradeDialog(kind: TradeKind, powers: Powers, balances: Resources
 /** What came of a trade. */
 export function tradedDialog(r: TradeResult): Dialog {
   if (!r.ok) {
-    return { tone: 'bad', kicker: 'Trading Post', resource: tradeGet(r.kind), title: 'No deal', body: refusalText(r), close: 'Close' };
+    return { tone: 'bad', kicker: 'Trading Post', resource: tradeGet(r.kind), title: 'You can’t trade this', body: refusalText(r), close: 'Close' };
   }
   return {
     tone: 'gold',
     kicker: 'Trading Post',
     glyph: '🤝',
-    title: 'A fine deal!',
-    body: r.capped ? 'Your Treasury was full, so some of it was lost.' : 'The merchant tips their hat and loads your cart.',
+    title: 'Trade done!',
+    body: r.capped ? 'Your Treasury was full, so some of it was lost.' : undefined,
     gain: r.get,
     done: true,
-    close: 'Splendid',
   };
 }
 
 const BEACON = { tone: 'gold', kicker: 'Order of the Dawn', glyph: '🔥' } as const;
-const BEACON_BODY = 'Land around it is safe from the surge in every week you walk near it.';
+const BEACON_BODY = 'The land around it is safe from the Sunday surge, as long as you walk near it that week.';
 
-/** Raising a beacon, from the Order of the Dawn: the spot is picked on the map. */
+/** Placing a beacon, from the Order of the Dawn: the spot is picked on the map. */
 export function raiseBeaconDialog(): Dialog {
-  return { ...BEACON, title: 'Raise a beacon', body: `Pick a place you walked near this week. ${BEACON_BODY}` };
+  return { ...BEACON, title: 'Place a beacon', body: `Pick a place you walked near this week. ${BEACON_BODY}` };
 }
 
 /** Taking a beacon down. */
 export function removeBeaconDialog(): Dialog {
   return {
     ...BEACON,
-    title: 'Put it out?',
-    body: 'The land around it loses its protection. Then you can raise the beacon somewhere else.',
-    close: 'Keep it burning',
+    title: 'Remove this beacon?',
+    body: 'The land around it is no longer safe. You can place the beacon somewhere else.',
+    close: 'Keep it',
   };
 }
 
 /** A spell or a beacon aimed at a spot on the map. With a `note`, the spell can't be cast now. */
 export function aimDialog(power: MapPower, powers: Powers, balances: Resources | undefined): Dialog {
-  if (power === 'beacon') return { ...BEACON, title: 'A beacon here?', body: BEACON_BODY };
-  return { ...spellDialog(power, powers, balances), title: `${rules.spells[power].name} here?` };
+  if (power === 'beacon') return { ...BEACON, title: 'Place a beacon here?', body: BEACON_BODY };
+  return { ...spellDialog(power, powers, balances), title: `Cast ${rules.spells[power].name} here?` };
 }
 
 /** What came of raising a beacon. */
 export function beaconDialog(r: { ok: true } | ({ ok: false; reason: string } & Record<string, unknown>)): Dialog {
   if (!r.ok) return { ...BEACON, tone: 'bad', title: 'Not here', body: refusalText(r), close: 'Close' };
-  return { ...BEACON, title: 'The beacon burns!', body: BEACON_BODY, done: true, close: 'Splendid' };
+  return { ...BEACON, title: 'Beacon placed!', body: BEACON_BODY, done: true };
 }
 
 const CASTLE = { tone: 'gold', kicker: 'Your castle', glyph: '🏰' } as const;
 /** What the map says while it waits for the spot. */
-export const CASTLE_AIM = 'Tap your land where your castle should stand';
+export const CASTLE_AIM = 'Tap your land to move your castle there';
 
 /** Moving the castle to a spot tapped on the map. */
 export function moveCastleDialog(): Dialog {
   return {
     ...CASTLE,
-    title: 'Move castle here?',
-    body: 'Detours, lairs and scouts all start from your castle, and the Mist never takes the land around it.',
-    note: 'You can move it once a day. Today’s open detours come along, and lairs follow tomorrow.',
+    title: 'Move your castle here?',
+    body: 'Detours and lairs appear around your castle, and the Mist never takes the land around it.',
+    note: 'You can move it once a day.',
   };
 }
 
 const CASTLE_STAYS: Record<Extract<MoveCastleResult, { ok: false }>['reason'], Pick<Dialog, 'title' | 'body'>> = {
-  no_land: { title: 'Walk first', body: 'Your castle rises where your first walk claims land.' },
-  not_your_land: { title: 'Not your land yet', body: 'Your castle can only stand on land you’ve walked. Pick a spot in your realm, or walk there first.' },
-  once_a_day: { title: 'Already moved today', body: 'Your masons need a rest. You can move it again tomorrow.' },
+  no_land: { title: 'Go for a walk first', body: 'Your castle appears on the first land you claim.' },
+  not_your_land: { title: 'Not your land yet', body: 'Your castle can only stand on your land. Pick another spot, or walk there first.' },
+  once_a_day: { title: 'Already moved today', body: 'You can move it again tomorrow.' },
 };
 
 /** What came of moving it. */
@@ -151,8 +150,7 @@ export function castleMovedDialog(r: MoveCastleResult): Dialog {
   return {
     ...CASTLE,
     title: 'Castle moved!',
-    body: 'Today’s open detours are around it now. Tomorrow’s lairs will be too.',
+    body: 'Today’s detours moved with it. New lairs appear around it tomorrow.',
     done: true,
-    close: 'Splendid',
   };
 }

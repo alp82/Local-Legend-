@@ -216,8 +216,10 @@ script and run it again to repaint the tiles.
   to a slim Activity tab (today's km and the chests left) on the left, with the shoe as a round
   button of its own on the right, under the map buttons; it pulses while it tracks. Tap the tab or
   swipe it up for the full panel, with the shoe back beside the title: today's walk, the week's
-  next goal, the detours, the lairs, and the map's actions (Reclaim, Magic, Debug); tapping a
-  detour or lair opens its card.
+  next goal, the detours, the lairs, and the map's actions (Reclaim, Magic, Debug). The open panel
+  takes the map buttons' room and never goes past the tab bar; a longer list scrolls. Tapping a
+  detour closes the panel and flies the map to its chest (from the Mage Guild's Lure it opens the
+  chest's card), and tapping a lair opens its card.
 
 ## The kingdom scene
 
@@ -277,8 +279,8 @@ reaches it), and the frame's bottom. Behind it is the template's own navy, so th
 
 **Unit screen** (`Template - unit screen.png`, `mobile/src/components/unit-screen.tsx`): the
 portrait filling its gold frame with the tier (I or II) on the frame's shield, the name with the unit's
-crest beside it, the type on the gold ribbon, Attack and Defense, the garrison
-power the unit gives you, its passive on the parchment (or its joke, for a unit without one), this
+crest beside it, the type on the gold ribbon, Attack and Defense, the Total
+Defense the unit gives you, a line on the parchment about what this tier is good for ([words.md](words.md)), this
 week's recruits and when more arrive, a −/count/+/MAX stepper, and Recruit with its gold cost.
 Once Tier II is open and Tier I units are home, a switch under the stepper turns it to upgrading
 them, with the price difference on the button.
@@ -300,7 +302,7 @@ repaints the light of its staff. `mobile/scripts/cut-unit-art.mjs` cuts each one
 castles from the kingdom painting, so every unit looks alike everywhere:
 
 - **portrait** (as much of the figure as fills the frame): the unit screen's gold frame;
-- **thumb** (head and shoulders): the building screens' "Trained here" rows, in a gold frame;
+- **thumb** (head and shoulders): the building screens' "Units" rows, in a gold frame;
 - **card** (wider): the picture on the unit's Army tab card, 12% brighter, as the card sits small
   on dark navy;
 - **crest**: the shield beside the unit's name, with its weapon or mount cut from its painting:
@@ -332,7 +334,7 @@ same.
 **Where units are recruited:** on the unit's screen, and only there, so there's one buy button
 with one set of rules. Two places open it:
 
-- **The building that trains it**, under "Trained here": the units it trains, with what you
+- **The building that trains it**, under "Units": the units it trains, with what you
   have and what's ready.
 - **The Army tab**: your whole collection as cards, and your garrison's power against Sunday's
   surge.
@@ -358,8 +360,8 @@ ring, the Attack-against-Defense panel with the VS shield, the frame) are in
   it is and how far, the monsters in large gold-ringed portraits, the Defense, and the army picker
   in boxed rows. What a lair could hide stays under the hood: the guesses only widen the Defense
   range ("34–85") and shape the odds, and once a Watchtower sees the truth the card names it with
-  its spoils. Once units are picked the panel turns green when they'd win (red when not) and says
-  the odds ("Good odds of victory"), then March out.
+  its loot. Once units are picked the panel turns green when they'd win (red when not) and says
+  the odds ("You'd probably win."), then March out.
 - **The battle report** moves like the "Deed earned" card, with its light, sparkles and gold
   leaf. On a win the card springs in inside a breathing gold glow, the painting lands with a
   flash over the ribbon, light turns over the lair and sparkles twinkle around it, the words rise,

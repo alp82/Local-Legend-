@@ -28,7 +28,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     id: 'barracks',
     place: 'kingdom',
     title: 'Build a Barracks',
-    hint: 'Tap the Barracks plot in your town, then Build. It trains your soldiers.',
+    hint: 'Tap the Barracks plot, then Build. It trains your first units.',
     done: 'Barracks built!',
     icon: 'hammer',
   },
@@ -36,7 +36,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     id: 'recruit',
     place: 'army',
     title: 'Recruit Pikemen',
-    hint: 'Open the Pikeman card and recruit. Soldiers at home defend your land.',
+    hint: 'Open the Pikeman card and recruit. Units at home defend your land.',
     done: 'Pikemen recruited!',
     icon: 'swords',
   },
@@ -44,7 +44,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     id: 'walls',
     place: 'kingdom',
     title: 'Build the Walls',
-    hint: 'The Mist surges every Sunday night. Walls add to your defense.',
+    hint: 'The Mist attacks every Sunday night. Walls hold it back.',
     done: 'Walls built!',
     icon: 'shield',
   },
@@ -52,7 +52,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     id: 'walk',
     place: 'map',
     title: 'Claim your first land',
-    hint: 'Tap the shoe and go for a walk. Head for a glowing ? in the Mist: a mine waits there.',
+    hint: 'Tap the shoe and go for a walk. Head for a glowing ? to find a mine.',
     done: 'Your first land!',
     icon: 'steps',
   },
@@ -60,17 +60,17 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     id: 'lair',
     place: 'map',
     title: 'Raid a lair',
-    hint: 'Lairs lurk in the Mist around your land. Tap one and send your army.',
-    done: 'Your army marches!',
+    hint: 'Tap a lair in the Mist and send your army.',
+    done: 'Your army is on its way!',
     icon: 'lair',
   },
 ];
 
 /** The walk step's line while the shoe is on: nothing to tap, just keep going. */
-export const WALKING_HINT = 'Keep walking: your land appears on the map once your walk is sent.';
+export const WALKING_HINT = 'Keep walking. Your land appears on the map as you go.';
 
 /** The lair step's line when no lair shows yet (they're placed around home, once a day). */
-export const NO_LAIR_HINT = 'Lairs appear in the Mist around your land. Check back soon.';
+export const NO_LAIR_HINT = 'No lairs near your land yet. Check back soon.';
 
 /**
  * What a screen saw, any part of it: the Kingdom and Army tabs know the buildings and the army,
