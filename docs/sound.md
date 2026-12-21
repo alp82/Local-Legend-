@@ -1,7 +1,7 @@
 # Sound and vibration
 
 The game plays a short sound and a vibration at its reward moments, a light tap under the
-finger on its main buttons, and quiet music on the screens away from the map.
+finger on its main buttons, and quiet music on every screen.
 
 People play this on a walk, often with their own music or a podcast on, so the sounds are
 polite (`mobile/src/lib/feedback.ts`):
@@ -37,11 +37,16 @@ One tune, `assets/sounds/music-realm.wav`: a gentle waltz in D Dorian, 16 bars a
 minute (about 37 s, 1.6 MB), looping without a seam. A harp plays the chords throughout; from
 bar 5 a recorder plays the melody over a soft drum, and a low drone of D and A holds it together.
 
-- It plays on the **Kingdom, Army, Ruler and Deeds** screens (`hooks/use-music.ts`), never on the
-  map, where players walk with their own music or nothing at all.
-- It plays at 30% volume, well under the game's sounds, and fades in and out over 1.2 s.
-  Moving between two music screens doesn't stop it, and it carries on where it left off.
-- Leaving the app stops it at once; coming back fades it in again.
+- It plays on **every screen**, the map and the welcome pages included, from the moment the app
+  opens (`app/_layout.tsx`). At first it skipped the map, and players, who are on the map most of
+  the time, thought there was no music.
+- It plays at 60% volume and fades in and out over 1.2 s. Through a phone's speaker, which loses
+  the low notes, that's about 4 dB under the game's sounds. At 30% it was 10 dB under, too faint to
+  notice outdoors.
+- Leaving the app or locking the phone stops it at once, so it never plays from a pocket; coming
+  back fades it in again.
+- After asking it to play, the game checks once a second for 5 seconds that it does, and asks again
+  if not: a player still loading its file can drop the first ask.
 - The phone can't tell the game whether the player's own music or podcast is playing (`expo-audio`
   has no way to ask), so it mixes under it. The **Music** switch turns it off.
 

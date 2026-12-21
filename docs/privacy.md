@@ -1,6 +1,6 @@
 # Local Legend privacy policy
 
-**Last updated:** 16 December 2026
+**Last updated:** 20 December 2026
 
 Local Legend is a walking game by Alper Ortac. This page describes what the
 app records, why, and how to ask for it to be deleted. It applies to the iOS
@@ -33,7 +33,9 @@ for advertising.
 
 The app also stores **game progress** on the same account: claimed land,
 buildings, units, resources, friends you choose to add, and similar kingdom
-state.
+state. If you have friends, or open the Friends screen, it also keeps one picture
+of your kingdom a day, the one friends see (described below), and the invite
+picture made from it. Each picture replaces the one before.
 
 **Analytics events** (app opens, walk batch counts, buildings, recruits,
 detours, weekly surge results) live in the same database. Those events hold
@@ -58,13 +60,26 @@ position is distinct from a recorded walk.
 - Analytics events last as long as the account.
 
 Deleting the account deletes the player row and cascaded game data, including
-walks, land, analytics events, and friends ties.
+walks, land, analytics events, and friends ties. Your invite picture is deleted
+too.
 
 ## Who can see it
 
 - **You**, through the app, for your own land and kingdom.
-- **Friends you add**, for the kingdom information the friends feature
-  shares (name, colour, land outline), once that feature is on.
+- **Friends you add.** Nobody is your friend until one of you accepts the
+  other's invite. Friends see your Ruler's name and hero, your Ruler and Keep
+  levels, how much land you have, and a rough outline of that land with a castle
+  in the middle of its biggest area. It is updated once a day. They do not see
+  your home, your walks, or where you are. The outline can still show which part
+  of town you walk in. Under Friends in the app you can hide your kingdom from
+  all friends, or remove a friend, at any time.
+- **Anyone who has your invite code** can see your Ruler's name. You can replace
+  the code under Friends.
+- **Anyone you send your invite picture to**, and anyone they pass it on to. It
+  shows your Ruler's name and hero, your levels, how much land you have, the
+  rough shape of that land, and your invite code. It has no streets, place names
+  or coordinates. The app shows you the picture before you send it, and you can
+  send an invite without it. A picture you have already sent can't be taken back.
 - **The developer**, to operate the game, fix tracking, and read aggregate
   beta metrics.
 - **Apple**, for TestFlight and App Store review, on the terms of those

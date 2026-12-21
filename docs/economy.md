@@ -197,8 +197,8 @@ closed holds it), it pays at once: 2 days of its level 1 output and 30 XP, throu
 
 A new player's first walk has two mines to aim for: the nearest ones, marked with a "?" in the
 Mist ([map-reveal.md](map-reveal.md)). After that, every part of a city about 800 m wide has a mine
-if there's a street to walk to it, and one shows in the Mist from 250 m, or from anywhere within
-800 m of the castle ([supabase/README.md](../supabase/README.md#sites)).
+if there's a street to walk to it, and one shows as a "?" in the Mist from 250 m, or from anywhere
+within 800 m of the castle ([supabase/README.md](../supabase/README.md#sites)).
 
 A mine that appears on land the player already holds (the map's data grew, or its rules changed)
 pays for its capture the next time their mines pay (`private.settle_mine_output`).

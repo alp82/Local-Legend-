@@ -1,11 +1,13 @@
 import { describe, expect, it } from '@jest/globals';
 
 import type { FirstMine } from '../firstMinesApi';
+import type { Site } from '../sitesApi';
 import {
   aboutDistance,
   cloudRing,
   curtain,
   curtainRadius,
+  hiddenMines,
   metersBetween,
   MIST_START_M,
   mysteryJson,
@@ -94,9 +96,25 @@ describe('the "?" marks', () => {
   const taken = mine('mine:c', -100, 0, true);
 
   it('show the first mines not captured yet', () => {
-    const { features } = JSON.parse(mysteryJson([near, far, taken]));
+    const { features } = JSON.parse(mysteryJson(hiddenMines([near, far, taken], [])));
     expect(features.map((f: { properties: { id: string } }) => f.properties.id)).toEqual(['mine:a', 'mine:b']);
-    expect(JSON.parse(mysteryJson([taken])).features).toEqual([]);
+    expect(hiddenMines([taken], [])).toEqual([]);
+  });
+
+  it('show every mine still under the Mist once, and none on the player’s land', () => {
+    const site = (id: string, visibility: Site['visibility'], kind: Site['kind'] = 'mine'): Site => ({
+      id,
+      kind,
+      subtype: kind === 'mine' ? 'quarry' : 'cafe',
+      name: null,
+      lng: HOME[0],
+      lat: HOME[1],
+      visibility,
+    });
+    const marks = hiddenMines([near, far], [site('mine:a', 'silhouette'), site('mine:b', 'owned'), site('mine:d', 'silhouette'), site('mine:e', 'owned'), site('osm:1', 'silhouette', 'place')]);
+    expect(marks.map((m) => m.id)).toEqual(['mine:a', 'mine:d']);
+    // only where it is: its kind stays a secret
+    expect(Object.keys(marks[0]).sort()).toEqual(['id', 'lat', 'lng']);
   });
 
   it('are framed with the player, with room around them', () => {

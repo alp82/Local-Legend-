@@ -17,7 +17,6 @@ import { ErrorNote, Title } from '@/components/ui';
 import { type CardFooter, UnitCard } from '@/components/unit-card';
 import { UnitScreen } from '@/components/unit-screen';
 import { useKingdom } from '@/hooks/use-kingdom';
-import { useMusic } from '@/hooks/use-music';
 import { useTierUps } from '@/hooks/use-tier-ups';
 import { useReportTutorial, useTutorialStep } from '@/hooks/use-tutorial';
 import { unitCount, unitsText } from '@/lib/army';
@@ -38,7 +37,6 @@ function footerFor(unit: UnitId, kingdom: KingdomState['kingdom']): CardFooter {
 }
 
 export default function ArmyScreen() {
-  useMusic();
   const { state, error, busy, run } = useKingdom();
   const [open, setOpen] = useState<UnitId | null>(null);
   // A unit's Tier II just opened: its card, on whichever tab is in view.

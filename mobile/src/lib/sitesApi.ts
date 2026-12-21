@@ -23,7 +23,8 @@ export type Site = {
   lat: number;
   /**
    * owned: on the player's claimed land, shown fully.
-   * silhouette: under the Mist near the border, shown faintly without a name.
+   * silhouette: still under the Mist, near the player's land or castle, without a name. The map
+   * marks a mine there with a "?" and doesn't say what kind it is (hiddenMines in mapReveal.ts).
    * Sites deeper in the Mist are never returned.
    */
   visibility: 'owned' | 'silhouette';

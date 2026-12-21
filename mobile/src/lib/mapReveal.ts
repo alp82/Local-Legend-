@@ -9,6 +9,7 @@
 // This file is the pure part: the timeline, the words, and the shapes the map draws.
 // hooks/use-map-reveal.ts plays it; components/map-reveal.tsx shows the words.
 import type { FirstMine } from './firstMinesApi';
+import type { Site } from './sitesApi';
 
 export type RevealPhase = 'streets' | 'paint' | 'mist' | 'mines';
 
@@ -133,13 +134,28 @@ export function curtain(center: [number, number], radiusM: number, t: number): C
   };
 }
 
-/** The "?" marks: the first mines not captured yet, as GeoJSON points. */
-export function mysteryJson(mines: readonly FirstMine[]): string {
+/** A "?" mark: a mine under the Mist. */
+export type Mark = { id: string; lng: number; lat: number };
+
+/**
+ * The mines to mark with a "?", once each: a new player's first mines not captured yet, and every
+ * mine the map knows of that the Mist still covers. One on the player's land is never marked.
+ */
+export function hiddenMines(first: readonly FirstMine[], sites: readonly Site[]): Mark[] {
+  const mines = sites.filter((s) => s.kind === 'mine');
+  const owned = new Set(mines.filter((s) => s.visibility === 'owned').map((s) => s.id));
+  const marks = new Map<string, Mark>();
+  for (const { id, lng, lat } of [...first.filter((m) => !m.captured), ...mines]) {
+    if (!owned.has(id)) marks.set(id, { id, lng, lat });
+  }
+  return [...marks.values()];
+}
+
+/** The "?" marks as GeoJSON points. */
+export function mysteryJson(marks: readonly Mark[]): string {
   return JSON.stringify({
     type: 'FeatureCollection',
-    features: mines
-      .filter((m) => !m.captured)
-      .map((m) => ({ type: 'Feature', properties: { id: m.id }, geometry: { type: 'Point', coordinates: [m.lng, m.lat] } })),
+    features: marks.map((m) => ({ type: 'Feature', properties: { id: m.id }, geometry: { type: 'Point', coordinates: [m.lng, m.lat] } })),
   });
 }
 

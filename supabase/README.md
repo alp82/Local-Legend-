@@ -386,6 +386,38 @@ walking within 30 m. The migration `migrations/*_detours.sql` and the
 Clients can only `SELECT` their own rows of the first three. All writes go
 through the functions.
 
+## Friends
+
+Two players who share an invite code see each other's kingdoms, as they stood
+once a day. The design is in [docs/friends.md](../docs/friends.md). The
+migrations `migrations/*_friends.sql`, `migrations/*_friend_kingdoms.sql` and
+`migrations/*_kingdom_card.sql` define it.
+
+### Functions
+
+- `get_invite`, `reset_invite`, `peek_invite`, `accept_invite`: the player's
+  code, a new one, whose a code is, and becoming friends.
+- `get_friends`: the friends with today's picture of their kingdoms.
+- `remove_friend`, `set_share_kingdom`: end a friendship, and show or hide the
+  player's own kingdom.
+- `get_kingdom_card`: what the player's invite picture shows.
+- The Edge Function `friend` (public, no database access) sends a tapped invite
+  link on to the app.
+- The Edge Function `kingdom-card` draws the signed-in player's invite picture
+  and returns a link to it.
+
+### Tables
+
+- `friend_invites`, `friendships`, `friend_settings`.
+- `kingdom_snapshots`: one picture per player who has a friend, replaced each
+  game day by the cron job `kingdom-snapshots`. Players without a friend get one
+  when they open the Friends screen.
+- The private Storage bucket `kingdom-cards`: each player's invite picture, in a
+  folder named after their id. Deleting an account doesn't delete files, so
+  remove the player's folder by hand too.
+
+Clients can't read any of them directly. Everything goes through the functions.
+
 ## Analytics
 
 App opens, walks, detours, builds, recruits, and surge results, stored in

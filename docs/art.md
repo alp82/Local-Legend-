@@ -187,7 +187,7 @@ How it's drawn (`mobile/src/components/map-layers.tsx`):
 - **The border** keeps its inked line and has a soft gold glow along it.
 
 The Mist button switches between High (the default, as above), Full (solid everywhere) and Off.
-Mines near the border show through as faint silhouettes. Change a seed or a color in the texture
+Mines under the Mist show only as gold "?" marks ([map-reveal.md](map-reveal.md#the-marks)). Change a seed or a color in the texture
 script and run it again to repaint the tiles.
 
 ### Art still missing
@@ -439,12 +439,10 @@ glance over the Mist and the land (`components/map-layers.tsx`):
   `scripts/generate-map-paint.mjs`), like the mines' gold, and pulses slowly, about every 2 seconds.
   Defeated lairs don't.
 - **A mine** stands in gold light along the front of its base, like the castle's ring cut in
-  half. On the player's land the light is steady and bright, and the mine flies the player's
-  flag: a navy banner edged in gold with the mine's resource on it. A mine still to capture
-  breathes a fainter light and has no flag. Glow and flag grow and turn with the mine. Zoomed
-  out, a mine sits on a soft gold beacon, bright on the player's land and faint on one to capture.
-- **A place still under the Mist** (its faint silhouette) breathes a soft gold light, brighter
-  and dimmer about every 1.6 seconds, inviting a walk there to reveal it.
+  half, and flies the player's flag: a navy banner edged in gold with the mine's resource on it.
+  Glow and flag grow and turn with the mine. Zoomed out, it sits on a soft gold beacon.
+- **A mine still under the Mist** doesn't show its painting. A gold "?" bobs over the spot, on a
+  glow that breathes with it (`MysteryLayer`), inviting a walk there to find out what it is.
 
 The pulses are paint transitions the map runs natively; JS only flips the target.
 
@@ -482,6 +480,13 @@ map's paintings are cut at full resolution so they stay sharp that large. Home i
 already puts it (`private.home_cell`): the stored home, or until there is one, the first
 ground the player claimed. That's where their first walk started, which for most players is
 their front door. The rest move it ([kingdom.md](kingdom.md#moving-the-castle)).
+
+### Friends on the map
+
+A friend's land is a light wash in their own color with a dashed border, over the Mist, and their
+castle is the same Keep painting at their Keep's level, on a disc of that color instead of the gold
+ring, with their name. The colors, and what friends see, are in
+[friends.md](friends.md#on-the-map).
 
 ### The hero on the map
 

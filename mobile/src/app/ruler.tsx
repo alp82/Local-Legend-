@@ -4,6 +4,7 @@
 //   "<name> the <title>", Ruler and Keep levels, and XP to the next level;
 // - the hero's gift (rename any time, change the hero once a season);
 // - the way to the Deeds (app/deeds.tsx), with how many tiers wait to be claimed;
+// - the way to the Friends (app/friends.tsx), to invite someone;
 // - this week's walk against the next weekly goal, and the journey so far (km walked, land
 //   discovered, chests found);
 // - this Sunday's surge: the Mist's strength against your defense, how much is missing, and a way
@@ -34,6 +35,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DeedMedal } from '@/components/deed-medal';
+import { FriendsGlyph } from '@/components/friends-glyph';
 import { HERO_ART } from '@/components/hero-art';
 import { HeroPicker } from '@/components/hero-picker';
 import { Welcome } from '@/components/welcome';
@@ -42,8 +44,8 @@ import { BackButton, ErrorNote } from '@/components/ui';
 import { unlockArt } from '@/components/unlock-art';
 import { AppWindow } from '@/components/window';
 import { useDeeds } from '@/hooks/use-deeds';
+import { useFriends } from '@/hooks/use-friends';
 import { useKingdom } from '@/hooks/use-kingdom';
-import { useMusic } from '@/hooks/use-music';
 import { useRuler } from '@/hooks/use-ruler';
 import { deedCounts, type DeedView, deedViews } from '@/lib/deeds';
 import { hapticsOn, musicOn, playSound, setHapticsOn, setMusicOn, setSoundOn, soundOn, tap } from '@/lib/feedback';
@@ -93,7 +95,6 @@ const area = acres;
 const dateText = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
 
 export default function RulerScreen() {
-  useMusic();
   const { state, error } = useKingdom();
   const { ruler: me } = useRuler();
   const insets = useSafeAreaInsets();
@@ -244,6 +245,7 @@ export default function RulerScreen() {
         )}
 
         <DeedsLink />
+        <FriendsLink />
 
         {/* This week's walk, and the journey so far. */}
         <View style={[styles.card, styles.split]}>
@@ -408,7 +410,7 @@ function FeelCard() {
         />
       </View>
       <View style={styles.feelRow}>
-        <Text style={styles.body}>Music, away from the map</Text>
+        <Text style={styles.body}>Music</Text>
         <Switch
           accessibilityLabel="Music"
           value={music}
@@ -509,6 +511,30 @@ function DeedsLink() {
         <View style={styles.deedsText}>
           <Title text="Deeds" />
           <Text style={[styles.body, ready > 0 && styles.deedsReadyText]}>{line}</Text>
+        </View>
+        <Text style={styles.deedsChevron}>›</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+/** The way to the Friends screen: how many there are, or what inviting one brings. */
+function FriendsLink() {
+  const count = useFriends().friends?.friends.length ?? 0;
+  const line = count === 0 ? 'Invite someone and see their kingdom on your map' : `${count} friend${count === 1 ? '' : 's'} · Invite another`;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Friends: ${line}`}
+      onPress={() => router.push('/friends')}
+      style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
+      <View style={styles.deedsRow}>
+        <View style={styles.emblem}>
+          <FriendsGlyph size={24} edge={UI.well} />
+        </View>
+        <View style={styles.deedsText}>
+          <Title text="Friends" />
+          <Text style={styles.body}>{line}</Text>
         </View>
         <Text style={styles.deedsChevron}>›</Text>
       </View>
