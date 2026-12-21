@@ -21,7 +21,7 @@ import { lairStyles, NamePlate, PLATE, PopupCard, PopupCardView, popupWidth, Rul
 import { LevelUpCard } from '@/components/level-up-card';
 import { LOOT } from '@/components/loot-art';
 import { RADIUS, UI } from '@/components/theme';
-import { DIRECTION_NAMES, reportLine, ScoutReportPopup, ScoutReportView, ScoutSend } from '@/components/scouts';
+import { reportLine, ScoutReportPopup, ScoutReportView, ScoutSend } from '@/components/scouts';
 import { TierUpCard } from '@/components/tier-up-card';
 import { Button, Chip, ErrorNote } from '@/components/ui';
 import { unitArt } from '@/components/unit-art';
@@ -56,6 +56,7 @@ import { castSpell, type Powers, removeBeacon, trade, type TradeKind } from '@/l
 import { type BuildingId, type ResourceId, type Resources, rules, type SpellId, type UnitId } from '@/lib/rules.generated';
 import { openTier, type Tier, TIER2_NAMES, tier2Gain, troopId, troopName, troopStats } from '@/lib/troops';
 import { garrisonOf, isRecruitable, recruitOutcome, unitPlural, unitStatus } from '@/lib/units';
+import { DIRECTION_NAMES, scoutFailure } from '@/lib/scouts';
 import { type Direction, type ScoutMission, type Scouts, sendScout } from '@/lib/scoutsApi';
 import { isThisWeeksResult, surgeSummary, type Surge } from '@/lib/surge';
 
@@ -712,12 +713,9 @@ export default function KingdomScreen() {
     try {
       const r = await sendScout(direction);
       reload();
-      if (r.ok) return null;
-      if (r.reason === 'no_scouts') return 'All your scouts are out.';
-      if (r.reason === 'scouted') return `You’ve scouted that way this week. It opens again ${new Date(r.until).toLocaleDateString('en-US', { weekday: 'long' })}.`;
-      if (r.reason === 'not_enough') return `Missing ${formatResources(r.missing)}.`;
-      if (r.reason === 'no_home') return 'Go for a walk to claim land first.';
-      return 'Build a Watchtower first.';
+      // It knows when they're due back, to show the report then.
+      if (r.ok) news.reload();
+      return scoutFailure(r);
     } catch (e) {
       return errorText(e);
     }

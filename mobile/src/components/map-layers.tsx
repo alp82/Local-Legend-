@@ -359,15 +359,27 @@ const CASTLE_SIZE = ['interpolate', ['exponential', 2], ['zoom'], 11, 0.34 * AT_
 /**
  * The player's home as their castle (the Keep's painting, at the `look` of its level), standing on
  * the home point. A marker when zoomed out, part of the map from street zoom (MAP_SCALE_FROM), and
- * always drawn.
+ * always drawn. A tap on the castle opens its panel; its light is a source of its own, so the glow
+ * around it isn't part of the button. A mine, a chest or a lair over it wins the tap (they're drawn
+ * above), and without `onPress` it goes to the map, for when the player is aiming there.
  */
-export const HomeLayer = memo(function HomeLayer({ lng, lat, look }: { lng: number; lat: number; look: 1 | 2 | 3 }) {
+export const HomeLayer = memo(function HomeLayer({
+  lng,
+  lat,
+  look,
+  onPress,
+}: {
+  lng: number;
+  lat: number;
+  look: 1 | 2 | 3;
+  onPress?: () => void;
+}) {
   const data = JSON.stringify({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [lng, lat] } });
   const beat = usePulse(GLOW_PULSE_MS);
   return (
     <>
       <Images images={HOME_ICONS} />
-      <GeoJSONSource id="home" data={data}>
+      <GeoJSONSource id="home-light" data={data}>
         {/* The beacon, raised to the middle of the castle (its anchor is its foot). */}
         <Layer
           type="circle"
@@ -400,6 +412,18 @@ export const HomeLayer = memo(function HomeLayer({ lng, lat, look }: { lng: numb
           }}
           paint={{ 'icon-opacity': beat ? 1 : 0.6, 'icon-opacity-transition': { duration: GLOW_PULSE_MS, delay: 0 } }}
         />
+      </GeoJSONSource>
+      <GeoJSONSource
+        id="home"
+        data={data}
+        hitbox={{ top: 28, right: 18, bottom: 10, left: 18 }}
+        onPress={
+          onPress &&
+          ((e: NativeSyntheticEvent<PressEventWithFeatures>) => {
+            e.stopPropagation();
+            onPress();
+          })
+        }>
         <Layer
           type="symbol"
           id="home-castle"

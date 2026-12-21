@@ -7,7 +7,7 @@ import { HEROES } from '../heroes';
 import { BUILDING_BLURBS } from '../kingdomScene';
 import { REVEAL_CAPTIONS } from '../mapReveal';
 import { castleMovedDialog, moveCastleDialog, raiseBeaconDialog, removeBeaconDialog } from '../powerDialogs';
-import { SPELL_ORDER, spellEffect } from '../powers';
+import { MAP_POWER_TEXT, SPELL_ORDER, spellEffect } from '../powers';
 import { type BuildingId, rules } from '../rules.generated';
 import { TUTORIAL_STEPS } from '../tutorial';
 import { UNIT_INFO } from '../units';
@@ -30,6 +30,7 @@ const TEXTS = strings([
   [moveCastleDialog(), raiseBeaconDialog(), removeBeaconDialog()],
   (['no_land', 'not_your_land', 'once_a_day'] as const).map((reason) => castleMovedDialog({ ok: false, reason })),
   SPELL_ORDER.map(spellEffect),
+  MAP_POWER_TEXT,
   TUTORIAL_STEPS.map((s) => [s.title, s.hint, s.done]),
   Object.values(UNIT_INFO).map((u) => u.about),
 ]);

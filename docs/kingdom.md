@@ -84,7 +84,8 @@ what the sheet says, in crystal and gems.
 Tapping a spell opens its card: what it does, and what it costs beside what the
 player has ([art.md](art.md#asking-before-something-is-spent)). Rally and Far
 Sight are cast right there. Scry and Ward go on to the map, ready to aim, and
-Lure to today's detours.
+Lure to today's detours. On the map, tapping the castle offers Scry, Ward and a
+beacon too.
 
 The radii and days the sheet gives only in words are in
 `private.spell_settings()`. `public.cast_spell` records each cast in
@@ -243,8 +244,8 @@ Pikemen, now at Tier II", `components/tier-up-card.tsx`, remembered in the
 
 The castle stands on the first land the player claimed, where their first walk
 began. That isn't always where they live, so they can move it: **Move your
-castle** on the Keep's screen, or **♜ Move castle** in the map's Activity
-panel. Either way the map waits for a tap on the player's land, asks, and
+castle** on the Keep's screen, or **Move castle** on the castle's panel (tap
+the castle on the map). Either way the map waits for a tap on the player's land, asks, and
 shows the castle standing there.
 
 - It goes on the player's own land: their cell nearest the tap, at most 40 m

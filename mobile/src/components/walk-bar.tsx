@@ -5,8 +5,8 @@
 //   the map shows as much as it can; the shoe starts and stops tracking in one tap, and pulses
 //   while it tracks. Tap the tab or swipe it up for the full panel: a title and a line about
 //   walking with the shoe beside them, today's walk, the week's next goal, today's detours, the
-//   lairs in the Mist, and the map's actions (Reclaim, Magic). It is as tall as what's in it, up
-//   to the room the screen gives it, and the list scrolls past that. During the first steps
+//   lairs in the Mist, and Debug. What the kingdom can do on the map is on the castle
+//   (castle-card.tsx). It is as tall as what's in it, up to the room the screen gives it, and the list scrolls past that. During the first steps
 //   (docs/tutorial.md), a gold ring and a tag point at the shoe until the first walk.
 // Shows what the server returns; the app never computes a reward.
 
@@ -95,7 +95,7 @@ export function MapStats({
   );
 }
 
-export type WalkAction = { key: string; label: string; on?: boolean; onPress: () => void };
+export type WalkAction = { key: string; label: string; onPress: () => void };
 
 type Props = {
   tracking: boolean;
@@ -301,7 +301,7 @@ export function WalkBar({ tracking, onToggleTracking, open, onOpen, today, week,
                 key={a.key}
                 accessibilityRole="button"
                 onPress={a.onPress}
-                style={({ pressed }) => [styles.action, a.on && styles.actionOn, pressed && styles.pressed]}>
+                style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
                 <Text style={styles.actionText}>{a.label}</Text>
               </Pressable>
             ))}
@@ -506,6 +506,5 @@ const styles = StyleSheet.create({
   tagLair: { color: UI.bad },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   action: { borderRadius: RADIUS.button, borderWidth: 1, borderColor: UI.line, backgroundColor: UI.raised, paddingHorizontal: 14, paddingVertical: 9 },
-  actionOn: { backgroundColor: UI.action, borderColor: UI.goldLine },
   actionText: { color: UI.cream, fontSize: 14, fontWeight: '700' },
 });

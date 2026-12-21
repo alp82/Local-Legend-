@@ -195,8 +195,8 @@ is a placeholder in `private.pocket_settings()`.
 - **No rewards:** reclaiming pays no walking resources or XP. Only the land
   comes back.
 
-In the app, the **⚑ Reclaim land** button on the map turns the next tap into a
-spot: the cells that can be reclaimed light up in gold, a panel says how much land
+In the app, **Reclaim land** on the castle's panel (tap the castle on the map)
+turns the next tap into a spot: the cells that can be reclaimed light up in gold, a panel says how much land
 that is (in acres) and the Attack it needs, or why nothing can be reclaimed there, and
 **Choose units** opens the army picker.
 

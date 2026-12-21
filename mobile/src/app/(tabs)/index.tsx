@@ -39,8 +39,10 @@ import { MineCard } from '@/components/mine-card';
 import { NewsCard } from '@/components/news-card';
 import { CacheCard } from '@/components/cache-card';
 import { CampCard } from '@/components/camp-card';
+import { CastleCard } from '@/components/castle-card';
 import { MarchReport } from '@/components/march-report';
 import { ReclaimCard, ReclaimPanel } from '@/components/reclaim-card';
+import { ScoutSendPopup } from '@/components/scouts';
 import { previewReclaim, type ReclaimPreview } from '@/lib/armyApi';
 import { useArmy } from '@/hooks/use-army';
 import { campsJson, cellsJson, marchJson, marchPhase } from '@/lib/army';
@@ -56,6 +58,7 @@ import { useLand } from '@/hooks/use-land';
 import { useLevelUps } from '@/hooks/use-level-ups';
 import { useMapAsk } from '@/hooks/use-map-ask';
 import { useMineLevels } from '@/hooks/use-mine-levels';
+import { useScouts } from '@/hooks/use-scouts';
 import { useSettled } from '@/hooks/use-settled';
 import { useReportTutorial, useTutorialAsk, useTutorialStep } from '@/hooks/use-tutorial';
 import { useLegendMap, useLegendMapStart } from '@/hooks/use-legend-map';
@@ -70,6 +73,7 @@ import { MAP_POWER_TEXT, type MapPower, mapPowers, zonesJson } from '@/lib/power
 import { castSpell, placeBeacon } from '@/lib/powersApi';
 import { artTier, formatResources } from '@/lib/kingdom';
 import { rules } from '@/lib/rules.generated';
+import { scoutsOut } from '@/lib/scouts';
 import { useSites } from '@/hooks/use-sites';
 import { setStartPlace, useStartPlace } from '@/hooks/use-start-place';
 import { getKv, onQueueEvent, setKv } from '@/lib/db';
@@ -292,12 +296,17 @@ export default function MapScreen() {
   const [reclaimSpot, setReclaimSpot] = useState<ReclaimPreview | null>(null);
   const [reclaimChoosing, setReclaimChoosing] = useState(false);
   const reclaimData = useMemo(() => cellsJson(reclaimSpot?.cells ?? []), [reclaimSpot]);
-  // ✦ Magic: Scry, Ward or a beacon, aimed with the next tap; and the castle, to move it there.
+  // Scry, Ward or a beacon, aimed with the next tap; and the castle, to move it there.
   const magicChoices = fakeOn ? [] : mapPowers(powers);
-  const [magicMenu, setMagicMenu] = useState(false);
   const [magic, setMagic] = useState<MapPower | 'castle' | null>(null);
-  const spell = magic === 'castle' ? null : magic;
-  // The walk bar at the bottom: closed, or open on today's walk, detours, lairs and actions.
+  /** The next tap on the map picks a spot. */
+  const aiming = reclaimMode || magic !== null;
+  // The castle's panel: scouts, reclaiming, spells and moving it. The scouts load as it opens.
+  const [castleOpen, setCastleOpen] = useState(false);
+  const scoutsState = useScouts(castleOpen, economy.set);
+  /** The compass to send a scout is asked for. */
+  const [scouting, setScouting] = useState(false);
+  // The walk bar at the bottom: closed, or open on today's walk, detours and lairs.
   const [barOpen, setBarOpen] = useState(false);
   /** The Mage Guild sent the player to pick a detour to Lure: a tap in the list opens its card. */
   const [luring, setLuring] = useState(false);
@@ -321,7 +330,6 @@ export default function MapScreen() {
     clearSelection();
     setReclaimMode(false);
     setReclaimSpot(null);
-    setMagicMenu(false);
     setMagic(ask === 'detours' || typeof ask === 'object' ? null : ask);
     setBarOpen(ask === 'detours');
     setLuring(ask === 'detours');
@@ -458,6 +466,22 @@ export default function MapScreen() {
     setSelectedCamp(null);
     setSelectedMystery(null);
     setSelectedFriend(null);
+    setCastleOpen(false);
+    setScouting(false);
+  }
+
+  function openCastle() {
+    clearSelection();
+    setBarOpen(false);
+    setReclaimSpot(null);
+    setCastleOpen(true);
+  }
+
+  /** From the castle's panel: the next tap on the map picks where. */
+  function aim(at: MapPower | 'castle' | 'reclaim') {
+    clearSelection();
+    setReclaimMode(at === 'reclaim');
+    setMagic(at === 'reclaim' ? null : at);
   }
 
   function onOfferPress(feature: GeoJSON.Feature) {
@@ -468,6 +492,15 @@ export default function MapScreen() {
   function onCampPress(feature: GeoJSON.Feature) {
     clearSelection();
     setSelectedCamp(Number(feature.properties?.id));
+  }
+
+  /** A scout's report brings a find, and the lairs they found show on the map. */
+  function newsSeen() {
+    if (news.item?.kind === 'scout') {
+      economy.reload();
+      armyState.reload();
+    }
+    news.dismiss();
   }
 
   function closeReport() {
@@ -628,9 +661,9 @@ export default function MapScreen() {
   const cam = useFollowCamera(cameraRef, canShowLocation, intro.holdCamera, castleAt ?? picked);
   // A new Ruler level, congratulated once every other card has had its turn.
   const levelUps = useLevelUps(debug.fakeTerritory ? undefined : economy.economy?.rulerLevel);
-  const newsUp = news.item && !offer && !selected && !camp && !report && !mystery && !friend && !dialog ? news.item : null;
+  const newsUp = news.item && !offer && !selected && !camp && !report && !mystery && !friend && !castleOpen && !dialog ? news.item : null;
   const showLevelUp = useSettled(
-    !!levelUps.up && onMap && !hudOff && !news.item && !offer && !selected && !camp && !report && !mystery && !friend && !dialog && !reclaimSpot && !prompt && !startAsk,
+    !!levelUps.up && onMap && !hudOff && !news.item && !offer && !selected && !camp && !report && !mystery && !friend && !castleOpen && !dialog && !reclaimSpot && !prompt && !startAsk,
   );
   const selectedMine = selected?.kind === 'mine' ? mineForSite(selected.subtype) : null;
   // The map's own controls sit just below the top bar and the button row.
@@ -641,46 +674,8 @@ export default function MapScreen() {
   // player's own ground, so far-off land stays parchment too.
   const [initialViewState] = useState(() => cam.initialViewState);
 
-  // The map's actions, in the open walk bar. Each closes the bar, so the map is free to tap.
-  const walkActions: WalkAction[] = [];
-  if (army)
-    walkActions.push({
-      key: 'reclaim',
-      label: reclaimMode ? 'Cancel reclaim' : '⚑ Reclaim land',
-      on: reclaimMode,
-      onPress: () => {
-        setBarOpen(false);
-        setReclaimSpot(null);
-        setMagic(null);
-        setMagicMenu(false);
-        setReclaimMode((m) => !m);
-      },
-    });
-  if (magicChoices.length > 0)
-    walkActions.push({
-      key: 'magic',
-      label: spell ? 'Cancel spell' : '✦ Cast a spell',
-      on: !!spell || magicMenu,
-      onPress: () => {
-        setBarOpen(false);
-        setReclaimMode(false);
-        setMagic(null);
-        if (!spell) setMagicMenu((m) => !m);
-      },
-    });
-  if (home && !fakeOn)
-    walkActions.push({
-      key: 'castle',
-      label: magic === 'castle' ? 'Cancel move' : '♜ Move castle',
-      on: magic === 'castle',
-      onPress: () => {
-        setBarOpen(false);
-        setReclaimMode(false);
-        setMagicMenu(false);
-        setMagic((m) => (m === 'castle' ? null : 'castle'));
-      },
-    });
-  walkActions.push({ key: 'debug', label: 'Debug', onPress: () => router.push('/debug') });
+  const walkActions: WalkAction[] = [{ key: 'debug', label: 'Debug', onPress: () => router.push('/debug') }];
+  const castleUp = castleOpen && !!home && !fakeOn && !prompt;
 
   const real = !debug.fakeTerritory;
   const problems = [
@@ -689,6 +684,7 @@ export default function MapScreen() {
     problem('Your kingdom', economy.error),
     real ? problem('Detours', detoursState.error) : null,
     real ? problem('Mines', sitesState.error) : null,
+    castleOpen ? problem('Scouts', scoutsState.error) : null,
   ].filter((text, at, all): text is string => text !== null && all.indexOf(text) === at);
 
   return (
@@ -760,7 +756,7 @@ export default function MapScreen() {
           }}
         />
         <GridLayer data={gridJson} />
-        {home && !fakeOn && <HomeLayer lng={home.lng} lat={home.lat} look={artTier(buildings.keep ?? 1, rules.buildings.keep.maxLevel)} />}
+        {home && !fakeOn && <HomeLayer lng={home.lng} lat={home.lat} look={artTier(buildings.keep ?? 1, rules.buildings.keep.maxLevel)} onPress={aiming ? undefined : openCastle} />}
         <SitesLayer data={sitesData} onPress={onSitePress} />
         <MysteryLayer
           data={mysteryData}
@@ -809,20 +805,6 @@ export default function MapScreen() {
             {legendMap.tiles && legendMap.visible && legendMap.pendingOnScreen > 0 && (
               <Chip busy text="Painting the map…" />
             )}
-            {magicMenu &&
-              !magic &&
-              magicChoices.map((p) => (
-                <Chip
-                  key={p}
-                  tone="on"
-                  text={MAP_POWER_TEXT[p].label}
-                  onPress={() => {
-                    setMagicMenu(false);
-                    setReclaimMode(false);
-                    setMagic(p);
-                  }}
-                />
-              ))}
             {magic && (
               <Chip
                 wrap
@@ -919,9 +901,46 @@ export default function MapScreen() {
 
             {friend && !selected && !offer && !camp && !mystery && <FriendCard friend={friend} onClose={() => setSelectedFriend(null)} />}
 
+            {castleUp && (
+              <CastleCard
+                line={scoutsOut(scoutsState.scouts) ?? undefined}
+                scouting={scouting && !scoutsState.scouts && !scoutsState.error}
+                powers={magicChoices}
+                onScout={
+                  (buildings.watchtower ?? 0) > 0 || (scoutsState.scouts?.total ?? 0) > 0
+                    ? () => {
+                        if (scoutsState.error) scoutsState.reload();
+                        setScouting(true);
+                      }
+                    : undefined
+                }
+                onReclaim={army ? () => aim('reclaim') : undefined}
+                onPower={aim}
+                onMove={() => aim('castle')}
+                onClose={clearSelection}
+              />
+            )}
+            {castleUp && scouting && scoutsState.scouts && (
+              <ScoutSendPopup
+                scouts={scoutsState.scouts}
+                gold={economy.economy?.resources.gold ?? 0}
+                busy={scoutsState.busy}
+                onSend={async (direction) => {
+                  const why = await scoutsState.send(direction);
+                  if (!why) {
+                    setScouting(false);
+                    // It knows when they're due back, to show the report then.
+                    news.reload();
+                  }
+                  return why;
+                }}
+                onClose={() => setScouting(false)}
+              />
+            )}
+
             {startAsk && <StartAsk onPick={() => setPickMode(true)} onLater={putOffMapReveal} />}
 
-            {newsUp && <NewsCard item={newsUp} rulerLevel={economy.economy?.rulerLevel ?? 1} onClose={news.dismiss} />}
+            {newsUp && <NewsCard item={newsUp} rulerLevel={economy.economy?.rulerLevel ?? 1} onClose={newsSeen} />}
 
             {showLevelUp && levelUps.up && <LevelUpCard {...levelUps.up} ruler={ruler ?? null} onClose={levelUps.dismiss} />}
 
@@ -944,14 +963,14 @@ export default function MapScreen() {
               </ErrorNote>
             ))}
 
-            {/* Just above the walk bar: whose map it is, and a column of map buttons: the compass, a Recenter button once you've moved off (its place kept, so the compass never jumps), the Castle button that flies home (or the flag to pick where to start), and the way to the Friends. The open bar takes their room; they stay mounted, so the compass keeps its bearing. */}
+            {/* Just above the walk bar: whose map it is, and a column of map buttons: the compass, a Recenter button once you've moved off (its place kept, so the compass never jumps), the Castle button that flies home and opens the castle's panel (or the flag to pick where to start), and the way to the Friends. The open bar and the castle's panel take their room; they stay mounted, so the compass keeps its bearing. */}
             <View style={styles.controls} pointerEvents="box-none">
               <Text
                 style={styles.attribution}
                 onPress={() => Linking.openURL('https://www.openstreetmap.org/copyright')}>
                 © OpenFreeMap © OpenMapTiles © OpenStreetMap contributors
               </Text>
-              <View style={[styles.mapButtons, barOpen && styles.away]} pointerEvents={barOpen ? 'none' : 'box-none'}>
+              <View style={[styles.mapButtons, (barOpen || castleUp) && styles.away]} pointerEvents={barOpen || castleUp ? 'none' : 'box-none'}>
                 <MapCompass ref={compassRef} onPress={() => void cameraRef.current?.setStop({ bearing: 0, duration: 400 })} />
                 <View style={styles.recenterSlot} pointerEvents="box-none">
                   {!cam.follow && canShowLocation && (
@@ -974,7 +993,11 @@ export default function MapScreen() {
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Go to my castle"
-                    onPress={() => cam.flyTo([home.lng, home.lat])}
+                    accessibilityHint="Shows what your castle can do"
+                    onPress={() => {
+                      cam.flyTo([home.lng, home.lat]);
+                      if (!aiming) openCastle();
+                    }}
                     hitSlop={6}
                     style={({ pressed }) => [styles.recenter, pressed && styles.recenterPressed]}>
                     <Image source={CASTLE_ICON} style={styles.castleIcon} />
@@ -1008,6 +1031,7 @@ export default function MapScreen() {
               open={barOpen}
               onOpen={(open) => {
                 setBarOpen(open);
+                setCastleOpen(false);
                 setLuring(false);
               }}
               today={economy.economy?.today ?? null}
