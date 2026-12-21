@@ -23,7 +23,6 @@ import {
   ActivityIndicator,
   Image,
   type ImageSourcePropType,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -41,6 +40,7 @@ import { Welcome } from '@/components/welcome';
 import { FONT, RADIUS, UI } from '@/components/theme';
 import { BackButton, ErrorNote } from '@/components/ui';
 import { unlockArt } from '@/components/unlock-art';
+import { AppWindow } from '@/components/window';
 import { useDeeds } from '@/hooks/use-deeds';
 import { useKingdom } from '@/hooks/use-kingdom';
 import { useMusic } from '@/hooks/use-music';
@@ -376,11 +376,11 @@ export default function RulerScreen() {
         <HowToPlay />
       </ScrollView>
       {back}
-      <Modal visible={editing !== null} animationType="slide" onRequestClose={() => setEditing(null)}>
-        {editing && me && (
+      {editing && me && (
+        <AppWindow animation="slide" onClose={() => setEditing(null)}>
           <HeroPicker current={me} startWith={editing.startWith} onDone={() => setEditing(null)} onCancel={() => setEditing(null)} />
-        )}
-      </Modal>
+        </AppWindow>
+      )}
     </View>
   );
 }
@@ -473,9 +473,11 @@ function HowToPlay() {
           <Text style={styles.deedsChevron}>›</Text>
         </View>
       </Pressable>
-      <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
-        <Welcome last="Got it" onDone={() => setOpen(false)} onClose={() => setOpen(false)} />
-      </Modal>
+      {open && (
+        <AppWindow animation="slide" onClose={() => setOpen(false)}>
+          <Welcome last="Got it" onDone={() => setOpen(false)} onClose={() => setOpen(false)} />
+        </AppWindow>
+      )}
     </>
   );
 }

@@ -8,9 +8,8 @@
 // - gold leaves drift down the card, and a gleam sweeps across Collect.
 // With Reduce Motion on, it shows all of that standing still.
 //
-// The laurels, ribbon and backdrop are cut from the mockup and the rays, glow, sparkles and leaves
-// drawn by scripts/generate-deed-art.mjs, in assets/deeds/. The medal is placed by the mockup's own
-// layout: every MEDAL_BOX position is in mockup pixels, divided by PX_PER_DP.
+// The backdrop is cut from the mockup and the rays, glow, sparkles and leaves drawn by
+// scripts/generate-deed-art.mjs, in assets/deeds/. The medal is medal-wreath.tsx's.
 
 import { useEffect, useState } from 'react';
 import {
@@ -19,7 +18,6 @@ import {
   Easing,
   Image,
   type ImageSourcePropType,
-  Modal,
   Pressable,
   StyleSheet,
   Text,
@@ -33,24 +31,15 @@ import { celebrate } from '@/lib/feedback';
 import { RESOURCE_IDS } from '@/lib/kingdom';
 import { type DeedTierId, rules } from '@/lib/rules.generated';
 
-import { DEED_ART } from './deed-medal';
 import { CardFrame, LAIR_ART, LAIR_NAVY, LAIR_RADIUS, MainButton, SectionTitle } from './lair-ui';
 import { LOOT } from './loot-art';
+import { LAUREL_ART, LAUREL_SIZE, MedalWreath, px, WREATH } from './medal-wreath';
 import { FONT, UI } from './theme';
+import { AppWindow } from './window';
 
 type Claimed = Extract<ClaimDeedResult, { ok: true }>;
 
 const ART = {
-  laurel: {
-    bronze: require('@/assets/deeds/laurel-bronze.png'),
-    silver: require('@/assets/deeds/laurel-silver.png'),
-    gold: require('@/assets/deeds/laurel-gold.png'),
-  } as Record<DeedTierId, ImageSourcePropType>,
-  ribbon: {
-    bronze: require('@/assets/deeds/ribbon-bronze.png'),
-    silver: require('@/assets/deeds/ribbon-silver.png'),
-    gold: require('@/assets/deeds/ribbon-gold.png'),
-  } as Record<DeedTierId, ImageSourcePropType>,
   backdrop: require('@/assets/deeds/backdrop.png'),
   rays: require('@/assets/deeds/rays.png'),
   glow: require('@/assets/deeds/glow.png'),
@@ -58,31 +47,11 @@ const ART = {
   flake: require('@/assets/deeds/flake.png'),
 };
 
-/** Each tier's metal: the medal's ring, its dark inside, and the ribbon's lettering. */
-const METAL: Record<DeedTierId, { ring: string; rim: string; inside: string; letters: string }> = {
-  bronze: { ring: '#C27A45', rim: '#F0B67C', inside: '#3B2416', letters: '#4A2812' },
-  silver: { ring: '#B9C3D0', rim: '#F4F7FB', inside: '#273142', letters: '#2C3442' },
-  gold: { ring: '#E3AE3A', rim: '#FFE7A0', inside: '#3E2C0A', letters: '#563805' },
-};
-
 const TAGLINE: Record<DeedTierId, string> = {
   bronze: 'Your journey has reached a new milestone.',
   silver: 'Your name is spreading across the realm.',
   gold: 'The whole realm will sing of this.',
 };
-
-/** Mockup pixels per dp (scripts/generate-deed-art.mjs). */
-const PX_PER_DP = 1.9;
-const px = (v: number) => v / PX_PER_DP;
-/** The medal's box in the mockup, and where its pieces sit in it. */
-const MEDAL_BOX = { x: 300, y: 360, w: 340, h: 250 };
-const RING = { cx: 470, cy: 470, r: 104 };
-const LAUREL = { x: 312, y: 400, w: 100, h: 148 };
-const RIBBON = { x: 334, y: 516, w: 274, h: 90 };
-/** The ribbon's lettering, centered here. */
-const LETTERS = { cx: 471, cy: 548, w: 190 };
-const at = (x: number, y: number) => ({ left: px(x - MEDAL_BOX.x), top: px(y - MEDAL_BOX.y) });
-const CENTER = at(RING.cx, RING.cy);
 
 /** Sparkles around the medal: [dx, dy] from its center in dp, size, delay in ms. */
 const SPARKLES: [number, number, number, number][] = [
@@ -119,7 +88,6 @@ export function DeedWonCard({ result, onClose }: { result: Claimed; onClose: () 
   const loot = RESOURCE_IDS.filter((r) => (result.reward[r] ?? 0) > 0);
   const capped = result.capped ? RESOURCE_IDS.filter((r) => (result.capped?.[r] ?? 0) > 0) : [];
   const tier = result.tier;
-  const metal = METAL[tier];
 
   // Entrances: the card, the medal (with a flash), the words, the rewards.
   const card = useValue();
@@ -199,7 +167,7 @@ export function DeedWonCard({ result, onClose }: { result: Claimed; onClose: () 
   });
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+    <AppWindow onClose={onClose}>
       <View style={styles.root}>
         <Pressable style={styles.scrim} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} />
         <Animated.View
@@ -262,7 +230,7 @@ export function DeedWonCard({ result, onClose }: { result: Claimed; onClose: () 
                 source={ART.rays}
                 style={[
                   styles.centered,
-                  { width: 330, height: 330, left: CENTER.left - 165, top: CENTER.top - 165 },
+                  { width: 330, height: 330, left: WREATH.cx - 165, top: WREATH.cy - 165 },
                   {
                     opacity: medal.interpolate({ inputRange: [0, 1], outputRange: [0, 0.95], extrapolate: 'clamp' }),
                     transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }],
@@ -273,7 +241,7 @@ export function DeedWonCard({ result, onClose }: { result: Claimed; onClose: () 
                 source={ART.glow}
                 style={[
                   styles.centered,
-                  { width: 220, height: 220, left: CENTER.left - 110, top: CENTER.top - 110 },
+                  { width: 220, height: 220, left: WREATH.cx - 110, top: WREATH.cy - 110 },
                   {
                     opacity: Animated.multiply(medal, breathe.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0.95] })),
                     transform: [{ scale: breathe.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1.12] }) }],
@@ -285,7 +253,7 @@ export function DeedWonCard({ result, onClose }: { result: Claimed; onClose: () 
                 source={ART.glow}
                 style={[
                   styles.centered,
-                  { width: 200, height: 200, left: CENTER.left - 100, top: CENTER.top - 100 },
+                  { width: 200, height: 200, left: WREATH.cx - 100, top: WREATH.cy - 100 },
                   {
                     opacity: flash.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 1, 0] }),
                     transform: [{ scale: flash.interpolate({ inputRange: [0, 1], outputRange: [0.4, 2.6] }) }],
@@ -301,42 +269,7 @@ export function DeedWonCard({ result, onClose }: { result: Claimed; onClose: () 
                     transform: [{ scale: medal.interpolate({ inputRange: [0, 1], outputRange: [0.2, 1] }) }],
                   },
                 ]}>
-                <Image source={ART.laurel[tier]} style={[styles.abs, at(LAUREL.x, LAUREL.y), { width: px(LAUREL.w), height: px(LAUREL.h) }]} />
-                <Image
-                  source={ART.laurel[tier]}
-                  style={[
-                    styles.abs,
-                    at(2 * RING.cx - LAUREL.x - LAUREL.w, LAUREL.y),
-                    { width: px(LAUREL.w), height: px(LAUREL.h), transform: [{ scaleX: -1 }] },
-                  ]}
-                />
-                <View
-                  style={[
-                    styles.abs,
-                    styles.ring,
-                    at(RING.cx - RING.r, RING.cy - RING.r),
-                    {
-                      width: px(RING.r * 2),
-                      height: px(RING.r * 2),
-                      borderRadius: px(RING.r),
-                      borderColor: metal.ring,
-                      backgroundColor: metal.inside,
-                    },
-                  ]}>
-                  <View style={[styles.rim, { borderColor: metal.rim, borderRadius: px(RING.r) - 7 }]} />
-                  <Image source={DEED_ART[result.deed]} style={{ width: px(RING.r * 2) * 0.58, height: px(RING.r * 2) * 0.58 }} resizeMode="contain" />
-                </View>
-                <Image source={ART.ribbon[tier]} style={[styles.abs, at(RIBBON.x, RIBBON.y), { width: px(RIBBON.w), height: px(RIBBON.h) }]} />
-                <Text
-                  style={[
-                    styles.abs,
-                    styles.letters,
-                    { color: metal.letters, left: px(LETTERS.cx - MEDAL_BOX.x - LETTERS.w / 2), top: px(LETTERS.cy - MEDAL_BOX.y) - 10, width: px(LETTERS.w) },
-                  ]}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit>
-                  {TIER_NAMES[tier].toUpperCase()}
-                </Text>
+                <MedalWreath deed={result.deed} tier={tier} />
               </Animated.View>
 
               {SPARKLES.map(([dx, dy, size, delay], i) => {
@@ -347,7 +280,7 @@ export function DeedWonCard({ result, onClose }: { result: Claimed; onClose: () 
                     source={ART.sparkle}
                     style={[
                       styles.abs,
-                      { left: CENTER.left + dx - size / 2, top: CENTER.top + dy - size / 2, width: size, height: size },
+                      { left: WREATH.cx + dx - size / 2, top: WREATH.cy + dy - size / 2, width: size, height: size },
                       {
                         opacity: Animated.multiply(medal, twinkle.interpolate({ inputRange: input, outputRange: out })),
                         transform: [{ scale: twinkle.interpolate({ inputRange: input, outputRange: out.map((o) => 0.6 + o * 0.6) }) }],
@@ -404,15 +337,15 @@ export function DeedWonCard({ result, onClose }: { result: Claimed; onClose: () 
           </View>
         </Animated.View>
       </View>
-    </Modal>
+    </AppWindow>
   );
 }
 
 function Tile({ tier, icon, amount, label }: { tier: DeedTierId; icon: ImageSourcePropType; amount: number; label: string }) {
   return (
     <View style={styles.tile} accessible accessibilityLabel={`${fmt.format(Math.round(amount))} ${label}`}>
-      <Image source={ART.laurel[tier]} style={[styles.tileLaurel, styles.tileLaurelLeft]} />
-      <Image source={ART.laurel[tier]} style={[styles.tileLaurel, styles.tileLaurelRight]} />
+      <Image source={LAUREL_ART[tier]} style={[styles.tileLaurel, styles.tileLaurelLeft]} />
+      <Image source={LAUREL_ART[tier]} style={[styles.tileLaurel, styles.tileLaurelRight]} />
       <Image source={icon} style={styles.tileIcon} resizeMode="contain" />
       <Text style={styles.tileAmount}>{`+${fmt.format(Math.round(amount))}`}</Text>
     </View>
@@ -445,12 +378,9 @@ const styles = StyleSheet.create({
   backdropLeft: { position: 'absolute', left: 0, top: 0, width: px(220), height: px(300) },
   backdropRight: { position: 'absolute', right: 0, top: 0, width: px(220), height: px(300), transform: [{ scaleX: -1 }] },
 
-  medalBox: { width: px(MEDAL_BOX.w), height: px(MEDAL_BOX.h) },
+  medalBox: { width: WREATH.width, height: WREATH.height },
   centered: { position: 'absolute' },
   abs: { position: 'absolute' },
-  ring: { borderWidth: 7, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  rim: { ...StyleSheet.absoluteFill, borderWidth: 1.5, opacity: 0.7 },
-  letters: { fontFamily: FONT.title, fontSize: 13, fontWeight: '800', letterSpacing: 1.5, textAlign: 'center' },
 
   words: { alignItems: 'center', gap: 4, marginTop: 4, alignSelf: 'stretch' },
   title: {
@@ -482,7 +412,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(10,24,40,0.85)',
     overflow: 'hidden',
   },
-  tileLaurel: { position: 'absolute', top: 10, width: px(LAUREL.w) * 0.5, height: px(LAUREL.h) * 0.5, opacity: 0.22 },
+  tileLaurel: { position: 'absolute', top: 10, width: LAUREL_SIZE.width * 0.5, height: LAUREL_SIZE.height * 0.5, opacity: 0.22 },
   tileLaurelLeft: { left: 6 },
   tileLaurelRight: { right: 6, transform: [{ scaleX: -1 }] },
   tileIcon: { width: 50, height: 50 },

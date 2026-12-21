@@ -32,8 +32,9 @@ export type Site = {
 export type SitesResult = {
   sites: Site[];
   /**
-   * Areas in the box still loading from OpenStreetMap. When it's above 0, call
-   * again later (about 20 s) to get their sites. Don't cache this answer.
+   * Areas in the box still loading from OpenStreetMap, or waiting to (a call loads
+   * 4 at most). When it's above 0, call again later (about 10 s) to get their
+   * sites. Don't cache this answer.
    */
   pending: number;
 };

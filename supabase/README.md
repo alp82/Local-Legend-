@@ -118,8 +118,8 @@ Function fetches the data:
 
 1. The app calls the function with a bounding box. The function verifies the
    caller's JWT.
-1. `claim_site_areas` finds the areas in the box within 150 m of the caller's
-   land that were never fetched or are older than 30 days. An area is a zoom
+1. `claim_site_areas` finds the areas in the box within 250 m of the caller's
+   land, or 800 m of their castle, that were never fetched or are older than 30 days. An area is a zoom
    14 Web Mercator tile, about 1.6 km wide at 50°N. The function leases at
    most 4 areas per call, so two requests never fetch the same area. With
    each area it returns the source filter: the tile layers and values the
@@ -140,6 +140,9 @@ Function fetches the data:
    - Polygons arrive as rings, lines as their middle vertex.
    - `building_cover` holds the share of each of the 8 × 8 grid cells (about
      200 m) covered by building footprints.
+   - `walk_points` holds, for each of those cells, the point nearest its center
+     on a street or path anyone may walk, or null. The source filter names them
+     by the same rules as detour spots.
 1. `ingest_site_area` filters and classifies the elements, derives mine
    sites, and replaces the area's rows in `sites`.
 1. `get_sites` returns the caller's visible sites.
@@ -148,13 +151,14 @@ A tile downloads in about 200 ms and an area ingests in about 300 ms in
 total, so the first call for a new area usually returns its sites directly.
 If fetching takes longer than 8 seconds, the function answers from the cache
 and keeps fetching in the background. The response's `pending` field counts
-the areas still loading; a later call returns their sites. A tile download
+the areas still loading or waiting for a later call, which returns their sites.
+The app asks again after 10 seconds. A tile download
 stops after 10 seconds. A failed fetch is retried after 10 minutes. A cached
 call takes about 50 ms locally.
 
 The function holds no game rules. The filters and all thresholds live in the
 migrations, in `private.site_rules()`, `private.place_rules()`,
-`private.green_rules()`, `private.exclude_rules()`, and
+`private.green_rules()`, `private.exclude_rules()`, `private.mine_rules()`, and
 `private.source_filter()`.
 
 ### Rules
@@ -186,7 +190,7 @@ with the earlier Overpass version:
   private places can't be filtered and notability has no Wikipedia bonus.
 - Churches are POI points without a polygon, so they're not exclusion zones.
 
-**Mines,** at most 5 per area and at least 150 m apart:
+**Mines,** at most 5 per area by these rules, and at least 150 m apart:
 
 - Gold mine (at most 1): the zoom 17 grid cell (about 200 m) whose places
   score at least 10, at the centroid of those places. Castles, museums, and
@@ -196,6 +200,20 @@ with the earlier Overpass version:
 - Quarry (at most 2): grid cells at least 40% covered by buildings, densest
   first, at the cell center. Tiles merge many buildings into one feature, so
   the rule uses footprint area instead of a building count.
+
+**Then every quarter of the area without a mine gets one** (about 800 m wide,
+`private.mine_rules()`), so no part of a city is empty. It's a Sawmill or a
+Quarry, never a Gold Mine: in the grid cell with the most green (at least
+1,000 m²) or the most buildings (at least 5% covered), of the kind the area has
+fewer of when both fit. It stands at the cell's `walk_points` entry, outside
+exclusion zones and at least 300 m from the area's other mines. A quarter with
+no street to walk, such as a lake or open fields, stays empty. All players see
+the same mines: denser ones around each castle would show others where a player
+lives.
+
+On a 6 km square of Kraków that's 83 mines instead of 58. A simulated hour's
+walk along its streets comes near 4.3 instead of 1.7, and 0.3% of walks meet
+none instead of 20%.
 
 The same tile always gives the same sites. Areas are fetched again after 30
 days, from the build the TileJSON names at that time.
@@ -215,8 +233,9 @@ cards show the names. Requests identify the app with the user agent
 `get_sites(west, south, east, north)` returns each site with `visibility`:
 
 - `owned`: the site's cell is claimed by the caller.
-- `silhouette`: the center of a claimed cell is within 150 m of the site. The
-  name is withheld.
+- `silhouette`: the center of a claimed cell is within 150 m of the site, or
+  250 m of a mine; or it's a mine within 800 m of the caller's castle. The name
+  is withheld.
 
 Sites farther from the caller's land aren't returned. The check uses the cell
 grid, one index range scan per cell column, so it stays fast with many

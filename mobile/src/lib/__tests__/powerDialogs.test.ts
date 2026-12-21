@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { aimDialog, beaconDialog, castDialog, spellDialog, tomorrowDialog, tradeDialog, tradedDialog } from '../powerDialogs';
+import { aimDialog, beaconDialog, castDialog, castleMovedDialog, moveCastleDialog, spellDialog, tomorrowDialog, tradeDialog, tradedDialog } from '../powerDialogs';
 import { spellEffect } from '../powers';
 import type { Powers } from '../powersApi';
 import { rules, type SpellId } from '../rules.generated';
@@ -72,5 +72,21 @@ describe('what came of it', () => {
     expect(aimDialog('scry', powers, rich).title).toBe('Scry here?');
     expect(aimDialog('beacon', powers, rich).title).toBe('A beacon here?');
     expect(beaconDialog({ ok: false, reason: 'not_visited', radiusM: 150 }).tone).toBe('bad');
+  });
+});
+
+describe('moving the castle', () => {
+  it('says what moves with it before it does', () => {
+    expect(moveCastleDialog()).toMatchObject({ title: 'Move castle here?', note: expect.stringContaining('once a day') });
+  });
+
+  it('celebrates the move, and says why it stayed', () => {
+    expect(castleMovedDialog({ ok: true, lat: 0, lng: 0 })).toMatchObject({ done: true, tone: 'gold' });
+    for (const reason of ['no_land', 'not_your_land', 'once_a_day'] as const) {
+      const d = castleMovedDialog({ ok: false, reason });
+      expect(d).toMatchObject({ tone: 'bad', close: 'Close' });
+      expect(d.done).toBeUndefined();
+    }
+    expect(castleMovedDialog({ ok: false, reason: 'once_a_day' }).body).toContain('tomorrow');
   });
 });

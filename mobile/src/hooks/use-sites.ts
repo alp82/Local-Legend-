@@ -8,8 +8,8 @@ import { bboxOfTiles, SiteCache } from '@/lib/siteCache';
 import { fetchSites, type BBox, type Site } from '@/lib/sitesApi';
 
 const DEBOUNCE_MS = 500;
-/** How long to wait before asking again for areas the server is still loading. */
-const PENDING_RETRY_MS = 20_000;
+/** How long to wait before asking again for areas the server is still loading, or will next: it loads 4 a call. */
+const PENDING_RETRY_MS = 10_000;
 const PAD = 0.2;
 /** Below this zoom the box gets too large to fetch; the map keeps what it already has. */
 export const MIN_FETCH_ZOOM = 12;

@@ -5,9 +5,10 @@
 // your Attack against a Defense. A new card starts from PopupCard.
 
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
 import { FONT, UI } from './theme';
+import { AppWindow } from './window';
 
 export const LAIR_ART = {
   cardHero: require('@/assets/lair/card-hero.jpg'),
@@ -211,16 +212,16 @@ type PopupProps = {
   onClose: () => void;
 };
 
-/** A card over whatever screen is open, in its own modal: the gold frame and the ✕, and it scrolls on a short phone. */
+/** A card over whatever screen is open, in its own window: the gold frame and the ✕, and it scrolls on a short phone. */
 export function PopupCard(props: PopupProps) {
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={props.onClose} statusBarTranslucent>
+    <AppWindow onClose={props.onClose}>
       <PopupCardView {...props} />
-    </Modal>
+    </AppWindow>
   );
 }
 
-/** PopupCard as a plain view, for over a screen that is a modal itself. */
+/** PopupCard without the window, for the overlay of a building's screen. */
 export function PopupCardView({ children, onClose }: PopupProps) {
   return (
     <View style={styles.popupRoot}>
@@ -356,7 +357,7 @@ const styles = StyleSheet.create({
   sectionRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 18, paddingHorizontal: 22 },
   sectionLine: { flex: 1, height: 1.5, backgroundColor: UI.line },
   sectionText: { color: UI.goldText, fontFamily: FONT.title, fontSize: 14, fontWeight: '800', letterSpacing: 3 },
-  ruledRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10, paddingHorizontal: 16 },
+  ruledRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 10, paddingHorizontal: 16 },
   ruledLine: { flex: 1, maxWidth: 46, height: 1.5, backgroundColor: UI.goldLine },
   ruledText: { color: UI.cream, fontFamily: FONT.title, fontSize: 16, fontWeight: '700', textAlign: 'center', flexShrink: 1 },
   versus: {

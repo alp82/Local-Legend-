@@ -574,17 +574,20 @@ export type Database = {
       player_homes: {
         Row: {
           cell: number;
+          moved_at: string | null;
           set_at: string;
           user_id: string;
         };
         ComputedFields: never;
         Insert: {
           cell: number;
+          moved_at?: string | null;
           set_at?: string;
           user_id: string;
         };
         Update: {
           cell?: number;
+          moved_at?: string | null;
           set_at?: string;
           user_id?: string;
         };
@@ -1036,6 +1039,7 @@ export type Database = {
           z: number;
         }[];
       };
+      move_castle: { Args: { p_lat: number; p_lng: number }; Returns: Json };
       place_beacon: { Args: { p_lat: number; p_lng: number; p_request_id: string }; Returns: Json };
       record_app_open: { Args: { p_open_id: string; p_time_zone?: string }; Returns: Json };
       remove_beacon: { Args: { p_id: number }; Returns: Json };

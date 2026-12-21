@@ -3,9 +3,6 @@
 // A glowing medallion with what it's about, a name plate, what it does, what it costs against what
 // the player has, and the button to do it. The card waits while the server answers, then turns
 // into the answer: light bursts round the medallion when it worked, and the reason when it didn't.
-//
-// On iOS a modal opens over another only from inside it: from a building's screen, render this in
-// the screen's `overlay`.
 
 import { type ReactNode, useEffect, useState } from 'react';
 import {
@@ -14,7 +11,6 @@ import {
   Easing,
   Image,
   type ImageSourcePropType,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -33,6 +29,7 @@ import { CardFrame, CloseButton, lairStyles, MainButton, NamePlate, PLATE, Quiet
 import { LOOT } from './loot-art';
 import { FONT, UI } from './theme';
 import { TEXT } from './ui';
+import { AppWindow } from './window';
 
 export type DialogTone = 'magic' | 'gold' | 'calm' | 'bad';
 
@@ -121,7 +118,7 @@ export function DialogCard({ dialog, onClose }: { dialog: Dialog; onClose: () =>
     if (!busy) onClose();
   };
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={close} statusBarTranslucent>
+    <AppWindow onClose={close}>
       <View style={styles.root}>
         <Pressable style={styles.scrim} accessibilityRole="button" accessibilityLabel="Close" onPress={close} />
         <Animated.View
@@ -166,7 +163,7 @@ export function DialogCard({ dialog, onClose }: { dialog: Dialog; onClose: () =>
           <CloseButton onPress={close} />
         </Animated.View>
       </View>
-    </Modal>
+    </AppWindow>
   );
 }
 

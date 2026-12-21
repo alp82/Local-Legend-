@@ -1,6 +1,6 @@
 // The card for a reward earned out in the world, with the battle report's fanfare
-// (march-report.tsx): a chest opened and a mine captured (news-card.tsx), and a Ruler level gained
-// (level-up-card.tsx).
+// (march-report.tsx): a chest opened, a mine captured and a deed ready to claim (news-card.tsx),
+// and a Ruler level gained (level-up-card.tsx).
 // - The card springs in, and a glow breathes around it in the reward's color.
 // - Its picture builds up (a chest rattles), then bursts into light: a flash, rays turning,
 //   sparkles twinkling, with the sound and the buzz on the same beat.
@@ -15,7 +15,6 @@ import {
   Easing,
   Image,
   type ImageSourcePropType,
-  Modal,
   Pressable,
   ScrollView,
   type StyleProp,
@@ -30,9 +29,10 @@ import { twinkleAt } from '@/lib/deeds';
 import { RESOURCE_IDS } from '@/lib/kingdom';
 import type { Resources } from '@/lib/rules.generated';
 
-import { CardFrame, LAIR_ART, LAIR_RADIUS, lairStyles, MainButton, NamePlate } from './lair-ui';
+import { CardFrame, LAIR_ART, LAIR_RADIUS, lairStyles, MainButton, NamePlate, QuietButton } from './lair-ui';
 import { LOOT } from './loot-art';
 import { FONT, UI } from './theme';
+import { AppWindow } from './window';
 
 /** The deed card's light, sparkles and falling gold (scripts/generate-deed-art.mjs). */
 export const SHINE = {
@@ -94,7 +94,7 @@ function useValue(start = 0) {
 }
 
 type Props = {
-  /** Which moment this is: another one plays from the start, in the same modal. */
+  /** Which moment this is: another one plays from the start, in the same window. */
   id: string;
   /** The glow around the card. */
   color?: string;
@@ -108,19 +108,23 @@ type Props = {
   picture: (m: Moment) => ReactNode;
   children: (m: Moment) => ReactNode;
   button: string;
+  /** What the button does besides closing the card. */
+  onButton?: () => void;
+  /** A quiet way out under a button that does more than close it: "Later". */
+  later?: string;
   footer?: string;
   onClose: () => void;
 };
 
 export function Celebration(props: Props) {
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={props.onClose} statusBarTranslucent>
+    <AppWindow onClose={props.onClose}>
       <CelebrationCard key={props.id} {...props} />
-    </Modal>
+    </AppWindow>
   );
 }
 
-function CelebrationCard({ color = UI.gold, title, plate, chargeMs = 220, onBurst, picture, children, button, footer, onClose }: Props) {
+function CelebrationCard({ color = UI.gold, title, plate, chargeMs = 220, onBurst, picture, children, button, onButton, later, footer, onClose }: Props) {
   const { width, height } = useWindowDimensions();
   const cardW = Math.min(width - 28, 400);
   const [cardH, setCardH] = useState(640);
@@ -227,7 +231,12 @@ function CelebrationCard({ color = UI.gold, title, plate, chargeMs = 220, onBurs
             <View style={styles.picture}>{picture(moment)}</View>
             <NamePlate text={title} color={plate} />
             {children(moment)}
-            <MainButton label={button} onPress={onClose}>
+            <MainButton
+              label={button}
+              onPress={() => {
+                onClose();
+                onButton?.();
+              }}>
               <Animated.View
                 pointerEvents="none"
                 style={[
@@ -236,6 +245,7 @@ function CelebrationCard({ color = UI.gold, title, plate, chargeMs = 220, onBurs
                 ]}
               />
             </MainButton>
+            {later && <QuietButton label={later} onPress={onClose} />}
             {footer && <Text style={styles.footer}>{`◆ ${footer} ◆`}</Text>}
           </ScrollView>
 

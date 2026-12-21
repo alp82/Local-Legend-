@@ -78,11 +78,16 @@ its own colors, buttons and frames:
 - **On a screen** (`mobile/src/components/ui.tsx`): `Card`, `Title`, `SectionLabel`, `Button`, the
   `Chip` (a small pill with a picture, a spinner, or a ✕ when tapping it cancels), `BackButton` at
   the top left, `SkipButton` at the top right, and `ErrorNote`.
-- **In a pop-up** (`mobile/src/components/lair-ui.tsx`): `PopupCard` (or `PopupCardView` over a
-  screen that's already a pop-up, as iOS shows one at a time), `NamePlate` in one of the `PLATE`
+- **In a pop-up** (`mobile/src/components/lair-ui.tsx`): `PopupCard` (or `PopupCardView` inside a
+  screen that's already a pop-up), `NamePlate` in one of the `PLATE`
   colors, `RuledLine`, `SectionTitle`, `MainButton`, `QuietButton` for the way out, `StatusBox`, and
   `CloseButton`, the ✕ in a gold ring at the top right. Every pop-up darkens what's behind it by the
   same `UI.scrim`.
+- **Every pop-up opens in an `AppWindow`** (`mobile/src/components/window.tsx`), never in React
+  Native's `Modal`. On iOS a `Modal` is a screen of its own, and one that opens while another
+  closes, or while the layout animates, can leave an invisible or black one behind that swallows
+  every touch: a new player's screen went black after building the Barracks. An `AppWindow` is a
+  plain view that the `WindowHost` around the app draws on top, so nothing can be left behind.
 - **On the map** (`mobile/src/components/map-panel.tsx`): `MapPanel`, a small panel at the bottom for
   what was tapped or asked, with the map still in reach.
 - **Rewards** are `LootTiles` (`mobile/src/components/celebration.tsx`), up to five in one row. The
@@ -196,8 +201,11 @@ script and run it again to repaint the tiles.
   and is meant to feel like a big deal. The card springs in inside a breathing gold glow, and the
   medal lands with a flash, in its laurels and ribbon. Light rays turn slowly behind it, sparkles
   twinkle around it, gold leaves drift down the card, and a gleam sweeps across Collect. With
-  Reduce Motion on, it all stands still. The medal is placed by the mockup's own layout, so the
-  cut laurels and ribbon line up with the ring the app draws.
+  Reduce Motion on, it all stands still. The medal (`components/medal-wreath.tsx`) is placed by the
+  mockup's own layout, so the cut laurels and ribbon line up with the ring the app draws.
+- **The "Deed ready" card** (`components/news-card.tsx`) is that medal bursting into light on a
+  `Celebration`, like a chest or a mine: the deed, the reward waiting, and the way to the Deeds
+  screen. Several deeds ready at once are listed, each with its medal and reward.
 - **The map screen's HUD** follows `Example - map screen.png`, with two changes asked for: the
   walk bar's running shoe (`hud/running-shoe`, drawn by `scripts/generate-hud-art.mjs`) is the button itself, on the bar's right (the mockup has it as a picture on the
   left, beside a Go button), and there's no second shoe button over the map. The top bar on every
@@ -415,7 +423,7 @@ Motion on, it all stands still, finished.
 
 ### Asking before something is spent
 
-A spell, a trade or a beacon opens a card in the game's frame, never the phone's own pop-up
+A spell, a trade, a beacon or moving the castle opens a card in the game's frame, never the phone's own pop-up
 (`components/dialog-card.tsx`): its glyph on a medallion, its name on a plate, what it does, and
 what it costs beside what the player has, in red when it's short. The same card then turns into
 what came of it. The words are in `mobile/src/lib/powerDialogs.ts`.
@@ -473,7 +481,7 @@ They turn with the map when it's rotated, and stand upright when it's tilted. Th
 map's paintings are cut at full resolution so they stay sharp that large. Home is where the server
 already puts it (`private.home_cell`): the stored home, or until there is one, the first
 ground the player claimed. That's where their first walk started, which for most players is
-their front door.
+their front door. The rest move it ([kingdom.md](kingdom.md#moving-the-castle)).
 
 ### The hero on the map
 

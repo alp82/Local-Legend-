@@ -1,13 +1,14 @@
 -- pgTAP tests for detour offers: spots at public, walkable places, frequent
 -- routes, generation, collection within 30 m paid once (retries, reordered
 -- batches, two sessions), the 4 a.m. boundary in several time zones, the
--- scheduled job, privileges, and offers around the castle on weekdays.
+-- scheduled job, privileges, and offers around the castle.
 -- Run with: npx supabase test db
 begin;
 
 select plan(121);
 
--- Offers go around the routes every day here; the castle's weekdays have their own tests at the end.
+-- Offers go around the routes every day here; the castle's days have their own tests at the end.
+create temp table home_days as select private.detour_home_days() as days;
 create or replace function private.detour_home_days()
 returns int[]
 language sql
@@ -760,16 +761,16 @@ select is((select count(*)::int from public.detour_offers),
 reset role;
 
 -- ---------------------------------------------------------------------------
--- Offers around the castle, Monday to Friday (d09, d18)
+-- Offers around the castle, every day (d09, d18)
 -- ---------------------------------------------------------------------------
 
 create or replace function private.detour_home_days()
 returns int[]
 language sql
-immutable
+stable
 set search_path = ''
 as $$
-  select array[1, 2, 3, 4, 5]
+  select days from pg_temp.home_days
 $$;
 
 select is((select source from private.detour_anchors(pg_temp.u(9), '2026-12-07', null, null)), 'home',
@@ -777,8 +778,8 @@ select is((select source from private.detour_anchors(pg_temp.u(9), '2026-12-07',
 select ok((select extensions.st_equals(route, private.home_point(pg_temp.u(9)))
            from private.detour_anchors(pg_temp.u(9), '2026-12-07', null, null)),
   'measured from the castle''s home cell');
-select is((select source from private.detour_anchors(pg_temp.u(9), '2026-12-12', null, null)), 'land',
-  'On a Saturday, as before');
+select is((select source from private.detour_anchors(pg_temp.u(9), '2026-12-12', null, null)), 'home',
+  'and on a Saturday too');
 insert into auth.users (id, aud, role, is_anonymous) values (pg_temp.u(18), 'authenticated', 'authenticated', true);
 select is((select source from private.detour_anchors(pg_temp.u(18), '2026-12-07', pg_temp.lat(0), pg_temp.lng(300))), 'position',
   'A player without a castle gets offers as before');

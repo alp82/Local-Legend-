@@ -61,7 +61,7 @@ import { finishMapReveal, useMapReveal, usePlayerPosition } from '@/hooks/use-ma
 import { useRuler } from '@/hooks/use-ruler';
 import { useNews } from '@/hooks/use-news';
 import { usePowers } from '@/hooks/use-powers';
-import { aimDialog, beaconDialog, castDialog, spellDialog } from '@/lib/powerDialogs';
+import { aimDialog, beaconDialog, castDialog, CASTLE_AIM, castleMovedDialog, moveCastleDialog, spellDialog } from '@/lib/powerDialogs';
 import { MAP_POWER_TEXT, type MapPower, mapPowers, zonesJson } from '@/lib/powers';
 import { castSpell, placeBeacon } from '@/lib/powersApi';
 import { artTier, formatResources } from '@/lib/kingdom';
@@ -237,10 +237,10 @@ export default function MapScreen() {
   const powersState = usePowers(!debug.fakeTerritory);
   const powers = powersState.powers;
   const zonesData = useMemo(() => zonesJson(powers), [powers]);
-  const sitesState = useSites(view, `${territory?.totalCells ?? 'none'}:${powers?.scries.length ?? 0}`, !debug.fakeTerritory);
+  // The real home; the fake realm (debug) has none. Moving it changes which mines show, too.
+  const { home, moves: castleMoves, move: moveHome } = useHome((territory?.totalCells ?? 0) > 0);
+  const sitesState = useSites(view, `${territory?.totalCells ?? 'none'}:${powers?.scries.length ?? 0}:${castleMoves}`, !debug.fakeTerritory);
   const sites = fakeOn ? fake.sites : sitesState.sites;
-  // The real home; the fake realm (debug) has none.
-  const home = useHome((territory?.totalCells ?? 0) > 0);
   // The player's upgraded mines, drawn at their level.
   const mines = useMineLevels();
   const sitesData = useMemo(() => sitesJson(sites, mines.levels), [sites, mines.levels]);
@@ -271,10 +271,11 @@ export default function MapScreen() {
   const [reclaimSpot, setReclaimSpot] = useState<ReclaimPreview | null>(null);
   const [reclaimChoosing, setReclaimChoosing] = useState(false);
   const reclaimData = useMemo(() => cellsJson(reclaimSpot?.cells ?? []), [reclaimSpot]);
-  // ✦ Magic: Scry, Ward or a beacon, aimed with the next tap.
+  // ✦ Magic: Scry, Ward or a beacon, aimed with the next tap; and the castle, to move it there.
   const magicChoices = fakeOn ? [] : mapPowers(powers);
   const [magicMenu, setMagicMenu] = useState(false);
-  const [magic, setMagic] = useState<MapPower | null>(null);
+  const [magic, setMagic] = useState<MapPower | 'castle' | null>(null);
+  const spell = magic === 'castle' ? null : magic;
   // The walk bar at the bottom: closed, or open on today's walk, detours, lairs and actions.
   const [barOpen, setBarOpen] = useState(false);
   /** Asking before a spell or a beacon, and what came of it. */
@@ -294,7 +295,7 @@ export default function MapScreen() {
     setBarOpen(true);
   });
 
-  // From the Mage Guild or the Order of the Dawn: aim a spell or a beacon, or pick a detour to Lure.
+  // From the Kingdom: aim a spell or a beacon, move the castle, or pick a detour to Lure.
   useMapAsk((ask) => {
     setSelected(null);
     setSelectedOffer(null);
@@ -374,12 +375,32 @@ export default function MapScreen() {
     });
   }
 
+  /** Asks before moving the castle to a tapped spot, then shows it standing there. */
+  function aimCastle(lat: number, lng: number) {
+    setDialog({
+      ...moveCastleDialog(),
+      icon: CASTLE_ICON,
+      confirm: {
+        label: 'Move it here',
+        run: async () => {
+          const r = await moveHome(lat, lng);
+          if (r.ok) {
+            celebrate('build');
+            detoursState.reload();
+            cam.flyTo([r.lng, r.lat]);
+          }
+          return { ...castleMovedDialog(r), icon: CASTLE_ICON };
+        },
+      },
+    });
+  }
+
   /** Lure: pulls the open detour closer, then reloads the detours to show where it moved. */
   function lureOffer(id: number) {
     if (!powers) return;
     const card = spellDialog('lure', powers, economy.economy?.resources);
     setSelectedOffer(null);
-    // One modal at a time: the spell's card opens once the detour's has gone.
+    // One card at a time: the spell's opens once the detour's has gone.
     setTimeout(
       () =>
         setDialog(
@@ -589,13 +610,25 @@ export default function MapScreen() {
   if (magicChoices.length > 0)
     walkActions.push({
       key: 'magic',
-      label: magic ? 'Cancel spell' : '✦ Magic',
-      on: !!magic || magicMenu,
+      label: spell ? 'Cancel spell' : '✦ Magic',
+      on: !!spell || magicMenu,
       onPress: () => {
         setBarOpen(false);
         setReclaimMode(false);
-        if (magic) setMagic(null);
-        else setMagicMenu((m) => !m);
+        setMagic(null);
+        if (!spell) setMagicMenu((m) => !m);
+      },
+    });
+  if (home && !fakeOn)
+    walkActions.push({
+      key: 'castle',
+      label: magic === 'castle' ? 'Cancel move' : '♜ Move castle',
+      on: magic === 'castle',
+      onPress: () => {
+        setBarOpen(false);
+        setReclaimMode(false);
+        setMagicMenu(false);
+        setMagic((m) => (m === 'castle' ? null : 'castle'));
       },
     });
   walkActions.push({ key: 'debug', label: 'Debug', onPress: () => router.push('/debug') });
@@ -640,7 +673,8 @@ export default function MapScreen() {
           if (magic && 'lngLat' in e.nativeEvent) {
             const [lng, lat] = e.nativeEvent.lngLat;
             setMagic(null);
-            aimMagic(magic, lat, lng);
+            if (magic === 'castle') aimCastle(lat, lng);
+            else aimMagic(magic, lat, lng);
           } else if (reclaimMode && 'lngLat' in e.nativeEvent) {
             const [lng, lat] = e.nativeEvent.lngLat;
             setReclaimMode(false);
@@ -738,7 +772,13 @@ export default function MapScreen() {
                 />
               ))}
             {magic && (
-              <Chip wrap cancels text={MAP_POWER_TEXT[magic].aim} onPress={() => setMagic(null)} accessibilityHint="Cancels the spell" />
+              <Chip
+                wrap
+                cancels
+                text={magic === 'castle' ? CASTLE_AIM : MAP_POWER_TEXT[magic].aim}
+                onPress={() => setMagic(null)}
+                accessibilityHint={magic === 'castle' ? 'Leaves the castle where it is' : 'Cancels the spell'}
+              />
             )}
             {reclaimMode && (
               <Chip
