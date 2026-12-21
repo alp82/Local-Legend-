@@ -1,9 +1,10 @@
-// The words of the cards a spell, a trade and a beacon open (components/dialog-card.tsx): what each
-// does, what it costs, and what came of it. Who casts it and where is the screen's business.
+// The words of the cards a spell, a trade, a beacon and moving the castle open
+// (components/dialog-card.tsx): what each does, what it costs, and what came of it. Who casts it and where is the screen's business.
 
 import type { Dialog } from '@/components/dialog-card';
 
 import { offerTitle, rewardText } from './detours';
+import type { MoveCastleResult } from './home';
 import { type MapPower, refusalText, SPELL_GLYPHS, spellEffect, spellRow, tradeGet, tradeRow, tradeTerms } from './powers';
 import type { Powers, SpellResult, TradeKind, TradeResult } from './powersApi';
 import { type Resources, rules, type SpellId } from './rules.generated';
@@ -122,4 +123,36 @@ export function aimDialog(power: MapPower, powers: Powers, balances: Resources |
 export function beaconDialog(r: { ok: true } | ({ ok: false; reason: string } & Record<string, unknown>)): Dialog {
   if (!r.ok) return { ...BEACON, tone: 'bad', title: 'Not here', body: refusalText(r), close: 'Close' };
   return { ...BEACON, title: 'The beacon burns!', body: BEACON_BODY, done: true, close: 'Splendid' };
+}
+
+const CASTLE = { tone: 'gold', kicker: 'Your castle', glyph: '🏰' } as const;
+/** What the map says while it waits for the spot. */
+export const CASTLE_AIM = 'Tap your land where your castle should stand';
+
+/** Moving the castle to a spot tapped on the map. */
+export function moveCastleDialog(): Dialog {
+  return {
+    ...CASTLE,
+    title: 'Move castle here?',
+    body: 'Detours, lairs and scouts all start from your castle, and the Mist never takes the land around it.',
+    note: 'You can move it once a day. Today’s open detours come along, and lairs follow tomorrow.',
+  };
+}
+
+const CASTLE_STAYS: Record<Extract<MoveCastleResult, { ok: false }>['reason'], Pick<Dialog, 'title' | 'body'>> = {
+  no_land: { title: 'Walk first', body: 'Your castle rises where your first walk claims land.' },
+  not_your_land: { title: 'Not your land yet', body: 'Your castle can only stand on land you’ve walked. Pick a spot in your realm, or walk there first.' },
+  once_a_day: { title: 'Already moved today', body: 'Your masons need a rest. You can move it again tomorrow.' },
+};
+
+/** What came of moving it. */
+export function castleMovedDialog(r: MoveCastleResult): Dialog {
+  if (!r.ok) return { ...CASTLE, tone: 'bad', ...(CASTLE_STAYS[r.reason] ?? { title: 'Not here', body: refusalText(r) }), close: 'Close' };
+  return {
+    ...CASTLE,
+    title: 'Castle moved!',
+    body: 'Today’s open detours are around it now. Tomorrow’s lairs will be too.',
+    done: true,
+    close: 'Splendid',
+  };
 }

@@ -17,6 +17,17 @@ const filter: SourceFilter = {
     { key: 'landuse.class', vals: ['cemetery'] },
     { key: 'transportation_name.subclass', vals: ['steps'] },
   ],
+  walk: {
+    layer: 'transportation',
+    keys: [
+      { key: 'transportation.subclass', vals: ['footway', 'pedestrian', 'path', 'steps'] },
+      { key: 'transportation.class', vals: ['minor'] },
+    ],
+    never: [
+      { key: 'transportation.access', vals: ['no', 'private'] },
+      { key: 'transportation.brunnel', vals: ['tunnel'] },
+    ],
+  },
 };
 
 const payload = normalizeTile(tile, 9099, 5552, filter);
@@ -82,6 +93,26 @@ Deno.test('measures building cover on the 8 x 8 grid', () => {
   assert(cover[5 * 8 + 0] < 0.1);
 });
 
+Deno.test('finds a place to walk to in every grid cell', () => {
+  const points = payload.walk_points!;
+  assertEquals(points.length, 64);
+  // Streets run all through the old town.
+  assert(points.filter((p) => p !== null).length >= 60);
+  const n = 2 ** 14;
+  points.forEach((p, i) => {
+    if (!p) return;
+    const x = ((p[0] + 180) / 360) * n - 9099;
+    const y = ((1 - Math.asinh(Math.tan((p[1] * Math.PI) / 180)) / Math.PI) / 2) * n - 5552;
+    assertEquals([Math.floor(x * 8 + 1e-3), Math.floor(y * 8 + 1e-3)], [i % 8, Math.floor(i / 8)], `cell ${i}`);
+  });
+});
+
+Deno.test('walks nowhere the filter rules out, and says nothing without one', () => {
+  const nowhere = normalizeTile(tile, 9099, 5552, { ...filter, walk: { ...filter.walk!, never: [{ key: 'transportation.class', vals: null }] } });
+  assertEquals(nowhere.walk_points, new Array(64).fill(null));
+  assertEquals(normalizeTile(tile, 9099, 5552, { ...filter, walk: undefined }).walk_points, undefined);
+});
+
 Deno.test('the same tile always gives the same payload', () => {
   assertEquals(JSON.stringify(normalizeTile(tile, 9099, 5552, filter)), JSON.stringify(payload));
 });
@@ -101,6 +132,7 @@ Deno.test('an empty tile gives an empty payload', () => {
   const empty = normalizeTile(new Uint8Array(), 9099, 5552, filter);
   assertEquals(empty.elements, []);
   assertEquals(empty.building_cover, new Array(64).fill(0));
+  assertEquals(empty.walk_points, new Array(64).fill(null));
 });
 
 Deno.test('the user agent names the app and nothing personal', () => {

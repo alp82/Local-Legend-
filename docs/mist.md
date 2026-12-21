@@ -119,8 +119,8 @@ three of them; dormant land doesn't exist yet, because nothing imports walks.
 - **Home**: every cell whose center lies within 150 m of the home cell's
   center. The home cell is the first cell the player claimed (the earliest
   `first_claimed_at`). It's fixed the first time the server sees it, in
-  `public.player_homes`, so a walk uploaded later can't move it. The app
-  doesn't ask for a home yet, so the first walk's start stands in for it.
+  `public.player_homes`, so a walk uploaded later can't move it. Only the
+  player can, by [moving their castle](kingdom.md#moving-the-castle).
 - **Roads**: every cell within one zoom 19 route tile (about 47 m at 52° N) of
   a tile the player walked on in at least 3 of the last 4 game weeks, counting
   the week the surge closes. Route tiles are what detour offers already
@@ -311,7 +311,7 @@ all in `private.surge_settings()`, last replaced in
 Other choices made on this page, not values:
 
 - The surge is due at the end of the game week (Monday 4 a.m. local).
-- The home cell is the first cell claimed.
+- The home cell is the first cell claimed, until the player moves their castle.
 - A frontier cell is visited when its route tile or a neighbor is walked.
 - Lost land is chosen least recently visited first.
 - Losses round down.

@@ -231,11 +231,28 @@ function resourcePill(amounts: Partial<Resources>, text: string): CombatRow['pil
   return { icon: (RESOURCES.find((r) => r.key === id) ?? RESOURCES[0]).icon, text };
 }
 
-/** What the rows of the Trading Post, the Mage Guild and the Order of the Dawn do when tapped. */
-type PowerActions = { trade: (kind: TradeKind) => void; spell: (spell: SpellId) => void; beacon: (id: number | null) => void };
+/** What the rows of the Keep, the Trading Post, the Mage Guild and the Order of the Dawn do when tapped. */
+type PowerActions = {
+  castle: () => void;
+  trade: (kind: TradeKind) => void;
+  spell: (spell: SpellId) => void;
+  beacon: (id: number | null) => void;
+};
 
-/** The Trading Post's trades, the Mage Guild's spells, or the Order of the Dawn's beacons. */
+/** Moving the castle, the Trading Post's trades, the Mage Guild's spells, or the Order of the Dawn's beacons. */
 function powerRows(building: BuildingId, level: number, powers: Powers | null, balances: Resources, act: PowerActions): CombatRow[] {
+  if (building === 'keep') {
+    return [
+      {
+        key: 'castle',
+        title: 'Move your castle',
+        icon: MAP_ICON,
+        pills: [{ icon: SCREEN_ICONS.castle, text: 'Once a day' }],
+        note: 'Pick a spot in your realm. Detours and lairs gather around it.',
+        onPress: act.castle,
+      },
+    ];
+  }
   if (!powers || level < 1) return [];
   if (building === 'tradingPost') {
     return TRADES.map(({ kind }) => {
@@ -492,7 +509,7 @@ function KingdomBuildingCard({
   /** A scout just back, to show on the Watchtower's screen. */
   scoutBack?: ScoutMission | null;
   onScoutBackSeen?: () => void;
-  /** The trades, spells or beacons under Upgrade, at the building's level. */
+  /** The castle's move, or the trades, spells or beacons under Upgrade, at the building's level. */
   powerRowsFor?: (level: number) => CombatRow[];
   /** A trade's, a spell's or a beacon's card, over the screen. */
   dialog: Dialog | null;
@@ -557,7 +574,9 @@ function KingdomBuildingCard({
         ? scoutRows(state.scouts, () => setScoutOpen(true), setReport)
         : [...unitRows(building, state.kingdom, state.rulerLevel, setUnit), ...(powerRowsFor?.(level) ?? [])];
   const rowsTitle =
-    building === 'tradingPost' && level > 0
+    building === 'keep'
+      ? 'ON THE MAP'
+      : building === 'tradingPost' && level > 0
       ? 'TRADES'
       : building === 'orderOfTheDawn' && level > 0
         ? 'BEACONS'
@@ -682,7 +701,7 @@ export default function KingdomScreen() {
     setNotice(buildOutcome(r));
     // Close on success so the new building appears in the scene.
     if (r.ok) setOpen(null);
-    // A first level says what it opens, once the building's card has gone (one modal at a time).
+    // A first level says what it opens, once the building has been seen standing in the town.
     if (r.ok && level === 1 && buildingUnlock(building)) setTimeout(() => setUnlocked(building), 450);
   }
 
@@ -707,7 +726,7 @@ export default function KingdomScreen() {
     }
   }
 
-  /** Goes to the map to aim a spell or a beacon there, or to pick a detour. */
+  /** Goes to the map to aim a spell, a beacon or the castle there, or to pick a detour. */
   function toMap(ask: MapAsk): null {
     setOpen(null);
     askMap(ask);
@@ -715,8 +734,10 @@ export default function KingdomScreen() {
     return null;
   }
 
-  // A trade, a spell or a beacon asks on a card, which turns into what came of it.
+  // A trade, a spell or a beacon asks on a card, which turns into what came of it. The castle asks
+  // on the map, once it has a spot.
   const powerActions: PowerActions = {
+    castle: () => toMap('castle'),
     trade(kind) {
       const p = powersState.powers;
       if (!p || !state) return;
@@ -874,7 +895,7 @@ export default function KingdomScreen() {
           onClose={() => setUnlocked(null)}
           onAction={() => {
             setUnlocked(null);
-            // One modal at a time: the building's own card opens once this one has gone.
+            // One card at a time: the building's own screen opens once this one has gone.
             setTimeout(() => setOpen(unlocked === 'walls' ? 'mist' : unlocked), 350);
           }}
         />

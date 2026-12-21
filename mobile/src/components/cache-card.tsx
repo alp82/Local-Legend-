@@ -17,7 +17,6 @@ import {
   Easing,
   Image,
   type ImageSourcePropType,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -34,6 +33,7 @@ import { RESOURCE_IDS } from '@/lib/kingdom';
 import { CardFrame, CloseButton, LAIR_ART, LAIR_RADIUS, lairStyles, NamePlate, PLATE, SectionTitle, StatusBox } from './lair-ui';
 import { LOOT } from './loot-art';
 import { FONT, UI } from './theme';
+import { AppWindow } from './window';
 
 /** The hidden chest on the map (UI Assets/Cache - Hidden chest.png). */
 export const CACHE_ART: Record<'chest' | 'collected', ImageSourcePropType> = {
@@ -213,7 +213,7 @@ export function CacheCard({
   const live = !collected && !still;
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+    <AppWindow onClose={onClose}>
       <View style={styles.root}>
         <Pressable style={styles.backdrop} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} />
         <Animated.View
@@ -414,7 +414,7 @@ export function CacheCard({
           </View>
         </Animated.View>
       </View>
-    </Modal>
+    </AppWindow>
   );
 }
 

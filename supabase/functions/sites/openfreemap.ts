@@ -18,8 +18,12 @@ export type SourceFilter = {
   /** Building cover is measured on a grid of grid x grid cells per area. */
   grid: number;
   /** Keep a feature if any "<layer>.<field>" property matches; vals null means any value. */
-  keys: { key: string; vals: string[] | null }[];
+  keys: FilterKey[];
+  /** The streets and paths walk_points lie on: lines of `layer` matching one of `keys` and none of `never`. */
+  walk?: { layer: string; keys: FilterKey[]; never: FilterKey[] };
 };
+
+type FilterKey = { key: string; vals: string[] | null };
 
 /** One map object in the shape ingest_site_area expects. */
 export type SiteElement = {
@@ -38,6 +42,11 @@ export type IngestPayload = {
   elements: SiteElement[];
   /** Share of each grid cell covered by buildings, 0 to 1, row-major from the north-west. */
   building_cover: number[];
+  /**
+   * For each grid cell, in the same order, the point [lon, lat] on a walkable street or path
+   * nearest the cell's center, or null when none crosses it. Left out when the filter has no `walk`.
+   */
+  walk_points?: ([number, number] | null)[];
 };
 
 type TilePoint = { x: number; y: number };
@@ -136,7 +145,63 @@ export function normalizeTile(data: Uint8Array, x: number, y: number, filter: So
   }
 
   const elements = [...byId.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  return { elements, building_cover: buildingCover(tile.layers.building?.length ? tile.layers.building : null, filter.grid) };
+  const payload: IngestPayload = {
+    elements,
+    building_cover: buildingCover(tile.layers.building?.length ? tile.layers.building : null, filter.grid),
+  };
+  if (filter.walk) {
+    const layer = tile.layers[filter.walk.layer];
+    payload.walk_points = walkPoints(layer?.length ? layer : null, filter.walk, filter.grid)
+      .map((p) => p && toLonLat(p, layer.extent));
+  }
+  return payload;
+}
+
+/** Whether a feature of `layerName` has one of the "<layer>.<field>" properties. */
+function matches(f: VectorTileFeature, layerName: string, keys: FilterKey[]): boolean {
+  return keys.some(({ key, vals }) => {
+    const [layer, field] = key.split('.');
+    const value = layer === layerName ? f.properties[field] : undefined;
+    return value !== undefined && value !== null && (vals === null || vals.includes(String(value)));
+  });
+}
+
+/**
+ * The point nearest each grid cell's center on the walkable lines crossing the cell, in tile
+ * coordinates. A line is taken a grid-sixteenth (about 12 m) at a time, which is close enough for
+ * a place to walk to.
+ */
+function walkPoints(
+  layer: { length: number; extent: number; feature(i: number): VectorTileFeature } | null,
+  walk: NonNullable<SourceFilter['walk']>,
+  grid: number,
+): (TilePoint | null)[] {
+  const best = new Array<{ p: TilePoint; d: number } | null>(grid * grid).fill(null);
+  if (layer) {
+    const cell = layer.extent / grid;
+    const step = cell / 16;
+    const consider = (x: number, y: number) => {
+      if (x < 0 || y < 0 || x >= layer.extent || y >= layer.extent) return;
+      const col = Math.floor(x / cell), row = Math.floor(y / cell);
+      const d = (x - (col + 0.5) * cell) ** 2 + (y - (row + 0.5) * cell) ** 2;
+      const at = row * grid + col;
+      const prev = best[at];
+      // Equally near: the same one whatever order the tile lists them in.
+      if (!prev || d < prev.d || (d === prev.d && (x < prev.p.x || (x === prev.p.x && y < prev.p.y)))) best[at] = { p: { x, y }, d };
+    };
+    for (let i = 0; i < layer.length; i++) {
+      const f = layer.feature(i);
+      if (f.type !== 2 || !matches(f, walk.layer, walk.keys) || matches(f, walk.layer, walk.never)) continue;
+      for (const line of f.loadGeometry() as TilePoint[][]) {
+        for (let j = 0; j < line.length - 1; j++) {
+          const a = line[j], b = line[j + 1];
+          const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / step));
+          for (let k = 0; k <= n; k++) consider(Math.round(a.x + ((b.x - a.x) * k) / n), Math.round(a.y + ((b.y - a.y) * k) / n));
+        }
+      }
+    }
+  }
+  return best.map((b) => b?.p ?? null);
 }
 
 /**

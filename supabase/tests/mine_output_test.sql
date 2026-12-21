@@ -4,7 +4,7 @@
 -- Run with: npx supabase test db
 begin;
 
-select plan(9);
+select plan(11);
 
 insert into auth.users (id, aud, role, is_anonymous)
 values ('e9000000-0000-0000-0000-000000000001', 'authenticated', 'authenticated', true);
@@ -63,6 +63,15 @@ select is(private.mine_output('gold_mine'), '{"produces": "gold", "perDay": 150}
 select ok(position('settle_mine_output' in pg_get_functiondef('private.settle_keep_tax(uuid, timestamptz)'::regprocedure)) > 0,
   'The mines are paid with the Keep tax');
 select is((select output_days from private.mine_capture_settings()), 2::numeric, 'Capturing a mine pays 2 days of its output');
+
+-- A mine the map gains later, on land the player walked long ago.
+insert into public.sites (id, kind, subtype, name, geom, cell, area) values
+  ('mine:quarry:7:d', 'mine', 'quarry', null, extensions.st_setsrid(extensions.st_makepoint(19.95, 50.057), 4326), pg_temp.base(0, 1200), 1);
+insert into public.claimed_cells (user_id, cell, first_claimed_at) values (pg_temp.u(), pg_temp.base(0, 1200), '2026-12-16 10:00+00');
+select is(private.settle_mine_output(pg_temp.u(), '2027-02-01 09:00+00') - 'days',
+  '{"mines": 2, "gold": 0, "wood": 3, "stone": 3}'::jsonb, 'A mine that appears on land already held makes its output from then on');
+select is((select count(*)::int from public.economy_ledger where user_id = pg_temp.u() and reason = 'mine' and ref = 'mine:quarry:7:d'), 1,
+  'and pays for its capture, once');
 
 select * from finish();
 rollback;

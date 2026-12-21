@@ -8,7 +8,7 @@
 // height on short screens; on a tall phone the extra height is shared out between its sections, by
 // stretching thin strips of the plain bands between them (scripts/cut-ui-assets.mjs), so the frame
 // always reaches the bottom.
-// It's a plain overlay (not a Modal), so it can open on top of a building's screen.
+// It opens in the overlay of a building's screen.
 // The one place units are recruited: their building's screen and the Army tab open it.
 
 import { useState } from 'react';

@@ -2,7 +2,7 @@
 -- Run with: npx supabase test db
 begin;
 
-select plan(58);
+select plan(75);
 
 insert into auth.users (id, aud, role, is_anonymous)
 values
@@ -164,6 +164,10 @@ select ok((private.source_filter() ->> 'zoom')::int = 14 and (private.source_fil
   and private.source_filter() -> 'keys' @> '[{"key": "transportation_name.subclass", "vals": ["steps"]}]'
   and private.source_filter() -> 'keys' @> '[{"key": "landuse.class"}, {"key": "landcover.class"}]',
   'the source filter names the tile zoom, the grid, and every rule key');
+select ok(private.source_filter() -> 'walk' ->> 'layer' = 'transportation'
+  and private.source_filter() -> 'walk' -> 'keys' @> '[{"key": "transportation.class", "vals": ["minor"]}]'
+  and private.source_filter() -> 'walk' -> 'never' @> '[{"key": "transportation.access"}, {"key": "transportation.brunnel"}]',
+  'and the streets and paths to walk, without the private ones and the tunnels');
 select hasnt_function('private', 'overpass_query', array['bigint'], 'the Overpass query is gone');
 
 -- Ingestion ------------------------------------------------------------------
@@ -232,6 +236,80 @@ select public.ingest_site_area(pg_temp.area(), pg_temp.payload());
 
 select throws_ok($$ select public.ingest_site_area(pg_temp.area(), '{"elements": [], "building_cover": [0.1, 0.2]}') $$,
   '22023', null, 'a wrong number of building cover entries is refused');
+select throws_ok($$ select public.ingest_site_area(pg_temp.area(), '{"elements": [], "walk_points": [null]}') $$,
+  '22023', null, 'and a wrong number of walk points');
+
+-- Filling in: every quarter of the area without a mine gets one -------------
+
+-- The point to walk to in grid cell i: 30 m east of its center, as [lon, lat].
+create function pg_temp.walk(i int) returns jsonb language sql stable as $$
+  select jsonb_build_array(p -> 'lon', p -> 'lat') from (select pg_temp.at(i, 30, 0) as p) q
+$$;
+-- The quarter (0 to 3: north-west, north-east, south-west, south-east) of a mine.
+create function pg_temp.quarter(g extensions.geometry) returns int language sql stable as $$
+  select (((private.tile_of(extensions.st_transform(g, 3857), 15) / 32768) % 2)
+    + 2 * ((private.tile_of(extensions.st_transform(g, 3857), 15) % 32768) % 2))::int
+$$;
+-- A plain neighborhood: some building everywhere, most of it in cells 9 (north-west), 14
+-- (north-east) and 49 (south-west), a small garden in cell 54 (south-east), and streets in all but
+-- the cells in p_no_way.
+create function pg_temp.plain(p_no_way int[] default '{}', p_zone int default null) returns jsonb language sql stable as $$
+  select jsonb_build_object(
+    'elements', jsonb_build_array(
+      jsonb_build_object('id', 'way/200', 'tags', '{"landcover.class": "grass", "landcover.subclass": "garden"}'::jsonb,
+        'geometry', pg_temp.square(pg_temp.at(54), 40)))
+      || case when p_zone is null then '[]'::jsonb else jsonb_build_array(
+        jsonb_build_object('id', 'way/201', 'tags', '{"landuse.class": "cemetery"}'::jsonb, 'geometry', pg_temp.square(pg_temp.at(p_zone), 150))) end,
+    'building_cover', (select jsonb_agg(case when i in (9, 14, 49) then 0.3 when i in (10, 54) then 0.2 else 0.1 end order by i)
+      from generate_series(0, 63) as i),
+    'walk_points', (select jsonb_agg(case when i = any (p_no_way) then 'null'::jsonb else pg_temp.walk(i) end order by i)
+      from generate_series(0, 63) as i))
+$$;
+
+select is(public.ingest_site_area(pg_temp.area(), pg_temp.plain() - 'walk_points') ->> 'mines', '0',
+  'the main rules find no mine in a plain neighborhood');
+select ok((select fetched_at < now() - interval '29 days' and fetched_at > now() - interval '30 days' from public.site_areas where area = pg_temp.area()),
+  'an area from the Edge Function without walk points is fetched again within the hour');
+select is(public.ingest_site_area(pg_temp.area(), pg_temp.plain()) ->> 'mines', '4', 'filling in gives it one in each quarter');
+select is((select fetched_at from public.site_areas where area = pg_temp.area()), now(), 'and then it is fresh');
+select results_eq(
+  $$ select pg_temp.quarter(geom), subtype from public.sites where kind = 'mine' order by 1 $$,
+  $$ values (0, 'quarry'), (1, 'quarry'), (2, 'quarry'), (3, 'sawmill') $$,
+  'a Quarry where there are only buildings, a Sawmill by the garden');
+select is((select array_agg(private.tile_of(extensions.st_transform(geom, 3857), 17) order by pg_temp.quarter(geom)) from public.sites where kind = 'mine'),
+  (select array_agg(private.tile_of(extensions.st_centroid(private.area_grid_envelope(pg_temp.area(), i)), 17) order by o)
+   from unnest(array[9, 14, 49, 54]) with ordinality as x (i, o)),
+  'at the most built-up or the greenest spot of each');
+select ok((select bool_and(exists (select 1 from generate_series(0, 63) i
+    where extensions.st_dwithin(s.geom::extensions.geography, extensions.st_setsrid(extensions.st_point(
+      (pg_temp.walk(i) ->> 0)::float8, (pg_temp.walk(i) ->> 1)::float8), 4326)::extensions.geography, 0.5)))
+  from public.sites s where s.kind = 'mine'), 'each on a point the player can walk to');
+create temp table filled as select pg_temp.snapshot() as s;
+select public.ingest_site_area(pg_temp.area(), pg_temp.plain());
+select is(pg_temp.snapshot(), (select s from filled), 'the same data fills in the same mines');
+
+select public.ingest_site_area(pg_temp.area(), pg_temp.plain(array[9], 14));
+select ok((select private.tile_of(extensions.st_transform(geom, 3857), 17)
+      = private.tile_of(extensions.st_centroid(private.area_grid_envelope(pg_temp.area(), 10)), 17)
+    from public.sites where kind = 'mine' and pg_temp.quarter(geom) = 0),
+  'without a street at the best spot, the next best has the mine');
+select ok((select bool_and(not extensions.st_dwithin(geom::extensions.geography, extensions.st_setsrid(extensions.st_point(
+      (pg_temp.walk(14) ->> 0)::float8, (pg_temp.walk(14) ->> 1)::float8), 4326)::extensions.geography, 20))
+    and count(*) = 4 from public.sites where kind = 'mine'), 'and never in a cemetery');
+select is(public.ingest_site_area(pg_temp.area(), pg_temp.plain((select array_agg(i) from generate_series(0, 63) i))) ->> 'mines', '0',
+  'nowhere to walk, no mine');
+
+-- Where the main rules place mines, only the quarters without one are filled in.
+select public.ingest_site_area(pg_temp.area(), pg_temp.payload() || jsonb_build_object('walk_points',
+  (select jsonb_agg(pg_temp.walk(i) order by i) from generate_series(0, 63) i)));
+select ok((select count(distinct pg_temp.quarter(geom)) = 4 from public.sites where kind = 'mine')
+  and (select count(*) from public.sites where kind = 'mine' and id = any (
+    select split_part(x, '|', 1) from unnest((select s from first_run)) x)) = 4
+  and (select count(*) from public.sites where kind = 'mine')
+    = 4 + (select 4 - count(distinct pg_temp.quarter(extensions.st_geomfromtext(split_part(x, '|', 4), 4326)))
+           from unnest((select s from first_run)) x where x like 'mine:%'),
+  'an area with mines keeps them, and gets one in each quarter without');
+select public.ingest_site_area(pg_temp.area(), pg_temp.payload());
 
 -- Visibility -----------------------------------------------------------------
 
@@ -248,6 +326,24 @@ select is_empty($$ select * from pg_temp.sites_as('ffffffff-ffff-ffff-ffff-fffff
   'a player without land sees no sites');
 select is_empty($$ select * from pg_temp.sites_as('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', 19.95, 50.0, 20.0, 50.1) $$,
   'sites outside the box are not returned');
+
+-- Mines show from farther off, and the castle sees those around it. The castle is E's first land.
+insert into public.sites (id, kind, subtype, geom, cell, area)
+select 'test:' || k || ':' || e, k, 'x', g, private.tile_of(extensions.st_transform(g, 3857), 21), pg_temp.area()
+from unnest(array['mine', 'place']) as k, unnest(array[200, 700, 900]) as e,
+  lateral (select extensions.st_setsrid(extensions.st_point((pg_temp.at(0, e, 0) ->> 'lon')::float8,
+    (pg_temp.at(0, e, 0) ->> 'lat')::float8), 4326) as g) p;
+select set_eq(
+  $$ select id from pg_temp.sites_as('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', 19.9, 50.0, 20.0, 50.1) where id like 'test:%' $$,
+  array['test:mine:200', 'test:mine:700'], 'the castle sees every mine within 800 m, and no other place');
+insert into public.player_homes (user_id, cell)
+select 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', private.tile_of(extensions.st_transform(extensions.st_setsrid(
+  extensions.st_point(20.5, 50.5), 4326), 3857), 21);
+select set_eq(
+  $$ select id from pg_temp.sites_as('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', 19.9, 50.0, 20.0, 50.1) where id like 'test:%' $$,
+  array['test:mine:200'], 'away from the castle, a mine shows within 250 m of the player''s land');
+delete from public.player_homes where user_id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee';
+delete from public.sites where id like 'test:%';
 
 -- The grid neighborhood test agrees with a brute-force distance check, away
 -- from the 150 m edge. Land: a 600 m line of cells east of the viewpoint.
@@ -307,6 +403,25 @@ update public.site_areas set fetched_at = now() - interval '31 days' where area 
 select is(
   (select count(*)::int from public.claim_site_areas('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', 19.93, 50.05, 19.95, 50.064)),
   1, 'an area older than 30 days is fetched again');
+
+delete from public.site_areas;
+insert into public.player_homes (user_id, cell)
+select 'ffffffff-ffff-ffff-ffff-ffffffffffff', (select min(cell) from public.claimed_cells where user_id = 'ffffffff-ffff-ffff-ffff-ffffffffffff');
+insert into public.claimed_cells (user_id, cell, first_claimed_at)
+select 'ffffffff-ffff-ffff-ffff-ffffffffffff', private.tile_of(extensions.st_centroid(
+  private.tile_envelope(pg_temp.area() + dx * 16384 + dy, 14)), 21), now()
+from generate_series(0, 1) as dx, generate_series(0, 2) as dy;
+select is(
+  (select array[count(*) filter (where source is not null), count(*) filter (where source is null)]::int[]
+   from public.claim_site_areas('ffffffff-ffff-ffff-ffff-ffffffffffff', 19.90, 50.0, 20.0, 50.1)),
+  (select array[4, count(*) - 4]::int[] from (
+     select distinct private.tile_of(extensions.st_translate(extensions.st_centroid(private.cell_envelope(c.cell)), dx * m, dy * m), 14)
+     from public.claimed_cells c, (select 250 * cosh(6457000 / 6378137.0) as m) k, unnest(array[-1, 0, 1]) dx, unnest(array[-1, 0, 1]) dy
+     where c.user_id = 'ffffffff-ffff-ffff-ffff-ffffffffffff'
+     union
+     select private.tile_of(extensions.st_translate(private.home_point('ffffffff-ffff-ffff-ffff-ffffffffffff'), dx * m, dy * m), 14)
+     from (select 800 * cosh(6457000 / 6378137.0) as m) k, unnest(array[-1, 0, 1]) dx, unnest(array[-1, 0, 1]) dy) w),
+  'four areas a call, and the ones still waiting are reported, around the land and the castle');
 
 -- Access ---------------------------------------------------------------------
 

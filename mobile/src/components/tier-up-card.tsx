@@ -5,7 +5,7 @@
 // (components/deed-won.tsx) and borrows its rays and glow. With Reduce Motion on, it stands still.
 
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Image, type ImageSourcePropType, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Image, type ImageSourcePropType, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { celebrate } from '@/lib/feedback';
 import type { Kingdom } from '@/lib/kingdomApi';
@@ -16,6 +16,7 @@ import { garrisonOf, unitPlural } from '@/lib/units';
 import { CardFrame, lairStyles, MainButton, NamePlate, PLATE, RuledLine } from './lair-ui';
 import { FONT, UI } from './theme';
 import { unitArt } from './unit-art';
+import { AppWindow } from './window';
 
 const ART = {
   rays: require('@/assets/deeds/rays.png'),
@@ -92,7 +93,7 @@ export function TierUpCard({ unit, kingdom, onClose }: { unit: UnitId; kingdom: 
   const raysSize = portraitW * 2.1;
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+    <AppWindow onClose={onClose}>
       <View style={styles.root}>
         <Pressable style={styles.scrim} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} />
         <Animated.View
@@ -150,7 +151,7 @@ export function TierUpCard({ unit, kingdom, onClose }: { unit: UnitId; kingdom: 
           <CardFrame />
         </Animated.View>
       </View>
-    </Modal>
+    </AppWindow>
   );
 }
 

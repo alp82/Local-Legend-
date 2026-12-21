@@ -20,9 +20,10 @@ resources.
 - **Losses don't take progress away.** Each measure only grows: units recruited
   (not the army's size), mines captured once (even if a surge takes the land
   back), and a player's longest walking streak.
-- **The map announces tiers ready to claim**, once each, in a small pop-up with
-  a **See Deeds** button. Several tiers that become ready at once are one
-  announcement.
+- **The map announces tiers ready to claim**, once each, on a card like an
+  opened chest's: the medal bursting into light, the reward waiting, and a
+  **Claim it in Deeds** button to the Deeds screen. Several tiers that become
+  ready at once are one announcement that lists them.
 
 ## The deeds
 

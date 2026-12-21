@@ -239,6 +239,32 @@ now Shieldwardens!", `components/tier-up-card.tsx`, remembered in the
 `tier2_shown` key of the phone's store). Names and gains are in
 `mobile/src/lib/troops.ts`.
 
+## Moving the castle
+
+The castle stands on the first land the player claimed, where their first walk
+began. That isn't always where they live, so they can move it: **Move your
+castle** on the Keep's screen, or **♜ Move castle** in the map's Activity
+panel. Either way the map waits for a tap on the player's land, asks, and
+shows the castle standing there.
+
+- It goes on the player's own land: their cell nearest the tap, at most 40 m
+  away (`private.castle_rules()`, a placeholder).
+- Once a game day, free. The place it already stands on is always fine, so a
+  retry is safe.
+- **The day's open detours** are made again around the new place, also
+  tomorrow's when Far Sight already showed them. Collected ones stay.
+- **Lairs** already out stay for the day, and a march under way is untouched.
+  Tomorrow's lairs gather around the new place.
+- The 150 m the Mist never takes, the scouts' directions, the length of
+  marches, and the mines the castle sees are all measured from the castle, so
+  they follow at once.
+
+`public.move_castle(p_lat, p_lng)` returns `{ok, lat, lng, nextAt}`, or
+`{ok: false, reason}` with `no_land`, `not_your_land` or `once_a_day`. The SQL
+is `supabase/migrations/*_move_castle.sql`, the tests
+`supabase/tests/move_castle_test.sql`, the app's side `mobile/src/lib/home.ts`
+and `mobile/src/hooks/use-home.ts`.
+
 ## Treasury caps
 
 Without a Treasury, nothing is capped. Once a player has one, gold, wood, and

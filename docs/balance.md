@@ -88,11 +88,14 @@ These were checked and kept:
 - **Unit costs and weekly recruits.** Recruits per week stay the limit on the
   army; Defense now counts, so the same recruits defend better.
 - **Scouts** (1 km, each direction once a week).
-- **Mines on the map**: 2 Sawmills, 2 Quarries, and 1 Gold Mine per zoom-14
-  area (about 1.7 per km²), at least 150 m apart. They already reward walking
-  out; the Gold Mine's output went down instead.
-- **Where detours are**: around home on 5 days of 7, along the routes on the
-  other 2 (the user's decision). Only their rewards changed.
+- **Mines on the map**: 2 Sawmills, 2 Quarries, and 1 Gold Mine at most per
+  zoom-14 area, at least 150 m apart. They already reward walking out; the
+  Gold Mine's output went down instead. Since then, quarters of an area
+  without a mine get a Sawmill or a Quarry: in the middle of Kraków that's 5
+  mines an area (about 2 per km²) where there were 3 to 4. Gold Mines didn't
+  change, so the extra income is a little wood and stone.
+- **Where detours are**: around home (the user's decision; on 2 days of 7 they
+  went along the routes at first). Only their rewards changed.
 - **Lair scenarios** (hoard, sleeping, empty, war host, trap) and the
   Watchtower's intel.
 

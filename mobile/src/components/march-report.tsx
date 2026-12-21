@@ -16,7 +16,6 @@ import {
   Animated,
   Easing,
   Image,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -33,6 +32,7 @@ import { celebrate } from '@/lib/feedback';
 import { LootTiles } from './celebration';
 import { CARD_HERO_RATIO, CardFrame, LAIR_ART, LAIR_RADIUS, lairStyles, MainButton, NamePlate, PLATE, SectionTitle, Versus, VICTORY_HERO_RATIO } from './lair-ui';
 import { FONT, UI } from './theme';
+import { AppWindow } from './window';
 
 const CREAM = UI.cream;
 const GREEN = UI.good;
@@ -209,7 +209,7 @@ export function MarchReport({ march, camp, onClose }: { march: March; camp: Camp
     transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [by, 0] }) }],
   });
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+    <AppWindow onClose={onClose}>
       <View style={styles.root}>
         <Pressable style={styles.scrim} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} />
         <Animated.View
@@ -424,7 +424,7 @@ export function MarchReport({ march, camp, onClose }: { march: March; camp: Camp
           </View>
         </Animated.View>
       </View>
-    </Modal>
+    </AppWindow>
   );
 }
 

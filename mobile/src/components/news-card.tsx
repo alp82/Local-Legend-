@@ -1,23 +1,24 @@
 // The announcement shown once when a walk captures a mine (it comes onto the player's land) or
 // opens a chest (collects a detour offer), with the battle report's fanfare (celebration.tsx): the
-// painting bursting into light, what happened, and what it gave or will give. Also the small one
-// for deed tiers ready to claim, with the way to the Deeds screen.
+// painting bursting into light, what happened, and what it gave or will give. Deed tiers ready to
+// claim get the same: the medal in its wreath, the rewards waiting, and the way to the Deeds screen.
 // lib/newsApi.ts picks what to show; the server decides everything that happened.
 
 import { router } from 'expo-router';
-import { Animated, Image, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, Image, StyleSheet, Text, View } from 'react-native';
 
-import { deedTierName } from '@/lib/deeds';
+import { deedTierName, rewardText } from '@/lib/deeds';
 import { REWARD_COLORS } from '@/lib/detours';
 import { celebrate } from '@/lib/feedback';
 import { mineCard, mineForSite } from '@/lib/mines';
-import { type NewsChest, type NewsDeeds, type NewsItem, newsKey } from '@/lib/newsApi';
+import { type NewsChest, type NewsDeed, type NewsDeeds, type NewsItem, newsKey } from '@/lib/newsApi';
+import { type DeedId, type DeedTierId, rules } from '@/lib/rules.generated';
 
 import { CHEST_HERO, CHEST_HERO_RATIO, CHEST_NAMES } from './cache-card';
-import { Burst, Celebration, LootTiles, type Moment, Rays, Rise } from './celebration';
-import { DeedMedal } from './deed-medal';
-import { Medallion } from './dialog-card';
-import { LAIR_ART, lairStyles, MainButton, NamePlate, PLATE, PopupCard, popupWidth, QuietButton, RuledLine, SectionTitle } from './lair-ui';
+import { Burst, Celebration, LootTiles, type Moment, Pop, Rays, Rise } from './celebration';
+import { DeedMedal, TIER_COLOR } from './deed-medal';
+import { LAIR_ART, lairStyles, PLATE, RuledLine, SectionTitle } from './lair-ui';
+import { MedalWreath, WREATH } from './medal-wreath';
 import { mineArt } from './mine-card';
 import { ScoutReportPopup } from './scouts';
 import { FONT, UI } from './theme';
@@ -28,29 +29,68 @@ export function NewsCard({ item, rulerLevel, onClose }: { item: NewsItem; rulerL
   return <FindCard item={item} rulerLevel={rulerLevel} onClose={onClose} />;
 }
 
-/** Deed tiers ready to claim: which ones, and the way to the Deeds screen to claim them. */
+/** How many of the deeds ready at once are listed; the rest are a line. */
+const DEEDS_SHOWN = 3;
+const deedOf = (d: NewsDeed) => rules.deeds.list.find((x) => x.id === d.deed);
+const tierOf = (d: NewsDeed) => deedOf(d)?.tiers.find((t) => t.tier === d.tier);
+
+/** Deed tiers ready to claim: which ones, what they'll pay, and the way to the Deeds screen to claim them. */
 function DeedReadyCard({ item, onClose }: { item: NewsDeeds; onClose: () => void }) {
   const n = item.ready.length;
-  const names = item.ready.slice(0, 3).map((d) => deedTierName(d.deed, d.tier));
-  const more = n - names.length;
-  const width = popupWidth(useWindowDimensions().width);
+  const one = n === 1 ? tierOf(item) : null;
+  const shown = item.ready.slice(0, DEEDS_SHOWN);
   return (
-    <PopupCard onClose={onClose}>
-      <Medallion tone="gold" width={width}>
-        <DeedMedal deed={item.deed} medal={item.tier} size={96} />
-      </Medallion>
-      <NamePlate text={n === 1 ? 'Deed ready' : `${n} Deeds ready`} color={PLATE.gold} />
-      <RuledLine>{`${names.join(', ')}${more > 0 ? `, and ${more} more` : ''}`}</RuledLine>
-      <Text style={lairStyles.blurb}>{n === 1 ? 'You earned it. Its reward waits for you to claim it.' : 'You earned them. Their rewards wait for you to claim them.'}</Text>
-      <MainButton
-        label="See Deeds"
-        onPress={() => {
-          onClose();
-          router.push('/deeds');
-        }}
-      />
-      <QuietButton label="Later" onPress={onClose} />
-    </PopupCard>
+    <Celebration
+      id={newsKey(item)}
+      color={TIER_COLOR[item.tier]}
+      title={n === 1 ? 'Deed ready!' : `${n} Deeds ready!`}
+      plate={PLATE.gold}
+      chargeMs={320}
+      onBurst={() => celebrate('deed')}
+      picture={(m) => <MedalPicture m={m} deed={item.deed} tier={item.tier} />}
+      button={n === 1 ? 'Claim it in Deeds' : 'Claim them in Deeds'}
+      onButton={() => router.push('/deeds')}
+      later="Later"
+      onClose={onClose}>
+      {(m) => (
+        <>
+          <Rise m={m}>
+            <RuledLine>{n === 1 ? (deedOf(item)?.name ?? 'A deed') : 'The realm sings your name'}</RuledLine>
+            {n === 1 && <Text style={lairStyles.blurb}>{deedOf(item)?.description}</Text>}
+          </Rise>
+          <SectionTitle text={n === 1 ? 'ITS REWARD WAITS' : 'THEIR REWARDS WAIT'} />
+          {one ? (
+            <LootTiles m={m} loot={{ ...one.reward, xp: one.xp }} />
+          ) : (
+            <View style={styles.deeds}>
+              {shown.map((d, i) => {
+                const tier = tierOf(d);
+                const name = deedTierName(d.deed, d.tier);
+                const reward = tier ? rewardText(tier) : '';
+                return (
+                  <Pop key={d.id} m={m} i={i} n={shown.length} style={styles.deed} label={`${name}: ${reward}`}>
+                    <DeedMedal deed={d.deed} medal={d.tier} size={46} />
+                    <View style={styles.deedText}>
+                      <Text style={styles.deedName} numberOfLines={1} adjustsFontSizeToFit>
+                        {name}
+                      </Text>
+                      <Text style={styles.deedReward} numberOfLines={1} adjustsFontSizeToFit>
+                        {reward}
+                      </Text>
+                    </View>
+                  </Pop>
+                );
+              })}
+            </View>
+          )}
+          {n > shown.length && (
+            <Rise m={m}>
+              <Text style={styles.note}>{`And ${n - shown.length} more.`}</Text>
+            </Rise>
+          )}
+        </>
+      )}
+    </Celebration>
   );
 }
 
@@ -200,6 +240,34 @@ function MinePicture({ m, art }: { m: Moment; art: number | null }) {
   );
 }
 
+/** The deed's medal landing in its laurel wreath, in turning light. */
+function MedalPicture({ m, deed, tier }: { m: Moment; deed: DeedId; tier: DeedTierId }) {
+  const w = m.width;
+  const h = MEDAL_TOP + WREATH.height + MEDAL_BOTTOM;
+  const x = w / 2;
+  const y = MEDAL_TOP + WREATH.cy;
+  return (
+    <View style={[styles.stage, { width: w, height: h }]}>
+      <Rays m={m} x={x} y={y} size={360} strength={0.85} />
+      <Animated.View
+        style={[
+          styles.abs,
+          { left: x - WREATH.cx, top: MEDAL_TOP },
+          {
+            opacity: m.hero.interpolate({ inputRange: [0, 0.3], outputRange: [0, 1], extrapolate: 'clamp' }),
+            transform: [{ scale: m.hero.interpolate({ inputRange: [0, 1], outputRange: [0.2, 1] }) }],
+          },
+        ]}>
+        <MedalWreath deed={deed} tier={tier} />
+      </Animated.View>
+      <Burst m={m} x={x} y={y} />
+    </View>
+  );
+}
+
+/** The space above the medal, and under its ribbon before the title plate, in dp. */
+const MEDAL_TOP = 22;
+const MEDAL_BOTTOM = 34;
 /** The open chest's painting (scripts/cut-lair-art.mjs): its shape, and its width as a share of the card's. */
 const OPEN_RATIO = 178 / 842;
 const OPEN_SPAN = 1.5;
@@ -211,6 +279,21 @@ const RATTLE = [0, 0, -1.5, 1.5, 0, 0, -2.5, 2.5, -2.5, 2, 0, -3.5, 3.5, -4, 4, 
 const styles = StyleSheet.create({
   stage: { overflow: 'hidden' },
   abs: { position: 'absolute' },
+  deeds: { gap: 8, marginTop: 10, paddingHorizontal: 16 },
+  deed: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: UI.goldLine,
+    backgroundColor: 'rgba(6,18,34,0.85)',
+  },
+  deedText: { flex: 1, gap: 2 },
+  deedName: { color: UI.cream, fontFamily: FONT.title, fontSize: 17, fontWeight: '800' },
+  deedReward: { color: UI.goldText, fontSize: 14, fontWeight: '700' },
   daily: { color: UI.cream, fontFamily: FONT.title, fontSize: 17, fontWeight: '800', textAlign: 'center', marginTop: 14, paddingHorizontal: 16 },
   note: { color: UI.muted, fontSize: 13, textAlign: 'center', marginTop: 8, paddingHorizontal: 20 },
 });

@@ -1,11 +1,10 @@
-// The Watchtower's scouts, as cards on its building screen (plain views, not Modals, so they
-// open on top of it): a compass to send a scout in one of 8 directions (each once a week), and a
-// scout's report under the scout's painting: the lairs they found (now on the map), the mines
-// they saw, and their find. ScoutReportPopup shows a report on its own, when a scout comes back.
+// The Watchtower's scouts, as cards on its building screen (in its overlay): a compass to send a
+// scout in one of 8 directions (each once a week), and a scout's report under the scout's
+// painting: the lairs they found (now on the map), the mines they saw, and their find. ScoutReportPopup shows a report on its own, when a scout comes back.
 // docs/scouts.md.
 
 import { useState } from 'react';
-import { Image, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { CAMP_NAMES } from '@/lib/army';
 import { DIRECTIONS, type Direction, type ScoutMission, type Scouts } from '@/lib/scoutsApi';
@@ -14,6 +13,7 @@ import { LootTiles } from './celebration';
 import { Medallion } from './dialog-card';
 import { lairStyles, MainButton, NamePlate, PLATE, PopupCardView, popupWidth, RuledLine, SectionTitle } from './lair-ui';
 import { FONT, UI } from './theme';
+import { AppWindow } from './window';
 
 const COMPASS = require('@/assets/ui/icon-compass.png');
 const fmt = new Intl.NumberFormat('en-US');
@@ -186,9 +186,9 @@ export function ScoutReportView({ mission, onClose }: { mission: ScoutMission; o
 /** A report on its own, over whatever screen is open: shown once when a scout comes back. */
 export function ScoutReportPopup({ mission, onClose }: { mission: ScoutMission; onClose: () => void }) {
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+    <AppWindow onClose={onClose}>
       <ScoutReportView mission={mission} onClose={onClose} />
-    </Modal>
+    </AppWindow>
   );
 }
 

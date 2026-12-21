@@ -13,7 +13,6 @@ import {
   Animated,
   Image,
   type ImageSourcePropType,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -30,6 +29,7 @@ import { RESOURCES } from './game-hud';
 import { LAIR_ART } from './lair-ui';
 import { FONT, UI } from './theme';
 import { BackButton } from './ui';
+import { AppWindow } from './window';
 
 const TOP = require('@/assets/kingdom/screens/building-top.jpg');
 const MID = require('@/assets/kingdom/screens/building-mid.jpg');
@@ -140,7 +140,7 @@ export function CombatBuildingScreen({
   const artH = artW * 0.8;
 
   return (
-    <Modal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+    <AppWindow onClose={onClose}>
       <View style={styles.root}>
         <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
           <View style={{ width, height: TOP_H * s }}>
@@ -294,7 +294,7 @@ export function CombatBuildingScreen({
         <BackButton label="Kingdom" accessibilityLabel="Back to the kingdom" onPress={onClose} />
         {overlay}
       </View>
-    </Modal>
+    </AppWindow>
   );
 }
 

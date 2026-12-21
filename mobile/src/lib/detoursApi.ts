@@ -48,9 +48,9 @@ export type Detours = {
   /** The game day the offers are for (YYYY-MM-DD). */
   gameDay: string;
   /**
-   * What the offers are placed around: home (the castle, Monday to Friday),
-   * routes (walked on at least 2 days in the last 4 weeks), recent (any walk),
-   * land, position (where the phone is), or null when nothing is known yet.
+   * What the offers are placed around: home (the castle), or for a player without
+   * one yet: routes (walked on at least 2 days in the last 4 weeks), recent (any
+   * walk), land, position (where the phone is), or null when nothing is known yet.
    */
   source: 'home' | 'routes' | 'recent' | 'land' | 'position' | null;
   offers: DetourOffer[];

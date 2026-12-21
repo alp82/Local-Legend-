@@ -26,12 +26,16 @@ counts as a route the player walks often. Offers are placed around those
 tiles, most-walked first. Today's walks don't count, so a day's offers don't
 depend on what the player already walked that morning.
 
-**Monday to Friday, offers go around the castle** instead: the center of the
-player's home cell (`private.home_point`), so weekday offers are walks from
-home. On Saturday and Sunday they go around routes as above
-(`private.detour_home_days()` lists the ISO weekdays: 1 to 5). A player
-without a home yet gets the usual offers every day. The card says "81 m from
-your castle".
+**Offers go around the castle, every day,** instead: the center of the
+player's home cell (`private.home_point`), so a detour is a walk from home.
+Weekends used to go around routes as above, but a single long walk across the
+city then put Saturday's offers there, half an hour from home
+(`private.detour_home_days()` lists the ISO weekdays that go around the castle:
+all seven, `*_detours_home.sql`). A player without a home yet gets the usual
+offers. The card says "81 m from your castle".
+
+A player who [moves their castle](kingdom.md#moving-the-castle) gets the day's
+open offers again, around the new place. Collected ones stay.
 
 A player without such routes falls back, in this order, to:
 
@@ -124,7 +128,7 @@ Each offer slot has a length band, from the design document:
 | ---- | ---- | ---------- |
 | Odd (1, 3, 5) | Short | 3 to 5 minutes |
 | Even (2, 4) | Longer | 10 to 15 minutes |
-| The last slot on a Saturday or Sunday | Expedition | 30 to 40 minutes |
+| The last slot on a Saturday or Sunday | Expedition | 30 to 40 minutes, from the castle and back |
 
 Each slot takes the best spot that fits its band: landmarks first, then parks,
 squares, footways, and streets, in a fixed order per player and day. Offers of

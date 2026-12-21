@@ -5,8 +5,8 @@
 // and points at what to tap.
 
 import { router, usePathname } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { Image, type ImageSourcePropType, LayoutAnimation, Pressable, StyleSheet, Text, View } from 'react-native';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { Animated, Image, type ImageSourcePropType, Pressable, type StyleProp, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
 import { useMapRevealStatus } from '@/hooks/use-map-reveal';
 import { askTutorial, finishTutorial, useTutorial } from '@/hooks/use-tutorial';
@@ -42,6 +42,22 @@ function useTracking() {
   return tracking;
 }
 
+/**
+ * The bar's words, fading in as they change. Never a LayoutAnimation: it takes hold of whatever
+ * else changes in the app at that moment, like a building's screen closing as its step is ticked.
+ */
+function Appear({ style, children }: { style: StyleProp<ViewStyle>; children: ReactNode }) {
+  const [shown] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.timing(shown, { toValue: 1, duration: 260, useNativeDriver: true }).start();
+  }, [shown]);
+  return (
+    <View style={style} accessibilityLiveRegion="polite">
+      <Animated.View style={[styles.words, { opacity: shown }]}>{children}</Animated.View>
+    </View>
+  );
+}
+
 export function TutorialBar() {
   const progress = useTutorial();
   const path = usePathname();
@@ -63,15 +79,11 @@ export function TutorialBar() {
     const was = TUTORIAL_STEPS.find((s) => s.id === before);
     if (!was || !progress.done.includes(was.id)) return;
     tap();
-    LayoutAnimation.configureNext(LayoutAnimation.create(200, 'easeInEaseOut', 'opacity'));
     setTicked(was);
   }, [step?.id, progress.done]);
   useEffect(() => {
     if (!ticked) return;
-    const t = setTimeout(() => {
-      LayoutAnimation.configureNext(LayoutAnimation.create(250, 'easeInEaseOut', 'opacity'));
-      setTicked(null);
-    }, TICK_MS);
+    const t = setTimeout(() => setTicked(null), TICK_MS);
     return () => clearTimeout(t);
   }, [ticked]);
 
@@ -83,7 +95,7 @@ export function TutorialBar() {
 
   if (ticked) {
     return (
-      <View style={[styles.bar, styles.barDone]} accessibilityLiveRegion="polite">
+      <Appear key={`done-${ticked.id}`} style={[styles.bar, styles.barDone]}>
         <View style={[styles.iconWrap, styles.iconDone]}>
           <Text style={styles.tick}>✓</Text>
         </View>
@@ -91,7 +103,7 @@ export function TutorialBar() {
           <Text style={[TEXT.label, styles.kicker]}>{`STEP ${TUTORIAL_STEPS.indexOf(ticked) + 1} OF ${TUTORIAL_STEPS.length} DONE`}</Text>
           <Text style={styles.title}>{ticked.done}</Text>
         </View>
-      </View>
+      </Appear>
     );
   }
 
@@ -162,6 +174,7 @@ export function TutorialBar() {
 }
 
 const styles = StyleSheet.create({
+  words: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
