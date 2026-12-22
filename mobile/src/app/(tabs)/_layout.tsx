@@ -17,6 +17,7 @@ import { TutorialBar } from '@/components/tutorial-bar';
 import { Welcome } from '@/components/welcome';
 import { startMapReveal } from '@/hooks/use-map-reveal';
 import { useRuler } from '@/hooks/use-ruler';
+import { useReminderTaps } from '@/hooks/use-reminders';
 import { setWelcomeSeen, startTutorial, welcomeSeen } from '@/hooks/use-tutorial';
 
 const ICONS = {
@@ -46,6 +47,7 @@ export default function TabsLayout() {
   const insets = useSafeAreaInsets();
   const { ruler } = useRuler();
   const [welcomed, setWelcomed] = useState(welcomeSeen);
+  useReminderTaps();
   return (
     <View style={styles.root}>
       <Tabs style={styles.root}>

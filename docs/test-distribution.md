@@ -99,7 +99,7 @@ check the sound and vibration settings. Please report any gaps in your walk or u
 
 **Review notes**
 
-The game creates an anonymous player session automatically. No sign-in credentials are required.
+The game creates an anonymous player session automatically. No sign-in credentials are required. Signing in with an email address is optional, under Settings ([accounts](accounts.md)).
 The map uses precise location. Background location lets players put their phones away during walks
 and still receive credit. Use the tracking switch in Activity to start and stop recording.
 

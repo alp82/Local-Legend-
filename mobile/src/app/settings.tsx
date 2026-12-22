@@ -1,5 +1,6 @@
 // The Settings screen, opened by the gear on the Ruler screen: everything that can be switched on
-// or off, and where to turn for help. Sound and vibration (docs/sound.md), location for walks,
+// or off, and where to turn for help. Saving the kingdom to an email address, which is optional
+// (docs/accounts.md), sound and vibration (docs/sound.md), reminders (docs/reminders.md), location for walks,
 // acres or square kilometers, whether friends see the kingdom (docs/friends.md), how to play,
 // privacy and contact, and the app's version with its update button. The testing tools are at the
 // foot (app/debug.tsx).
@@ -11,6 +12,8 @@ import { type ReactNode, useEffect, useEffectEvent, useState } from 'react';
 import { AppState, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { type Dialog, DialogCard } from '@/components/dialog-card';
+import { SignInCard } from '@/components/sign-in-card';
 import { UI } from '@/components/theme';
 import { BackButton, Card, ErrorNote, SectionLabel, TEXT, Title } from '@/components/ui';
 import { Welcome } from '@/components/welcome';
@@ -19,13 +22,16 @@ import { shareKingdom, useFriends } from '@/hooks/use-friends';
 import { setLandUnit, useLandUnit } from '@/hooks/use-land-unit';
 import { redrawAfter } from '@/hooks/use-kingdom-card';
 import { useRuler } from '@/hooks/use-ruler';
+import { accountEmail, signOut } from '@/lib/account';
 import { updateApp } from '@/lib/appUpdate';
 import { errorText } from '@/lib/errors';
 import { hapticsOn, musicOn, playSound, setHapticsOn, setMusicOn, setSoundOn, soundOn, tap } from '@/lib/feedback';
 import { WHAT_FRIENDS_SEE } from '@/lib/friends';
 import { ensureSession } from '@/lib/playerState';
+import { reminderState, type ReminderState, turnOffReminders, turnOnReminders } from '@/lib/reminders';
 import { openSettings, permissionState, type PermissionState, requestBackground, requestForeground, turnOnLocation } from '@/lib/tracking';
 
+const CASTLE = require('@/assets/ui/icon-castle.png');
 const PRIVACY_URL = 'https://github.com/alp82/Local-Legend-/blob/main/docs/privacy.md';
 const CONTACT = 'alportac@gmail.com';
 
@@ -62,7 +68,9 @@ export default function SettingsScreen() {
         </Title>
         {problem && <ErrorNote>{problem}</ErrorNote>}
 
+        <AccountCard onProblem={setProblem} />
         <SoundCard />
+        <RemindersCard onProblem={setProblem} />
         <LocationCard onProblem={setProblem} />
         <MapCard />
         <PrivacyCard />
@@ -86,6 +94,59 @@ export default function SettingsScreen() {
         </AppWindow>
       )}
     </View>
+  );
+}
+
+/** The email address the kingdom is saved to, if the player wants one (lib/account.ts). */
+function AccountCard({ onProblem }: { onProblem: (text: string) => void }) {
+  /** undefined while it loads; null without one. */
+  const [email, setEmail] = useState<string | null>();
+  const [signingIn, setSigningIn] = useState(false);
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+
+  const read = useEffectEvent(() => {
+    accountEmail().then(setEmail, (e: unknown) => {
+      setEmail(null);
+      onProblem(errorText(e));
+    });
+  });
+  useEffect(() => read(), []);
+
+  function askSignOut(from: string) {
+    setDialog({
+      tone: 'calm',
+      kicker: 'Account',
+      icon: CASTLE,
+      title: 'Sign out?',
+      body: `Your kingdom stays saved to ${from}. This phone starts a new one until you sign in again.`,
+      confirm: {
+        label: 'Sign out',
+        danger: true,
+        // It starts the app again.
+        run: async () => {
+          await signOut();
+          return null;
+        },
+      },
+    });
+  }
+
+  return (
+    <Section title="Account">
+      {email ? (
+        <LinkRow label="Sign out" note={`Your kingdom is saved to ${email}`} onPress={() => askSignOut(email)} last />
+      ) : (
+        <LinkRow
+          label="Sign in with your email"
+          note="Optional. You keep your kingdom if you lose or change your phone, and you can play it on another one."
+          disabled={email === undefined}
+          onPress={() => setSigningIn(true)}
+          last
+        />
+      )}
+      {signingIn && <SignInCard onSaved={() => accountEmail().then(setEmail, () => {})} onClose={() => setSigningIn(false)} />}
+      {dialog && <DialogCard dialog={dialog} onClose={() => setDialog(null)} />}
+    </Section>
   );
 }
 
@@ -122,6 +183,50 @@ function SoundCard() {
           setHaptics(on);
           if (on) tap();
         }}
+        last
+      />
+    </Section>
+  );
+}
+
+/** Whether the phone may remind the player to come back, at most twice a week (lib/reminders.ts). */
+function RemindersCard({ onProblem }: { onProblem: (text: string) => void }) {
+  const [state, setState] = useState<ReminderState | null>(null);
+
+  const read = useEffectEvent(() => {
+    reminderState().then(setState, () => {});
+  });
+  useEffect(() => {
+    read();
+    // Back from the phone's own settings.
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && read());
+    return () => sub.remove();
+  }, []);
+
+  async function change(on: boolean) {
+    try {
+      if (on) setState(await turnOnReminders());
+      else {
+        setState('off');
+        await turnOffReminders();
+      }
+    } catch (e) {
+      onProblem(errorText(e));
+    }
+  }
+
+  return (
+    <Section title="Notifications">
+      <SwitchRow
+        label="Reminders"
+        note={
+          state === 'blocked'
+            ? 'Notifications are off for the app. Tap the switch to open your phone’s settings.'
+            : 'At most 2 a week: the weekend boss, and chests or lairs'
+        }
+        value={state === 'on'}
+        disabled={state === null}
+        onChange={(on) => void change(on)}
         last
       />
     </Section>

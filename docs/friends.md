@@ -276,10 +276,10 @@ through invites.
 
 ## Risks and open questions
 
-- **Accounts can be lost.** Players are anonymous Supabase users. A reinstall
-  or a new phone starts a new account, and its friendships are gone. Linking
-  an email or Google account is a separate feature, but it becomes more
-  important once friends exist.
+- **Accounts can be lost.** Players start as anonymous Supabase users. A
+  reinstall or a new phone starts a new account, and its friendships are gone,
+  unless the player saved their kingdom to an email address
+  ([accounts](accounts.md)).
 - **Big kingdoms.** The outline of a dense 4 × 4 km realm is about 120 KB, and
   taking its snapshot costs about as much as the player opening their own map.
   If 50 large friends get slow to load, cap the vertex count per friend.

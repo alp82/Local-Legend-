@@ -44,6 +44,7 @@ import { CastleCard } from '@/components/castle-card';
 import { MarchReport } from '@/components/march-report';
 import { ReclaimCard, ReclaimPanel } from '@/components/reclaim-card';
 import { ScoutSendPopup } from '@/components/scouts';
+import { ASK_REMINDERS, remindersAsked } from '@/lib/reminders';
 import { previewReclaim, type ReclaimPreview } from '@/lib/armyApi';
 import { useArmy } from '@/hooks/use-army';
 import { campsJson, cellsJson, marchJson, marchPhase } from '@/lib/army';
@@ -60,6 +61,7 @@ import { useLand } from '@/hooks/use-land';
 import { useLevelUps } from '@/hooks/use-level-ups';
 import { useMapAsk } from '@/hooks/use-map-ask';
 import { useMineLevels } from '@/hooks/use-mine-levels';
+import { useReminders } from '@/hooks/use-reminders';
 import { useScouts } from '@/hooks/use-scouts';
 import { useSettled } from '@/hooks/use-settled';
 import { useReportTutorial, useTutorialAsk, useTutorialStep } from '@/hooks/use-tutorial';
@@ -335,6 +337,14 @@ export default function MapScreen() {
     clearSelection();
     setReclaimMode(false);
     setReclaimSpot(null);
+    if (ask === 'boss' || ask === 'activity') {
+      // A tapped reminder. The boss's card waits for the boss to load.
+      setMagic(null);
+      setBossOpen(ask === 'boss');
+      setBarOpen(ask === 'activity');
+      setLuring(false);
+      return;
+    }
     setMagic(ask === 'detours' || typeof ask === 'object' ? null : ask);
     setBarOpen(ask === 'detours');
     setLuring(ask === 'detours');
@@ -711,6 +721,20 @@ export default function MapScreen() {
   const showBoss = useSettled(
     boss === 'here' && bosses?.weekend !== bossTold && !!bossSpot && hasLand && !tutorialStep && onMap && !hudOff && !levelUps.up && !news.item && !offer && !selected && !camp && !report && !mystery && !friend && !castleOpen && !bossOpen && !dialog && !reclaimSpot && !prompt && !startAsk && !aiming && !barOpen,
   );
+  // Reminders, at most two a week (docs/reminders.md): planned from what's known after the first
+  // steps, and offered once, when nothing else is on the map.
+  const reminders = useReminders(
+    hasLand && !tutorialStep && army
+      ? {
+          bosses,
+          canRaid: army.camps.some((c) => !c.defeated) && [army.garrison, army.away].some((t) => Object.values(t ?? {}).some((n) => n > 0)),
+        }
+      : null,
+  );
+  const showReminders = useSettled(
+    reminders.ask && !showBoss && !tracking && onMap && !hudOff && !levelUps.up && !news.item && !offer && !selected && !camp && !report && !mystery && !friend && !castleOpen && !bossOpen && !dialog && !reclaimSpot && !prompt && !startAsk && !aiming && !barOpen,
+    2000,
+  );
   const selectedMine = selected?.kind === 'mine' ? mineForSite(selected.subtype) : null;
   // The map's own controls sit just below the top bar and the button row.
   const insets = useSafeAreaInsets();
@@ -1010,6 +1034,16 @@ export default function MapScreen() {
             {showLevelUp && levelUps.up && <LevelUpCard {...levelUps.up} ruler={ruler ?? null} onClose={levelUps.dismiss} />}
 
             {dialog && <DialogCard dialog={dialog} onClose={() => setDialog(null)} />}
+
+            {showReminders && (
+              <DialogCard
+                dialog={ASK_REMINDERS}
+                onClose={() => {
+                  remindersAsked();
+                  reminders.asked();
+                }}
+              />
+            )}
 
             {prompt && (
               <MapPanel

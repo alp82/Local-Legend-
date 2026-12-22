@@ -42,6 +42,7 @@ notifications and in accessibility labels.
 | strike | one tap in a boss fight: perfect, good or missed | blow, attack |
 | artifact, piece | what a boss leaves, and the three parts it comes in | relic, shard, fragment |
 | merge | turn three pieces into the whole artifact, or give it a star | combine, fuse, craft |
+| reminder | the notification that calls a player back ([reminders](reminders.md)) | alert, push |
 
 ## Style
 
