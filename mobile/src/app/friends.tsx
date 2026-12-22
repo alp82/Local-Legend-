@@ -9,6 +9,7 @@ import { useEffect, useEffectEvent, useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Banner } from '@/components/banner';
 import { type Dialog, DialogCard } from '@/components/dialog-card';
 import { HERO_ART } from '@/components/hero-art';
 import { FONT, RADIUS, UI } from '@/components/theme';
@@ -16,11 +17,13 @@ import { BackButton, Button, Card, ErrorNote, SectionLabel, TEXT, Title } from '
 import { becomeFriends, endFriendship, loadFriends, useFriends } from '@/hooks/use-friends';
 import { type CardPicture, redrawAfter, useKingdomCard } from '@/hooks/use-kingdom-card';
 import { useLandUnit } from '@/hooks/use-land-unit';
+import { useLook } from '@/hooks/use-look';
 import { askMap } from '@/hooks/use-map-ask';
 import { errorText } from '@/lib/errors';
 import { celebrate, tap } from '@/lib/feedback';
 import { acceptedDialog, friendColor, friendName, inviteDialog, inviteMessage, kingdomLine, readCode, shownCode, WHAT_FRIENDS_SEE } from '@/lib/friends';
 import { fetchInviteCode, type Friend, peekInvite, resetInviteCode } from '@/lib/friendsApi';
+import { friendLookColor, readLook } from '@/lib/look';
 import { shareInvite } from '@/lib/shareInvite';
 
 const PORTRAIT = require('@/assets/ui/ruler-portrait.png');
@@ -247,21 +250,23 @@ function InvitePicture({ picture, loading }: { picture: CardPicture | null; load
   ) : null;
 }
 
-/** One friend: their hero in a ring of their map color, their kingdom's figures, and what to do. */
+/** One friend: their hero in a ring of their map color, their kingdom's figures, their banner, and what to do. */
 function FriendRow({ friend, onMap, onRemove }: { friend: Friend; onMap: () => void; onRemove: () => void }) {
   const hero = friend.kingdom?.hero;
   const name = friendName(friend);
   const unit = useLandUnit();
+  const { look } = useLook();
   return (
     <Card style={styles.friend}>
       <View style={styles.row}>
-        <Image source={hero ? HERO_ART[hero].portrait : PORTRAIT} style={[styles.portrait, { borderColor: friendColor(friend) }]} />
+        <Image source={hero ? HERO_ART[hero].portrait : PORTRAIT} style={[styles.portrait, { borderColor: friendColor(friend, look.color) }]} />
         <View style={styles.flex}>
           <Text style={styles.name} numberOfLines={1}>
             {name}
           </Text>
           <Text style={TEXT.muted}>{kingdomLine(friend, unit)}</Text>
         </View>
+        {friend.kingdom && <Banner color={friendLookColor(friend, look.color)} emblem={readLook(friend.look).emblem} height={52} />}
       </View>
       <View style={styles.actions}>
         {friend.kingdom?.castle && (

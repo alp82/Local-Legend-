@@ -17,11 +17,13 @@
 // site icons shrink and stop overlapping.
 import { GeoJSONSource, Images, Layer, type PressEventWithFeatures } from '@maplibre/maplibre-react-native';
 import { memo, useEffect, useRef, useState } from 'react';
-import { AppState, type NativeSyntheticEvent } from 'react-native';
+import { AppState, type ImageRequireSource, type NativeSyntheticEvent } from 'react-native';
 
 import type { MistLevel } from '@/lib/debugSettings';
+import { type Emblem, LOOK_COLORS, type LookColor, type Trail, type TrailId, TRAILS } from '@/lib/look';
 import { mineForSite, mineLook } from '@/lib/mines';
 
+import { BANNER_FOOT, BANNER_SCALE, BANNERS, EMBLEM_ART, MINE_FLAGS } from './banner-art';
 import { OVERLAY_ICONS } from './overlay-icons';
 
 /** The Mist's deep purple-blue. */
@@ -32,8 +34,6 @@ export const FOG_COLOR = '#282462';
  * (lib/mistBands.ts) thicken it to solid 200 m out.
  */
 export const MIST_NEAR_OPACITY = 0.55;
-/** Gold of the glow along the claimed border. */
-const BORDER_GLOW = '#F4C55A';
 export const PARCHMENT = '#eadcb4';
 const INK = '#3d2b1f';
 /** Parchment starts fading in below this zoom… */
@@ -257,16 +257,16 @@ export const RevealLayer = memo(function RevealLayer({ data, level }: { data: st
   );
 });
 
-export const TerritoryLayer = memo(function TerritoryLayer({ data }: { data: string }) {
+export const TerritoryLayer = memo(function TerritoryLayer({ data, color }: { data: string; color: LookColor }) {
   return (
     <GeoJSONSource id="claimed" data={data}>
-      {/* A soft gold glow along the border, half over the land and half over the Mist. */}
+      {/* A soft glow in the kingdom's color along the border, half over the land and half over the Mist. */}
       <Layer
         type="line"
         id="claimed-edge"
         layout={{ 'line-join': 'round' }}
         paint={{
-          'line-color': BORDER_GLOW,
+          'line-color': LOOK_COLORS[color].border,
           'line-width': ['interpolate', ['linear'], ['zoom'], 12, 3, 15, 8, 18, 16],
           'line-blur': ['interpolate', ['linear'], ['zoom'], 12, 3, 15, 7, 18, 14],
           'line-opacity': ['interpolate', ['linear'], ['zoom'], FADE_END, 0.45, FADE_START, 0.8],
@@ -349,12 +349,35 @@ function beaconOpacity(k: unknown): never {
 }
 
 /** The castle's size: a small marker far out, part of the map from street zoom. */
-const CASTLE_SIZE = ['interpolate', ['exponential', 2], ['zoom'], 11, 0.34 * AT_FAR, MAP_SCALE_START, 0.34 * AT_START, MAP_SCALE_FROM, 0.34, MAP_SCALE_TO, 0.34 * GROWTH] as never;
+const castleSize = (k: number) => ['interpolate', ['exponential', 2], ['zoom'], 11, k * AT_FAR, MAP_SCALE_START, k * AT_START, MAP_SCALE_FROM, k, MAP_SCALE_TO, k * GROWTH] as never;
+const CASTLE_SIZE = castleSize(0.34);
+
+/**
+ * Every banner and emblem, for the player's castle and their friends'. The FriendsLayer loads them for
+ * both, because it's always on the map: a layer that leaves takes its images with it.
+ */
+const BANNER_ICONS: Record<string, ImageRequireSource> = {
+  ...Object.fromEntries(Object.entries(BANNERS).map(([id, art]) => [`banner-${id}`, art])),
+  ...Object.fromEntries(Object.entries(EMBLEM_ART).map(([id, art]) => [`emblem-${id}`, art])),
+};
+
+/** A banner on the map: standing beside its castle, growing and turning with it. */
+const WITH_CASTLE = {
+  'icon-anchor': 'bottom',
+  'icon-size': castleSize(0.34 * BANNER_SCALE),
+  'icon-rotation-alignment': 'map',
+  'icon-pitch-alignment': 'viewport',
+  'icon-allow-overlap': true,
+  'icon-ignore-placement': true,
+} as const;
+
+/** Where the banner's foot goes, as an icon-offset: the map multiplies those by the icon's size. */
+const bannerFoot = (look: 1 | 2 | 3): [number, number] => [BANNER_FOOT[look][0] / BANNER_SCALE, BANNER_FOOT[look][1] / BANNER_SCALE];
 
 /**
  * The player's home as their castle (the Keep's painting, at the `look` of its level), standing on
  * the home point. A marker when zoomed out, part of the map from street zoom (MAP_SCALE_FROM), and
- * always drawn. A tap on the castle opens its panel; its light is a source of its own, so the glow
+ * always drawn, with their banner beside it. A tap on the castle opens its panel; its light is a source of its own, so the glow
  * around it isn't part of the button. A mine, a chest or a lair over it wins the tap (they're drawn
  * above), and without `onPress` it goes to the map, for when the player is aiming there.
  */
@@ -362,11 +385,15 @@ export const HomeLayer = memo(function HomeLayer({
   lng,
   lat,
   look,
+  color,
+  emblem,
   onPress,
 }: {
   lng: number;
   lat: number;
   look: 1 | 2 | 3;
+  color: LookColor;
+  emblem: Emblem;
   onPress?: () => void;
 }) {
   const data = JSON.stringify({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [lng, lat] } });
@@ -441,10 +468,15 @@ export const HomeLayer = memo(function HomeLayer({
           }}
           paint={{ 'text-color': INK, 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 }}
         />
+        <Layer type="symbol" id="home-banner" layout={{ ...WITH_CASTLE, 'icon-image': `banner-${color}`, 'icon-offset': bannerFoot(look) }} />
+        <Layer type="symbol" id="home-emblem" layout={{ ...WITH_CASTLE, 'icon-image': `emblem-${emblem}`, 'icon-offset': bannerFoot(look) }} />
       </GeoJSONSource>
     </>
   );
 });
+
+/** Where a friend's banner stands, by their castle's look. */
+const FRIEND_BANNER_FOOT = ['match', ['get', 'look'], 3, ['literal', bannerFoot(3)], 2, ['literal', bannerFoot(2)], ['literal', bannerFoot(1)]] as never;
 
 /** The same castles for friends', without the player's gold light. */
 const FRIEND_CASTLES = {
@@ -456,7 +488,7 @@ const FRIEND_CASTLES = {
 /**
  * Friends' kingdoms (docs/friends.md), over the Mist: each one's land in a light wash of their color
  * with a dashed border, so it's never taken for the player's own, and their castle in the middle of
- * it on a disc of that color, with their name. What lies under the Mist there stays hidden. Only the
+ * it on a disc of that color, with their banner and name. What lies under the Mist there stays hidden. Only the
  * castle can be tapped, so the land never gets in the way of what's on it.
  */
 export const FriendsLayer = memo(function FriendsLayer({
@@ -472,6 +504,7 @@ export const FriendsLayer = memo(function FriendsLayer({
   return (
     <>
       <Images images={FRIEND_CASTLES} />
+      <Images images={BANNER_ICONS} />
       <GeoJSONSource id="friends-land" data={land}>
         <Layer type="fill" id="friends-fill" paint={{ 'fill-color': color, 'fill-opacity': 0.2 }} />
         <Layer
@@ -527,6 +560,8 @@ export const FriendsLayer = memo(function FriendsLayer({
           }}
           paint={{ 'text-color': INK, 'text-halo-color': '#ffffff', 'text-halo-width': 1.5 }}
         />
+        <Layer type="symbol" id="friends-banner" layout={{ ...WITH_CASTLE, 'icon-image': ['get', 'banner'], 'icon-offset': FRIEND_BANNER_FOOT }} />
+        <Layer type="symbol" id="friends-emblem" layout={{ ...WITH_CASTLE, 'icon-image': ['get', 'emblem'], 'icon-offset': FRIEND_BANNER_FOOT }} />
       </GeoJSONSource>
     </>
   );
@@ -546,7 +581,7 @@ const MINE_ICONS = {
   'mine-gold_mine-1': require('@/assets/map/gold-mine-1.png'),
   'mine-gold_mine-2': require('@/assets/map/gold-mine-2.png'),
   'mine-gold_mine-3': require('@/assets/map/gold-mine-3.png'),
-  // Gold light at the front of the base, and the flag of a captured mine (see GLOW_PAD_BOTTOM).
+  // Gold light at the front of the base (see GLOW_PAD_BOTTOM). The flags are in banner-art.ts.
   'mine-sawmill-1-glow': require('@/assets/map/sawmill-1-glow.png'),
   'mine-sawmill-2-glow': require('@/assets/map/sawmill-2-glow.png'),
   'mine-sawmill-3-glow': require('@/assets/map/sawmill-3-glow.png'),
@@ -556,15 +591,6 @@ const MINE_ICONS = {
   'mine-gold_mine-1-glow': require('@/assets/map/gold-mine-1-glow.png'),
   'mine-gold_mine-2-glow': require('@/assets/map/gold-mine-2-glow.png'),
   'mine-gold_mine-3-glow': require('@/assets/map/gold-mine-3-glow.png'),
-  'mine-sawmill-1-flag': require('@/assets/map/sawmill-1-flag.png'),
-  'mine-sawmill-2-flag': require('@/assets/map/sawmill-2-flag.png'),
-  'mine-sawmill-3-flag': require('@/assets/map/sawmill-3-flag.png'),
-  'mine-quarry-1-flag': require('@/assets/map/quarry-1-flag.png'),
-  'mine-quarry-2-flag': require('@/assets/map/quarry-2-flag.png'),
-  'mine-quarry-3-flag': require('@/assets/map/quarry-3-flag.png'),
-  'mine-gold_mine-1-flag': require('@/assets/map/gold-mine-1-flag.png'),
-  'mine-gold_mine-2-flag': require('@/assets/map/gold-mine-2-flag.png'),
-  'mine-gold_mine-3-flag': require('@/assets/map/gold-mine-3-flag.png'),
 };
 
 /** The painted icon for a mine site at a level, or null to use its placeholder badge. */
@@ -613,9 +639,11 @@ const WITH_MINE = {
  */
 export const SitesLayer = memo(function SitesLayer({
   data,
+  color,
   onPress,
 }: {
   data: string;
+  color: LookColor;
   onPress: (feature: GeoJSON.Feature) => void;
 }) {
   const glowBeat = usePulse(GLOW_PULSE_MS);
@@ -624,6 +652,7 @@ export const SitesLayer = memo(function SitesLayer({
     <>
       <Images images={OVERLAY_ICONS} />
       <Images images={MINE_ICONS} />
+      <Images images={MINE_FLAGS[color]} />
       <GeoJSONSource
         id="sites"
         data={data}
@@ -711,12 +740,12 @@ export const SitesLayer = memo(function SitesLayer({
             'text-halo-width': 1.5,
           }}
         />
-        {/* A mine flies the player's flag with its resource. */}
+        {/* A mine flies the player's flag, in their color, with its resource. */}
         <Layer
           type="symbol"
           id="sites-mine-flag"
           filter={['==', ['get', 'painted'], true]}
-          layout={{ ...WITH_MINE, 'icon-image': ['concat', ['get', 'icon'], '-flag'] }}
+          layout={{ ...WITH_MINE, 'icon-image': ['concat', ['get', 'icon'], `-flag-${color}`] }}
         />
       </GeoJSONSource>
     </>
@@ -1064,14 +1093,26 @@ export const PowersLayer = memo(function PowersLayer({ data }: { data: string })
   );
 });
 
-export const TrackLayer = memo(function TrackLayer({ data }: { data: string }) {
+/** The walk being recorded, in the line the player picked (TRAILS in lib/look.ts). */
+export const TrackLayer = memo(function TrackLayer({ data, trail }: { data: string; trail: TrailId }) {
+  const { color, width, dash, under }: Trail = TRAILS[trail];
+  const round = { 'line-cap': 'round', 'line-join': 'round' } as const;
+  // Each trail is a source of its own: a line can't reliably turn dotted in place.
   return (
-    <GeoJSONSource id="track" data={data}>
+    <GeoJSONSource key={trail} id={`track-${trail}`} data={data}>
+      {under && (
+        <Layer
+          type="line"
+          id={`track-${trail}-under`}
+          layout={round}
+          paint={{ 'line-color': under.color, 'line-width': under.width, 'line-blur': under.blur, 'line-opacity': under.opacity }}
+        />
+      )}
       <Layer
         type="line"
-        id="track-line"
-        layout={{ 'line-cap': 'round', 'line-join': 'round' }}
-        paint={{ 'line-color': '#ff8a00', 'line-width': 3 }}
+        id={`track-${trail}-line`}
+        layout={round}
+        paint={{ 'line-color': color, 'line-width': width, ...(dash && { 'line-dasharray': [...dash] }) }}
       />
     </GeoJSONSource>
   );

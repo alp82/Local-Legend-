@@ -122,7 +122,7 @@ select is(public.get_friends(), '{"friends": [], "max": 50, "shareKingdom": true
 select is(public.accept_invite((select code from codes)) ->> 'ok', 'true', 'Player 2 accepts');
 
 select is((public.get_friends() -> 'friends' -> 0) - array['since', 'kingdom'],
-  jsonb_build_object('id', pg_temp.u(1), 'name', 'Ada', 'color', 0, 'hidden', false), 'and has a friend');
+  jsonb_build_object('id', pg_temp.u(1), 'name', 'Ada', 'color', 0, 'hidden', false, 'look', null), 'and has a friend');
 select ok((select jsonb_array_length(f -> 'kingdom' -> 'outline' -> 'features') = 2 and jsonb_array_length(f -> 'kingdom' -> 'castle') = 2
     and f -> 'kingdom' ->> 'hero' = 'warden' from jsonb_array_elements(public.get_friends() -> 'friends') f),
   'whose kingdom they see at once');

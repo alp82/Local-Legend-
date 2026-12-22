@@ -59,6 +59,7 @@ import { useFriends } from '@/hooks/use-friends';
 import { useHome } from '@/hooks/use-home';
 import { useLand } from '@/hooks/use-land';
 import { useLevelUps } from '@/hooks/use-level-ups';
+import { useLook } from '@/hooks/use-look';
 import { useMapAsk } from '@/hooks/use-map-ask';
 import { useMineLevels } from '@/hooks/use-mine-levels';
 import { useReminders } from '@/hooks/use-reminders';
@@ -268,10 +269,11 @@ export default function MapScreen() {
   const sitesData = useMemo(() => sitesJson(sites, mines.levels), [sites, mines.levels]);
 
   // Friends' kingdoms, as they stood today (docs/friends.md).
+  const { look: myLook } = useLook();
   const { friends: hall } = useFriends(!debug.fakeTerritory);
   const friends = useMemo(() => (fakeOn ? [] : (hall?.friends ?? [])), [fakeOn, hall]);
-  const friendsLand = useMemo(() => friendsLandJson(friends), [friends]);
-  const friendsCastles = useMemo(() => friendsCastlesJson(friends), [friends]);
+  const friendsLand = useMemo(() => friendsLandJson(friends, myLook.color), [friends, myLook.color]);
+  const friendsCastles = useMemo(() => friendsCastlesJson(friends, myLook.color), [friends, myLook.color]);
   const friend = friends.find((f) => f.id === selectedFriend) ?? null;
 
   const detoursState = useDetours(!debug.fakeTerritory);
@@ -816,7 +818,7 @@ export default function MapScreen() {
         />
         <MistFrontLayer data={intro.curtain?.front ?? EMPTY_JSON} level={debug.mist} />
         <RevealLayer data={revealJson} level={debug.mist} />
-        <TerritoryLayer data={prepared.claimedJson} />
+        <TerritoryLayer data={prepared.claimedJson} color={myLook.color} />
         <FriendsLayer
           land={intro.mode === 'off' ? friendsLand : EMPTY_JSON}
           castles={intro.mode === 'off' ? friendsCastles : EMPTY_JSON}
@@ -826,8 +828,8 @@ export default function MapScreen() {
           }}
         />
         <GridLayer data={gridJson} />
-        {home && !fakeOn && <HomeLayer lng={home.lng} lat={home.lat} look={artTier(buildings.keep ?? 1, rules.buildings.keep.maxLevel)} onPress={aiming ? undefined : openCastle} />}
-        <SitesLayer data={sitesData} onPress={onSitePress} />
+        {home && !fakeOn && <HomeLayer lng={home.lng} lat={home.lat} look={artTier(buildings.keep ?? 1, rules.buildings.keep.maxLevel)} color={myLook.color} emblem={myLook.emblem} onPress={aiming ? undefined : openCastle} />}
+        <SitesLayer data={sitesData} color={myLook.color} onPress={onSitePress} />
         <MysteryLayer
           data={mysteryData}
           onPress={(f) => {
@@ -840,7 +842,7 @@ export default function MapScreen() {
         <ReclaimLayer data={reclaimData} />
         <CampsLayer data={campsData} army={marchData} onPress={onCampPress} />
         <BossLayer data={intro.mode === 'off' && !picking ? bossData : EMPTY_JSON} onPress={openBoss} />
-        <TrackLayer data={trackJson} />
+        <TrackLayer data={trackJson} trail={myLook.trail} />
         {canShowLocation && debug.gpsDot && <NativeUserLocation />}
         {canShowLocation && (
           <HeroMapMarker getBearing={getBearing} look={look} height={debug.heroSize} compassWidth={debug.compassSize} />

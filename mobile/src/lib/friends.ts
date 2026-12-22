@@ -7,16 +7,15 @@ import type { Dialog } from '@/components/dialog-card';
 import { landSize, type LandUnit } from './format';
 import type { AcceptResult, Friend, InvitePeek } from './friendsApi';
 import { artTier } from './kingdom';
+import { friendLookColor, LOOK_COLORS, type LookColor, readLook } from './look';
 import { rules } from './rules.generated';
 
 /**
- * Friends' colors on the map, by their place in the list (`Friend.color`). Clear of the player's
- * gold border, the Mist's violet and the parchment. As many as private.friend_map_rules() has.
+ * A friend's color on the map and in the list: the one they picked, or one by their place in the
+ * list (`Friend.color`), and never the player's own.
  */
-export const FRIEND_COLORS = ['#35C4B4', '#F0705A', '#5AB0F2', '#8FD45A', '#F07FBE', '#F59A3E', '#C3A6FF', '#EAF0F8'] as const;
-
-export function friendColor(friend: Pick<Friend, 'color'>): string {
-  return FRIEND_COLORS[friend.color % FRIEND_COLORS.length];
+export function friendColor(friend: Pick<Friend, 'color' | 'look'>, mine: LookColor): string {
+  return LOOK_COLORS[friendLookColor(friend, mine)].border;
 }
 
 export function friendName(friend: { name: string | null }): string {
@@ -60,7 +59,7 @@ export function inviteMessage(code: string, server: string | undefined): string 
 }
 
 /** What a friend sees, said before anyone agrees to it. */
-export const WHAT_FRIENDS_SEE = 'the rough outline of your land, your hero and your levels, updated once a day. They never see your home, your walks or where you are';
+export const WHAT_FRIENDS_SEE = 'the rough outline of your land, your hero, your banner and your levels, updated once a day. They never see your home, your walks or where you are';
 
 /** The card a friend's code opens. `accept` makes them friends and returns the card to show next. */
 export function inviteDialog(invite: InvitePeek, accept: () => Promise<Dialog>): Dialog {
@@ -117,14 +116,14 @@ export function kingdomLine(friend: Friend, unit: LandUnit): string {
 const collection = (features: GeoJSON.Feature[]) => JSON.stringify({ type: 'FeatureCollection', features });
 
 /** Friends' land for the map: each area with its owner's `color`. */
-export function friendsLandJson(friends: readonly Friend[]): string {
+export function friendsLandJson(friends: readonly Friend[], mine: LookColor): string {
   return collection(
-    friends.flatMap((f) => (f.kingdom?.outline.features ?? []).map((area) => ({ ...area, properties: { id: f.id, color: friendColor(f) } }))),
+    friends.flatMap((f) => (f.kingdom?.outline.features ?? []).map((area) => ({ ...area, properties: { id: f.id, color: friendColor(f, mine) } }))),
   );
 }
 
-/** Friends' castles for the map: whose, in what color, and which of the Keep's paintings. */
-export function friendsCastlesJson(friends: readonly Friend[]): string {
+/** Friends' castles for the map: whose, in what color, which of the Keep's paintings, and their banner. */
+export function friendsCastlesJson(friends: readonly Friend[], mine: LookColor): string {
   return collection(
     friends.flatMap((f) =>
       f.kingdom?.castle
@@ -133,9 +132,12 @@ export function friendsCastlesJson(friends: readonly Friend[]): string {
               type: 'Feature' as const,
               properties: {
                 id: f.id,
-                color: friendColor(f),
+                color: friendColor(f, mine),
                 name: friendName(f),
+                look: artTier(f.kingdom.keepLevel, rules.buildings.keep.maxLevel),
                 icon: `friend-castle-${artTier(f.kingdom.keepLevel, rules.buildings.keep.maxLevel)}`,
+                banner: `banner-${friendLookColor(f, mine)}`,
+                emblem: `emblem-${readLook(f.look).emblem}`,
               },
               geometry: { type: 'Point' as const, coordinates: f.kingdom.castle },
             },

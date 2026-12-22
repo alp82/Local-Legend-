@@ -1072,6 +1072,7 @@ export type Database = {
       get_legend_map_config: { Args: Record<PropertyKey, never>; Returns: Json };
       get_army: { Args: Record<PropertyKey, never>; Returns: Json };
       get_news: { Args: Record<PropertyKey, never>; Returns: Json };
+      get_look: { Args: Record<PropertyKey, never>; Returns: Json };
       get_ruler: { Args: Record<PropertyKey, never>; Returns: Json };
       get_ruler_stats: { Args: Record<PropertyKey, never>; Returns: Json };
       get_kingdom: { Args: { p_time_zone?: string }; Returns: Json };
@@ -1119,6 +1120,7 @@ export type Database = {
       set_legend_map_start: { Args: { p_lat: number; p_lng: number }; Returns: Json };
       set_rest: { Args: { p_on: boolean }; Returns: Json };
       set_share_kingdom: { Args: { p_on: boolean }; Returns: Json };
+      set_look: { Args: { p_color: string; p_emblem: string; p_trail: string }; Returns: Json };
       set_ruler: { Args: { p_hero: string; p_name: string }; Returns: Json };
       trade: { Args: { p_kind: string; p_request_id: string }; Returns: Json };
       submit_location_batch: {
