@@ -217,6 +217,7 @@ export function wav(samples, { peak = 0.85, loop = false } = {}) {
   head.writeUInt32LE(RATE * 2, 28);
   head.writeUInt16LE(2, 32);
   head.writeUInt16LE(16, 34);
-  head.writeUInt32LE(36 + data.length, 40);
+  head.write('data', 36);
+  head.writeUInt32LE(data.length, 40);
   return Buffer.concat([head, data]);
 }
