@@ -6,9 +6,10 @@
 import { useState } from 'react';
 import { Text, useWindowDimensions } from 'react-native';
 
+import { useLandUnit } from '@/hooks/use-land-unit';
 import { cellsM2, marchMinutes, previewReclaimMarch, unitCount, type Units, unitsText } from '@/lib/army';
 import type { Army, ReclaimPreview, SendResult } from '@/lib/armyApi';
-import { acres } from '@/lib/format';
+import { landSize } from '@/lib/format';
 
 import { UnitRows } from './camp-card';
 import { Medallion } from './dialog-card';
@@ -16,7 +17,7 @@ import { lairStyles, MainButton, NamePlate, PLATE, popupWidth, PopupCard, RuledL
 import { MapPanel } from './map-panel';
 import { UI } from './theme';
 
-const FLAG = require('@/assets/ui/icon-flag.png');
+const FLAG = require('@/assets/hud/banner.png');
 const fmt = new Intl.NumberFormat('en-US');
 
 const FAILURES: Record<string, string> = {
@@ -28,11 +29,6 @@ const FAILURES: Record<string, string> = {
   too_weak: 'You need more Attack for this much land.',
 };
 
-/** How much land it is: "0.4 acres". */
-function landText(p: ReclaimPreview): string {
-  return acres(cellsM2(p.cells));
-}
-
 /** How far the land is from home, if there's a home to march from. */
 function farText(p: ReclaimPreview): string {
   return p.distanceM !== null ? ` · ${(p.distanceM / 1000).toFixed(1)} km from home` : '';
@@ -40,6 +36,7 @@ function farText(p: ReclaimPreview): string {
 
 /** The panel over the map: what can be reclaimed around the spot, or why nothing can. */
 export function ReclaimPanel({ preview, onChoose, onClose }: { preview: ReclaimPreview; onChoose: () => void; onClose: () => void }) {
+  const unit = useLandUnit();
   if (preview.cells.length === 0) {
     return (
       <MapPanel
@@ -52,7 +49,7 @@ export function ReclaimPanel({ preview, onChoose, onClose }: { preview: ReclaimP
   return (
     <MapPanel
       title="Reclaim this land"
-      line={`${landText(preview)}${farText(preview)}`}
+      line={`${landSize(cellsM2(preview.cells), unit)}${farText(preview)}`}
       text={`Your army needs ${fmt.format(preview.required)} Attack.`}
       actions={[{ label: 'Choose units', onPress: onChoose }]}
       onClose={onClose}
@@ -75,6 +72,7 @@ export function ReclaimCard({
   onClose: () => void;
 }) {
   const { width } = useWindowDimensions();
+  const unit = useLandUnit();
   const garrison = army.garrison ?? {};
   const [units, setUnits] = useState<Units>({});
   const [message, setMessage] = useState<string | null>(null);
@@ -88,7 +86,7 @@ export function ReclaimCard({
     <PopupCard onClose={onClose}>
       <Medallion tone="gold" kicker="Reclaim" icon={FLAG} width={popupWidth(width)} />
       <NamePlate text="Lost land" color={PLATE.gold} />
-      <RuledLine>{landText(preview)}</RuledLine>
+      <RuledLine>{landSize(cellsM2(preview.cells), unit)}</RuledLine>
       <Text style={lairStyles.blurb}>
         {`The land is yours again when your army gets there. You lose ${Math.round(army.rules.reclaimLoss * 100)}% of the units you send, but never Archers.`}
       </Text>

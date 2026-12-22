@@ -21,9 +21,11 @@ every fourth weekend, so a player gets to know it.
   | Stone Elder | Battlemages | Slow, then all at once | Stone Crown | Defense against surges |
 
 - **It's here from Saturday 4 a.m. to Monday 4 a.m.**, the player's own time (game days start at
-  4 a.m., see [analytics](analytics.md#game-day)). All week its places show on the map, faint, so
-  players can plan their walk.
-- **To fight, be within 100 m** of one of its places. The phone's own error is forgiven up to 50 m
+  4 a.m., see [analytics](analytics.md#game-day)). All week it shows on the map, faint, so players
+  can plan their walk.
+- **One place a weekend.** Each player's boss stands at a single place, near them ([where it
+  stands](#where-it-stands)).
+- **To fight, be within 100 m** of it. The phone's own error is forgiven up to 50 m
   more. The position is taken once, when the player taps Fight.
 - **One fight a weekend, win or lose.** Nothing is lost: no units, no resources.
 - **Practice is free**, any day, anywhere, and pays nothing. It's the same fight, to learn the
@@ -43,9 +45,9 @@ then rush.
 - **Perfect** is within 75 to 90 ms of the moment, by boss, and **good** within 200 to 220 ms. A
   ring that isn't struck by then is a miss.
 - **The fight ends** when the boss's health is gone, or after five strikes.
-- **A flawless win**, every strike perfect until it falls, leaves **two pieces** instead of one.
-  A boss comes back only every four weeks, so three pieces would otherwise take at least nine
-  weekends; the best players get there in five.
+- **A flawless win**, every strike perfect until it falls, pays **half again as much loot**. It
+  still leaves one piece: a boss comes back every four weeks, so three pieces always take three
+  wins, about three months, and the great artifact is worth the wait.
 - With a **screen reader** on, every tap is a good strike and rings don't run out. With **Reduce
   Motion**, the boss stands still and nothing flashes; the rings still close, as they are the game.
 - Leaving a real fight halfway isn't possible: the close button is gone once it starts, so a bad
@@ -87,11 +89,12 @@ The card shows the odds from Attack against health:
 
 | | Gold | Wood | Stone | Crystal | Gems | XP |
 | --- | --- | --- | --- | --- | --- | --- |
+| A flawless win, at Keep level 1 | 900 | 12 | 12 | 5 | 3 | 225 |
 | A win, at Keep level 1 | 600 | 8 | 8 | 3 | 2 | 150 |
 | A loss, at Keep level 1 | 150 | – | – | – | – | 40 |
 
-Gold, wood and stone grow by 1.2 for each Keep level above 1. A win also leaves a piece of the
-boss's artifact.
+Gold, wood and stone grow by 1.2 for each Keep level above 1. Every win also leaves one piece of
+the boss's artifact.
 
 ## Artifacts
 
@@ -112,42 +115,44 @@ boss's artifact.
 
 ## Where it stands
 
-Each player gets up to three places for the weekend, kept for that weekend:
+Each player's boss has one place, kept for that weekend. The first of these that exists:
 
-1. **One near the castle**, 400 m to 1.5 km away: the best landmark there, else a park or a
-   square, else a path or a street, else a street on the player's own land, up to 2.5 km. So every
-   player has a boss within a walk, in a city or not.
-2. **Up to two more at the best landmarks within 5 km**, at least 1.2 km apart. In Montreal that's
-   places like the Old Port, downtown squares or Mount Royal's lookouts.
+1. **The best landmark** between 400 m and 5 km from the castle. In Montreal that's a place like
+   the Old Port, a downtown square or one of Mount Royal's lookouts.
+2. **A park or a square, else a path or a street**, within 1.5 km if there is one, else 2.5 km.
+3. **A street on the player's own land.**
 
-**Which landmarks count most.** The map is cut into blocks about 400 m wide; a block scores for
+So every player has a boss within reach, in a city or not.
+
+**Which landmark is best.** The map is cut into blocks about 400 m wide; a block scores for
 everything worth seeing in it (attractions and castles count most, then museums, viewpoints,
 monuments, ruins and historic places, then parks and artworks), up to a limit, so the places people
-go to come out on top, and its best named place stands for it. The order turns with
-the weekend, the same way for everyone, so neighbors and friends get the same places. A place the
-player had in the last three weekends counts a quarter, so places change.
+go to come out on top, and its best named place stands for it. On top of that:
 
-**Rural players** get their near place like everyone (a park, a path or their own street if
-there's nothing else), and landmarks only if there are some within 5 km.
+- **Closer counts more:** a landmark 5 km away counts half of the same one next door.
+- **Farther than 2.5 km it has to be busy:** an attraction or a castle, or a few smaller things in
+  one block. A lone statue is no reason to walk that far.
+- **Places change:** one the player had in the last three weekends counts a quarter, and the order
+  turns with the weekend, the same way for everyone, so neighbors usually meet at the same place.
 
-**Before Saturday**: the places are picked the first time the app asks for them in the week before,
-once the map around the castle has loaded; the app asks the sites Edge Function to load what's
-missing (6 areas at a time, nearest first). A player who moves their castle more than 1 km gets new
-places, unless they've already fought that weekend. A player without a castle gets places around
-where they are, or the place they picked to start.
+**Before Saturday**: the place is picked the first time the app asks for it in the week before,
+once the whole map within 5 km of the castle has loaded; the app asks the sites Edge Function to
+load what's missing (6 areas at a time, nearest first) and says "Looking for its place…" until then.
+A player who moves their castle more than 1 km gets a new place, unless they've already fought that
+weekend. A player without a castle gets one around where they are, or the place they picked to start.
 
 ## On the screen
 
-- **The map**: its face in a spiked ring at each place (`BossLayer` in
+- **The map**: its face in a spiked ring at its place (`BossLayer` in
   `components/map-layers.tsx`). Faint, with "Saturday" under it, until it's here; then glowing red
   and pulsing, with its name; faint again once fought. A tap opens its card.
 - **Activity**: a "Weekend boss" row all week, with when and where. A tap flies there and opens
   the card.
 - **"A weekend boss is here"**: once a weekend, the first time the map opens while it's here and
-  nothing else is showing; "Show me" flies to the place near the castle and opens the card.
+  nothing else is showing; "Show me" flies to its place and opens the card.
 - **The card** (`components/boss-card.tsx`): its picture, the place and how far, its rhythm, when
   it leaves, the player's Attack against its health with the odds, the unit it's weak to, the piece
-  it leaves and the loot, and its other places (a tap shows one on the map). Fight, or Practice.
+  it leaves and the loot. Fight, or Practice.
 - **The fight** (`components/boss-fight.tsx`), full screen.
 - **After it** (`components/boss-windows.tsx`): a win is a celebration, the boss fading as its
   piece flies into the artifact; a loss shows how close it was, what it paid, and the next boss.
@@ -184,19 +189,20 @@ The sounds are synthesized by `mobile/scripts/generate-sounds.mjs` ([sound](soun
 
 ## Server
 
-`supabase/migrations/20261226090000_weekend_bosses.sql`; numbers in `private.boss_settings()` and
-`private.artifact_settings()`.
+`supabase/migrations/20261226090000_weekend_bosses.sql` and `20261227090000_one_boss_place.sql`;
+numbers in `private.boss_settings()` and `private.artifact_settings()`.
 
 | Function | Who | Does |
 | --- | --- | --- |
-| `get_bosses(p_lng?, p_lat?)` | player | The weekend: boss, when, health, the player's Attack, places, the fight if fought, the next boss, artifacts and rules. Makes the weekend the first time. |
+| `get_bosses(p_lng?, p_lat?)` | player | The weekend: boss, when, health, the player's Attack, its place, the fight if fought, the next boss, artifacts and rules. Makes the weekend the first time. |
 | `fight_boss(p_spot, p_lng, p_lat, p_accuracy, p_strikes, p_request_id)` | player | Checks the time, the distance and that it's the first fight; pays it, once per request id. |
 | `merge_artifact(p_artifact, p_stars)` | player | Merges three pieces to that many stars; asking again for the same stars does nothing. |
 | `claim_boss_areas(p_user, p_lng?, p_lat?)` | service role | Leases the missing map areas around the castle, for the sites Edge Function (`{ bosses: true, at? }`). |
 
-Tables: `boss_weekends` (a player's weekend: boss, health, made when), `boss_spots` (its places),
+Tables: `boss_weekends` (a player's weekend: boss, health, made when), `boss_spots` (its place),
 `boss_fights` (one per player and weekend), `player_artifacts` (pieces and stars). Players can't
-read or write them directly. A fight records the `boss_fought` event ([analytics](analytics.md))
+read or write them directly. `get_bosses` also returns the place as a list, `spots`, for app
+versions from when there were up to three. A fight records the `boss_fought` event ([analytics](analytics.md))
 and a `boss` line in the resources ledger.
 
 Tests: `supabase/tests/bosses_test.sql` (database), `mobile/src/lib/__tests__/bosses.test.ts`

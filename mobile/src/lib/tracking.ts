@@ -102,6 +102,23 @@ export async function requestBackground(): Promise<PermissionState> {
   return permissionState();
 }
 
+/**
+ * Whether the phone's own location switch is on. If it's off, Android's pop-up offers to turn it
+ * on. Only for something the player just tapped that needs it (start a walk, fight a boss,
+ * recenter): closing the pop-up counts as coming back to the app, so anything that asks on its own
+ * when the app comes back would ask again, and again. Everything else passes
+ * mayShowUserSettingsDialog: false and does without.
+ */
+export async function turnOnLocation(): Promise<boolean> {
+  if (await Location.hasServicesEnabledAsync()) return true;
+  // An iPhone can't be asked: there, a switched-off location reads as denied (permissionState).
+  if (Platform.OS !== 'android') return false;
+  return Location.enableNetworkProviderAsync().then(
+    () => true,
+    () => false,
+  );
+}
+
 /** Android 13+: lets the tracking notification show. Tracking works without it. */
 export async function requestNotifications() {
   if (Platform.OS === 'android' && Number(Platform.Version) >= 33) {

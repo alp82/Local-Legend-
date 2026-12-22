@@ -25,14 +25,15 @@ import {
   View,
 } from 'react-native';
 
+import { setLandUnit, useLandUnit } from '@/hooks/use-land-unit';
 import type { Camp } from '@/lib/armyApi';
 import { CAMP_NAMES, campPlace, defenseText, lairPossibilities } from '@/lib/army';
 import { offerLabel, offerPlace, offerTitle, REWARD_COLORS } from '@/lib/detours';
 import type { DetourOffer } from '@/lib/detoursApi';
 import type { Economy, WeekGoals } from '@/lib/economyApi';
-import { acres, pitches } from '@/lib/format';
+import { tap } from '@/lib/feedback';
+import { landSize, landSpoken } from '@/lib/format';
 
-import { DialogCard } from './dialog-card';
 import { TapHint } from './tap-hint';
 import { FONT, RADIUS, UI } from './theme';
 import { Chip, SectionLabel } from './ui';
@@ -40,27 +41,22 @@ import { Chip, SectionLabel } from './ui';
 const ICON_SHOE = require('@/assets/hud/running-shoe.png');
 const ICON_STEPS = require('@/assets/ui/icon-steps.png');
 const ICON_FLAG = require('@/assets/ui/icon-flag.png');
-const ICON_MIST = require('@/assets/ui/icon-mist.png');
 const ICON_CHEST = require('@/assets/map/cache-chest.png');
 
 function km(value: number) {
   return value.toFixed(value < 100 ? 1 : 0);
 }
 
-/** Today's walk, the land held, and the Mist, under the top bar. */
+/** Today's walk and the land held, under the top bar. A tap on the land switches between acres and km². */
 export function MapStats({
   todayKm,
   landM2,
-  mistLabel,
-  onMist,
 }: {
   todayKm: number | null;
-  /** The land held, in square meters; shown in acres, the kingdom's unit. */
+  /** The land held, in square meters. */
   landM2: number | null;
-  mistLabel: string;
-  onMist: () => void;
 }) {
-  const [landOpen, setLandOpen] = useState(false);
+  const unit = useLandUnit();
   return (
     <View style={styles.stats} pointerEvents="box-none">
       <Chip
@@ -71,26 +67,16 @@ export function MapStats({
       />
       <Chip
         icon={ICON_FLAG}
-        text={`Land: ${landM2 === null ? '…' : acres(landM2)}`}
+        text={`Land: ${landM2 === null ? '…' : landSize(landM2, unit)}`}
         style={styles.chip}
         disabled={landM2 === null}
-        onPress={() => setLandOpen(true)}
-        accessibilityLabel={`Land: ${landM2 === null ? 'loading' : acres(landM2)}`}
-        accessibilityHint="Says how big that is"
+        onPress={() => {
+          tap();
+          setLandUnit(unit === 'acres' ? 'metric' : 'acres');
+        }}
+        accessibilityLabel={`Land: ${landM2 === null ? 'loading' : landSpoken(landM2, unit)}`}
+        accessibilityHint={unit === 'acres' ? 'Shows it in square kilometers' : 'Shows it in acres'}
       />
-      <Chip icon={ICON_MIST} text={mistLabel} tone="magic" style={styles.chip} onPress={onMist} accessibilityHint="Changes how thick the Mist is" />
-      {landOpen && landM2 !== null && (
-        <DialogCard
-          dialog={{
-            tone: 'gold',
-            kicker: 'Your land',
-            icon: ICON_FLAG,
-            title: acres(landM2),
-            body: `That’s ${pitches(landM2)}. Every new street you walk adds more.`,
-          }}
-          onClose={() => setLandOpen(false)}
-        />
-      )}
     </View>
   );
 }
@@ -253,7 +239,7 @@ export function WalkBar({ tracking, onToggleTracking, open, onOpen, today, week,
                 <Text style={styles.rowTitle} numberOfLines={1}>
                   {boss.name}
                 </Text>
-                <Text style={styles.rowLine} numberOfLines={1}>
+                <Text style={styles.rowLine} numberOfLines={2}>
                   {boss.line}
                 </Text>
               </View>

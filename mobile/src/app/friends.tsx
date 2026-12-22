@@ -15,6 +15,7 @@ import { FONT, RADIUS, UI } from '@/components/theme';
 import { BackButton, Button, Card, ErrorNote, SectionLabel, TEXT, Title } from '@/components/ui';
 import { becomeFriends, endFriendship, loadFriends, useFriends } from '@/hooks/use-friends';
 import { type CardPicture, redrawAfter, useKingdomCard } from '@/hooks/use-kingdom-card';
+import { useLandUnit } from '@/hooks/use-land-unit';
 import { askMap } from '@/hooks/use-map-ask';
 import { errorText } from '@/lib/errors';
 import { celebrate, tap } from '@/lib/feedback';
@@ -250,6 +251,7 @@ function InvitePicture({ picture, loading }: { picture: CardPicture | null; load
 function FriendRow({ friend, onMap, onRemove }: { friend: Friend; onMap: () => void; onRemove: () => void }) {
   const hero = friend.kingdom?.hero;
   const name = friendName(friend);
+  const unit = useLandUnit();
   return (
     <Card style={styles.friend}>
       <View style={styles.row}>
@@ -258,7 +260,7 @@ function FriendRow({ friend, onMap, onRemove }: { friend: Friend; onMap: () => v
           <Text style={styles.name} numberOfLines={1}>
             {name}
           </Text>
-          <Text style={TEXT.muted}>{kingdomLine(friend)}</Text>
+          <Text style={TEXT.muted}>{kingdomLine(friend, unit)}</Text>
         </View>
       </View>
       <View style={styles.actions}>

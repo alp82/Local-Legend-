@@ -89,9 +89,10 @@ describe('friends on the map', () => {
   });
 
   it('say what there is to see', () => {
-    expect(kingdomLine(ada)).toBe('Ruler Lv 5 · Keep Lv 1 · 10 acres');
-    expect(kingdomLine(hidden)).toBe('Their kingdom is hidden');
-    expect(kingdomLine(landless)).toContain('no land yet');
-    expect(kingdomLine({ ...ada, kingdom: null })).toBe('Shows on your map by tomorrow');
+    expect(kingdomLine(ada, 'acres')).toBe('Ruler Lv 5 · Keep Lv 1 · 10 acres');
+    expect(kingdomLine(ada, 'metric')).toBe('Ruler Lv 5 · Keep Lv 1 · 40,500 m²');
+    expect(kingdomLine(hidden, 'acres')).toBe('Their kingdom is hidden');
+    expect(kingdomLine(landless, 'acres')).toContain('no land yet');
+    expect(kingdomLine({ ...ada, kingdom: null }, 'acres')).toBe('Shows on your map by tomorrow');
   });
 });

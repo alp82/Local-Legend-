@@ -2,11 +2,11 @@
 //
 // POST { bbox: [west, south, east, north] } -> { sites: Site[], pending: number }
 // POST { firstMines: [lng, lat] } -> { ready: boolean, mines: FirstMine[] }
-// POST { bosses: true, at?: [lng, lat] } -> public.get_bosses, with its places when ready
+// POST { bosses: true, at?: [lng, lat] } -> public.get_bosses, with its place when ready
 //
 // bosses is for the weekend's boss (docs/bosses.md): it fetches the areas around the player's
 // castle (or `at`, without one) that never loaded, a few per call, nearest first, then returns
-// public.get_bosses, which picks the places. Call again while `ready` is false.
+// public.get_bosses, which picks its place. Call again while `ready` is false.
 //
 // firstMines is for a new player's map reveal (docs/map-reveal.md): it fetches the areas in
 // reach of the player's position the same way, then returns public.first_mines: the two

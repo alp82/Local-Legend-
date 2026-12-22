@@ -37,7 +37,7 @@ notifications and in accessibility labels.
 | claim | make land yours | |
 | collect | take a reward | claim (for rewards) |
 | level | in sentences; "Lv" only in small labels | |
-| acres | sizes of land | cells, m² |
+| acres; m² and km² for players who pick them | sizes of land | cells, hectares |
 | boss, weekend boss | the monster that comes each weekend ([bosses](bosses.md)) | raid, world boss |
 | strike | one tap in a boss fight: perfect, good or missed | blow, attack |
 | artifact, piece | what a boss leaves, and the three parts it comes in | relic, shard, fragment |

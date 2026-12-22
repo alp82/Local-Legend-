@@ -19,6 +19,7 @@ import { GeoJSONSource, Images, Layer, type PressEventWithFeatures } from '@mapl
 import { memo, useEffect, useRef, useState } from 'react';
 import { AppState, type NativeSyntheticEvent } from 'react-native';
 
+import type { MistLevel } from '@/lib/debugSettings';
 import { mineForSite, mineLook } from '@/lib/mines';
 
 import { OVERLAY_ICONS } from './overlay-icons';
@@ -56,12 +57,6 @@ export const WORLD = JSON.stringify({
     ],
   },
 });
-
-/**
- * How thick the Mist is: `high` thickens with distance from claimed land (see-through near it,
- * solid from 200 m), `full` hides everything under it.
- */
-export type MistLevel = 'full' | 'high' | 'off';
 
 /** The base Mist's flat color, scaled by `k` (0..1) for the reveal fade. */
 function baseOpacity(level: MistLevel, k = 1): number {
@@ -1092,10 +1087,10 @@ const BOSS_ICONS = {
 const BOSS_SIZE = ['interpolate', ['linear'], ['zoom'], 11, 0.6, 14, 0.9, 17, 1.15] as never;
 
 /**
- * The places the weekend's boss stands at (docs/bosses.md): faint with "Saturday" under it until it
+ * The weekend's boss at its place (docs/bosses.md): faint with "Saturday" under it until it
  * comes, glowing with its name while it's here, faint again once it's fought. A tap opens its card.
  */
-export const BossLayer = memo(function BossLayer({ data, onPress }: { data: string; onPress: (feature: GeoJSON.Feature) => void }) {
+export const BossLayer = memo(function BossLayer({ data, onPress }: { data: string; onPress: () => void }) {
   const beat = usePulse(LAIR_PULSE_MS);
   return (
     <>
@@ -1106,8 +1101,7 @@ export const BossLayer = memo(function BossLayer({ data, onPress }: { data: stri
         hitbox={{ top: 22, right: 16, bottom: 12, left: 16 }}
         onPress={(e: NativeSyntheticEvent<PressEventWithFeatures>) => {
           e.stopPropagation();
-          const feature = e.nativeEvent.features[0];
-          if (feature) onPress(feature);
+          onPress();
         }}>
         <Layer
           type="circle"

@@ -1,9 +1,11 @@
 // The Settings screen, opened by the gear on the Ruler screen: everything that can be switched on
 // or off, and where to turn for help. Sound and vibration (docs/sound.md), location for walks,
-// whether friends see the kingdom (docs/friends.md), how to play, privacy and contact, and the
-// app's version with its update button. The testing tools are at the foot (app/debug.tsx).
+// acres or square kilometers, whether friends see the kingdom (docs/friends.md), how to play,
+// privacy and contact, and the app's version with its update button. The testing tools are at the
+// foot (app/debug.tsx).
 
 import Constants from 'expo-constants';
+import { hasServicesEnabledAsync } from 'expo-location';
 import { router } from 'expo-router';
 import { type ReactNode, useEffect, useEffectEvent, useState } from 'react';
 import { AppState, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
@@ -14,6 +16,7 @@ import { BackButton, Card, ErrorNote, SectionLabel, TEXT, Title } from '@/compon
 import { Welcome } from '@/components/welcome';
 import { AppWindow } from '@/components/window';
 import { shareKingdom, useFriends } from '@/hooks/use-friends';
+import { setLandUnit, useLandUnit } from '@/hooks/use-land-unit';
 import { redrawAfter } from '@/hooks/use-kingdom-card';
 import { useRuler } from '@/hooks/use-ruler';
 import { updateApp } from '@/lib/appUpdate';
@@ -21,7 +24,7 @@ import { errorText } from '@/lib/errors';
 import { hapticsOn, musicOn, playSound, setHapticsOn, setMusicOn, setSoundOn, soundOn, tap } from '@/lib/feedback';
 import { WHAT_FRIENDS_SEE } from '@/lib/friends';
 import { ensureSession } from '@/lib/playerState';
-import { openSettings, permissionState, type PermissionState, requestBackground, requestForeground } from '@/lib/tracking';
+import { openSettings, permissionState, type PermissionState, requestBackground, requestForeground, turnOnLocation } from '@/lib/tracking';
 
 const PRIVACY_URL = 'https://github.com/alp82/Local-Legend-/blob/main/docs/privacy.md';
 const CONTACT = 'alportac@gmail.com';
@@ -61,6 +64,7 @@ export default function SettingsScreen() {
 
         <SoundCard />
         <LocationCard onProblem={setProblem} />
+        <MapCard />
         <PrivacyCard />
 
         <Section title="Help">
@@ -135,9 +139,14 @@ const LOCATION_NOTES: Record<PermissionState, string> = {
 /** Whether the phone shares its location, and the way to change that. */
 function LocationCard({ onProblem }: { onProblem: (text: string) => void }) {
   const [state, setState] = useState<PermissionState | null>(null);
+  /** The phone's own location switch, for every app. */
+  const [phoneOn, setPhoneOn] = useState(true);
+  const allowed = state !== null && !state.startsWith('foreground');
+  const phoneOff = allowed && !phoneOn;
 
   const read = useEffectEvent(() => {
     permissionState().then(setState, () => {});
+    hasServicesEnabledAsync().then(setPhoneOn, () => {});
   });
   useEffect(() => {
     read();
@@ -148,7 +157,8 @@ function LocationCard({ onProblem }: { onProblem: (text: string) => void }) {
 
   async function change() {
     try {
-      if (state === 'foreground-ask') setState(await requestForeground());
+      if (phoneOff) setPhoneOn(await turnOnLocation());
+      else if (state === 'foreground-ask') setState(await requestForeground());
       else if (state === 'background-ask') setState(await requestBackground());
       else await openSettings();
     } catch (e) {
@@ -159,9 +169,25 @@ function LocationCard({ onProblem }: { onProblem: (text: string) => void }) {
   return (
     <Section title="Location">
       <LinkRow
-        label={state === 'foreground-ask' || state === 'background-ask' ? 'Turn on for walks' : 'Open phone settings'}
-        note={state ? LOCATION_NOTES[state] : '…'}
+        label={phoneOff ? 'Turn on your phone’s location' : state === 'foreground-ask' || state === 'background-ask' ? 'Turn on for walks' : 'Open phone settings'}
+        note={phoneOff ? 'Off for every app. You need it to record walks and fight bosses.' : state ? LOCATION_NOTES[state] : '…'}
         onPress={() => void change()}
+        last
+      />
+    </Section>
+  );
+}
+
+/** How the map says things. */
+function MapCard() {
+  const unit = useLandUnit();
+  return (
+    <Section title="Map">
+      <SwitchRow
+        label="Land in square kilometers"
+        note="Instead of acres. A tap on Land, on the map, switches it too."
+        value={unit === 'metric'}
+        onChange={(on) => setLandUnit(on ? 'metric' : 'acres')}
         last
       />
     </Section>

@@ -4,8 +4,17 @@
 // separate: it runs in the background and records the walk.
 import * as Location from 'expo-location';
 
-/** The same request the follow camera always made: a fix a second at most, every 2 m. */
-const OPTIONS: Location.LocationOptions = { accuracy: Location.Accuracy.High, distanceInterval: 2, timeInterval: 1000 };
+/**
+ * The same request the follow camera always made: a fix a second at most, every 2 m. It never asks
+ * to turn the phone's location on (turnOnLocation in lib/tracking.ts says why); with it off, the
+ * fixes start once the player turns it on.
+ */
+const OPTIONS: Location.LocationOptions = {
+  accuracy: Location.Accuracy.High,
+  distanceInterval: 2,
+  timeInterval: 1000,
+  mayShowUserSettingsDialog: false,
+};
 
 type Listener = (location: Location.LocationObject) => void;
 

@@ -5,6 +5,13 @@ import 'expo-sqlite/localStorage/install';
 
 import { useSyncExternalStore } from 'react';
 
+/**
+ * How thick the Mist is: `high` thickens with distance from claimed land (see-through near it,
+ * solid from 200 m), `full` hides everything under it. Players always have `high`.
+ */
+export const MIST_LEVELS = ['high', 'full', 'off'] as const;
+export type MistLevel = (typeof MIST_LEVELS)[number];
+
 export type DebugSettings = {
   /** Draw the zoom-21 claim cell grid at zoom 17 and above. */
   alignmentGrid: boolean;
@@ -14,6 +21,8 @@ export type DebugSettings = {
   perfReadout: boolean;
   /** Show the painted Legend map over the street map (on by default; saved). */
   legendMap: boolean;
+  /** How thick the Mist is on the map. */
+  mist: MistLevel;
   /** Show the phone's own blue location dot under the hero, to compare. */
   gpsDot: boolean;
   /** The hero on the map: his frame's height, in dp. */
@@ -51,6 +60,7 @@ let settings: DebugSettings = {
   fakeTerritory: false,
   perfReadout: false,
   legendMap: storedLegendMap(),
+  mist: 'high',
   gpsDot: false,
   heroSize: HERO_SIZE.initial,
   compassSize: COMPASS_SIZE.initial,

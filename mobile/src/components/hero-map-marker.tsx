@@ -1,13 +1,14 @@
-// The hero who stands in for the player on the map, in place of the blue location dot: he stands
-// (idle) or walks on a glowing compass circle whose center is the player's location. Running plays
-// the walk faster. He faces the way the player moves across the screen, mirrored to walk left.
+// The hero who stands in for the player on the map, in place of the blue location dot: a man or a
+// woman, as the Ruler they picked (heroLook in lib/heroes.ts), who stands (idle) or walks on a
+// glowing compass circle whose center is the player's location. Running plays the walk faster.
+// They face the way the player moves across the screen, mirrored to walk left.
 //
 // - Position: the shared live location (lib/liveLocation.ts, the follow camera's own fixes, so no
-//   extra GPS), judged by lib/heroMotion.ts, which keeps drift from making him walk. Between fixes
-//   he glides on the UI thread: the Marker's lngLat is a Reanimated prop.
+//   extra GPS), judged by lib/heroMotion.ts, which keeps drift from making them walk. Between
+//   fixes they glide on the UI thread: the Marker's lngLat is a Reanimated prop.
 // - Animation: one frame clock on the UI thread steps through the 8-frame strips
-//   (assets/map/hero-walk.png, hero-idle.png, cut by scripts/cut-hero-marker.mjs); React renders
-//   only when the size or the appearance changes.
+//   (assets/map/hero-*.png, heroine-*.png, cut by scripts/cut-hero-marker.mjs); React renders
+//   only when the size or the look changes.
 // - A Marker is a native view over the map: always on top, upright when the map turns, the same
 //   size at every zoom. It takes no touches, so taps reach the map under it.
 // - Paused while the map tab is hidden or the app is in the background, and still (a single frame,
@@ -31,18 +32,17 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { COMPASS_SIZE, HERO_SIZE } from '@/lib/debugSettings';
+import type { HeroLook } from '@/lib/heroes';
 import { type Fix, type Gait, HERO_FPS, type HeroMotion, type LngLat, type Move, onFix, onTick, STILL } from '@/lib/heroMotion';
-import { HERO_COMPASS, HERO_FEET, HERO_FRAME, HERO_FRAMES } from '@/lib/heroSprites.generated';
+import { HERO_COMPASS, HERO_FRAME, HERO_FRAMES } from '@/lib/heroSprites.generated';
 import { watchLiveLocation } from '@/lib/liveLocation';
 
-/** One look for the hero: his strips and his circle, all cut to HERO_FRAME and HERO_COMPASS. */
-export type HeroAppearance = { idle: ImageRequireSource; walk: ImageRequireSource; compass: ImageRequireSource };
-
-export const DEFAULT_HERO: HeroAppearance = {
-  idle: require('@/assets/map/hero-idle.png'),
-  walk: require('@/assets/map/hero-walk.png'),
-  compass: require('@/assets/map/hero-compass.png'),
+/** Each look's strips, cut to its HERO_FRAME. */
+const STRIPS: Record<HeroLook, { idle: ImageRequireSource; walk: ImageRequireSource }> = {
+  hero: { idle: require('@/assets/map/hero-idle.png'), walk: require('@/assets/map/hero-walk.png') },
+  heroine: { idle: require('@/assets/map/heroine-idle.png'), walk: require('@/assets/map/heroine-walk.png') },
 };
+const COMPASS: ImageRequireSource = require('@/assets/map/hero-compass.png');
 
 /** The circle lies on the ground: squashed to this share of its height, like the painted ring. */
 const COMPASS_TILT = 0.5;
@@ -87,17 +87,17 @@ function toFix(l: Location.LocationObject): Fix {
 
 export const HeroMapMarker = memo(function HeroMapMarker({
   getBearing,
+  look,
   height = HERO_SIZE.initial,
   compassWidth = COMPASS_SIZE.initial,
-  appearance = DEFAULT_HERO,
 }: {
   /** The map's bearing now, in degrees: which way is up on the screen, to face the hero right. */
   getBearing: () => number;
-  /** The hero's frame height, in dp (the strips are sharp up to HERO_FRAME.height). */
+  look: HeroLook;
+  /** The hero's frame height, in dp (the strips are sharp up to HERO_FRAME's height). */
   height?: number;
   /** The compass circle's width, in dp. */
   compassWidth?: number;
-  appearance?: HeroAppearance;
 }) {
   const focused = useIsFocused();
   const appActive = useAppActive();
@@ -176,9 +176,10 @@ export const HeroMapMarker = memo(function HeroMapMarker({
     return () => ticker.setActive(false);
   }, [animate, reduceMotion, ticker, pulse, frame]);
 
-  const fw = (height * HERO_FRAME.width) / HERO_FRAME.height;
+  const sprite = HERO_FRAME[look];
+  const fw = (height * sprite.width) / sprite.height;
   const fh = height;
-  const feetY = HERO_FEET.y * fh;
+  const feetY = sprite.feetY * fh;
   const cw = compassWidth;
   const ch = ((cw * HERO_COMPASS.height) / HERO_COMPASS.width) * COMPASS_TILT;
   // The Marker centers its view on the location, so the view is laid out around the feet.
@@ -209,14 +210,14 @@ export const HeroMapMarker = memo(function HeroMapMarker({
     <AnimatedMarker id="hero" lngLat={start} animatedProps={markerProps}>
       <View pointerEvents="none" style={{ width: boxW, height: boxH }}>
         <Animated.Image
-          source={appearance.compass}
+          source={COMPASS}
           resizeMode="stretch"
           style={[styles.abs, { width: cw, height: ch, left: (boxW - cw) / 2, top: boxH / 2 - ch / 2 }, compassStyle]}
         />
         <Animated.View
           style={[styles.abs, styles.clip, { width: fw, height: fh, left: (boxW - fw) / 2, top: boxH / 2 - feetY }, flipStyle]}>
-          <Animated.Image source={appearance.idle} style={[styles.abs, { width: fw * HERO_FRAMES, height: fh }, idleStyle]} />
-          <Animated.Image source={appearance.walk} style={[styles.abs, { width: fw * HERO_FRAMES, height: fh }, walkStyle]} />
+          <Animated.Image source={STRIPS[look].idle} style={[styles.abs, { width: fw * HERO_FRAMES, height: fh }, idleStyle]} />
+          <Animated.Image source={STRIPS[look].walk} style={[styles.abs, { width: fw * HERO_FRAMES, height: fh }, walkStyle]} />
         </Animated.View>
       </View>
     </AnimatedMarker>

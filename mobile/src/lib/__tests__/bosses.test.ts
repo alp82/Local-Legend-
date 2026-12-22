@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import type { Artifact, Bosses, BossSpot } from '../bossApi';
+import type { Artifact, Bosses } from '../bossApi';
 import {
   ARTIFACTS,
   artifactGives,
@@ -15,7 +15,6 @@ import {
   gradeOf,
   inReach,
   metersBetween,
-  nearestSpot,
   oddsOf,
   RING_FROM,
   ringMs,
@@ -30,7 +29,6 @@ const SAT = Date.parse('2026-12-26T04:00:00Z');
 const MON = SAT + 48 * HOUR;
 const week = { opensAt: new Date(SAT).toISOString(), closesAt: new Date(MON).toISOString(), fight: null };
 
-const spot = (id: number, lng: number, lat: number, extra: Partial<BossSpot> = {}): BossSpot => ({ id, slot: id, kind: 'park', name: null, lng, lat, distanceM: 0, ...extra });
 const horn = (extra: Partial<Artifact> = {}): Artifact => ({ id: 'rhinoHorn', boss: 'brute', pieces: 0, stars: 0, share: 0, each: 0.03, great: [0.2, 0.28, 0.35], ...extra });
 
 describe('the bosses’ rhythms', () => {
@@ -122,19 +120,20 @@ describe('when the boss is here', () => {
     expect(bossWhen(week, MON - 10 * 60_000)).toBe('Leaves within the hour');
   });
 
-  it('puts its places on the map, glowing with its name only while it’s here', () => {
-    const b = { ...week, boss: 'goblin', spots: [spot(1, 21, 52), spot(2, 21.01, 52.01)] } as unknown as Bosses;
+  it('puts it on the map at its place, glowing with its name only while it’s here', () => {
+    const b = { ...week, boss: 'goblin', spot: { id: 1, kind: 'park', name: null, lng: 21, lat: 52, distanceM: 0 } } as unknown as Bosses;
     const features = (now: number) => JSON.parse(bossJson(b, now)).features;
-    expect(features(SAT + HOUR)).toHaveLength(2);
-    expect(features(SAT + HOUR)[0].properties).toEqual({ id: 1, icon: 'boss-goblin', here: true, label: BOSSES.goblin.name });
+    expect(features(SAT + HOUR)).toHaveLength(1);
+    expect(features(SAT + HOUR)[0].properties).toEqual({ icon: 'boss-goblin', here: true, label: BOSSES.goblin.name });
     expect(features(SAT - HOUR)[0].properties).toMatchObject({ here: false, label: 'Saturday' });
-    expect(features(SAT - HOUR)[1].geometry.coordinates).toEqual([21.01, 52.01]);
+    expect(features(SAT - HOUR)[0].geometry.coordinates).toEqual([21, 52]);
+    expect(JSON.parse(bossJson({ ...b, spot: null }, SAT)).features).toEqual([]);
     expect(JSON.parse(bossJson(null, SAT)).features).toEqual([]);
   });
 });
 
 describe('where the boss is', () => {
-  it('names its places, or says what kind they are', () => {
+  it('names its place, or says what kind it is', () => {
     expect(spotName({ kind: 'attraction', name: 'Old Port' })).toBe('Old Port');
     expect(spotName({ kind: 'park', name: null })).toBe('A park');
     expect(spotName({ kind: 'land', name: null })).toBe('A street on your land');
@@ -157,13 +156,6 @@ describe('where the boss is', () => {
     expect(inReach(140, 40, rules)).toBe(true);
     expect(inReach(151, 400, rules)).toBe(false);
     expect(inReach(90, -1, rules)).toBe(true);
-  });
-
-  it('picks the nearest place, or the one by the castle when it can’t tell', () => {
-    const spots = [spot(1, 21, 52), spot(2, 21.02, 52), spot(3, 21.04, 52)];
-    expect(nearestSpot(spots, [21.035, 52])?.id).toBe(3);
-    expect(nearestSpot(spots, null)?.id).toBe(1);
-    expect(nearestSpot([], [21, 52])).toBeNull();
   });
 });
 

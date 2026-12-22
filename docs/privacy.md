@@ -52,7 +52,7 @@ The map also uses your position to show where you are. That on-screen
 position is distinct from a recorded walk.
 
 Without a recorded walk, the app sends the server one position at a time, to
-find what's near you: today's detours, the weekend boss's places and, until
+find what's near you: today's detours, the weekend boss's place and, until
 you have land, your first mines and the streets to paint on your map. When you
 tap Fight on a weekend boss, it sends your position once, to check you're near it. If you don't allow location, the
 app sends the place you pick on the map instead. You can play without allowing

@@ -193,27 +193,23 @@ export function inReach(m: number, accuracyM: number, rules: Pick<BossRules, 'ra
   return m <= rules.radiusM + Math.min(Math.max(accuracyM, 0), rules.accuracyM);
 }
 
-/** The place nearest `at`, or without it the one near the castle. */
-export function nearestSpot(spots: readonly BossSpot[], at: LngLat | null): BossSpot | null {
-  if (!at) return spots[0] ?? null;
-  return spots.reduce<BossSpot | null>((best, s) => (!best || metersBetween(at, [s.lng, s.lat]) < metersBetween(at, [best.lng, best.lat]) ? s : best), null);
-}
-
-/** The boss's places on the map: one icon each, faint until it's here and once it's fought. */
+/** The boss on the map: its icon at its place, faint until it's here and once it's fought. */
 export function bossJson(b: Bosses | null, now: number): string {
-  const status = b && bossStatus(b, now);
+  if (!b?.spot) return JSON.stringify({ type: 'FeatureCollection', features: [] });
+  const status = bossStatus(b, now);
   return JSON.stringify({
     type: 'FeatureCollection',
-    features: (b?.spots ?? []).map((s) => ({
-      type: 'Feature',
-      properties: {
-        id: s.id,
-        icon: `boss-${b?.boss}`,
-        here: status === 'here',
-        label: status === 'here' ? BOSSES[(b as Bosses).boss].name : status === 'waiting' ? 'Saturday' : status === 'won' ? 'Beaten' : 'Next weekend',
+    features: [
+      {
+        type: 'Feature',
+        properties: {
+          icon: `boss-${b.boss}`,
+          here: status === 'here',
+          label: status === 'here' ? BOSSES[b.boss].name : status === 'waiting' ? 'Saturday' : status === 'won' ? 'Beaten' : 'Next weekend',
+        },
+        geometry: { type: 'Point', coordinates: [b.spot.lng, b.spot.lat] },
       },
-      geometry: { type: 'Point', coordinates: [s.lng, s.lat] },
-    })),
+    ],
   });
 }
 

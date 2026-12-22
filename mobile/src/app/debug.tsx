@@ -10,7 +10,7 @@ import { forgetFirstMines } from '@/hooks/use-first-mines';
 import { startMapReveal } from '@/hooks/use-map-reveal';
 import { startTutorial } from '@/hooks/use-tutorial';
 import { onQueueEvent } from '@/lib/db';
-import { COMPASS_SIZE, HERO_SIZE, setDebugSetting, useDebugSettings, type DebugToggle } from '@/lib/debugSettings';
+import { COMPASS_SIZE, HERO_SIZE, MIST_LEVELS, setDebugSetting, useDebugSettings, type DebugToggle } from '@/lib/debugSettings';
 import { updateApp } from '@/lib/appUpdate';
 import { batchLog, getDiagnostics, sessionLog } from '@/lib/diagnostics';
 import { uploadNow } from '@/lib/queue';
@@ -209,6 +209,19 @@ export default function DebugScreen() {
           'Fake territory (50 km²)',
           'Replaces your land and sites on this phone with a synthetic realm around the map center. Nothing is uploaded.',
         )}
+        <View style={styles.inline}>
+          <View style={styles.flex}>
+            <Text style={[styles.value, text]}>{`Mist: ${mapSettings.mist}`}</Text>
+            <Text style={[styles.label, muted]}>Players always have it high. Full hides everything under it. Until the app restarts.</Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Change how thick the Mist is"
+            onPress={() => setDebugSetting('mist', MIST_LEVELS[(MIST_LEVELS.indexOf(mapSettings.mist) + 1) % MIST_LEVELS.length])}
+            style={({ pressed }) => [styles.smallButton, pressed && styles.buttonPressed]}>
+            <Text style={styles.buttonText}>Change</Text>
+          </Pressable>
+        </View>
         {toggle('perfReadout', 'Perf readout', 'Fog build time, feature counts and JS frame drops on the map.')}
 
         <Text style={[styles.heading, text]}>Hero on the map</Text>
