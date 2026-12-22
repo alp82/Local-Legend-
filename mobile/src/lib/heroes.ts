@@ -78,6 +78,17 @@ export const HEROES: Record<HeroId, Hero> = {
   },
 };
 
+/** Who walks the map for the player (components/hero-map-marker.tsx): a man or a woman. */
+export type HeroLook = 'hero' | 'heroine';
+
+/** The Rulers painted as women; the others are men. */
+const HEROINES: ReadonlySet<HeroId> = new Set(['wayfinder', 'warden', 'pathfinder', 'seer']);
+
+/** The one who looks like the Ruler the player picked. */
+export function heroLook(hero: HeroId | null | undefined): HeroLook {
+  return hero && HEROINES.has(hero) ? 'heroine' : 'hero';
+}
+
 /** "Anna the Wayfinder". */
 export function rulerTitle(name: string, hero: HeroId): string {
   return `${name} the ${HEROES[hero].title}`;

@@ -197,7 +197,7 @@ is a placeholder in `private.pocket_settings()`.
 
 In the app, **Reclaim land** on the castle's panel (tap the castle on the map)
 turns the next tap into a spot: the cells that can be reclaimed light up in gold, a panel says how much land
-that is (in acres) and the Attack it needs, or why nothing can be reclaimed there, and
+that is (in the player's unit) and the Attack it needs, or why nothing can be reclaimed there, and
 **Choose units** opens the army picker.
 
 | Function | What it does |

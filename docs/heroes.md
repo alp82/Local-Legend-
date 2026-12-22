@@ -33,6 +33,11 @@ The heroes don't have names of their own: the player names their Ruler.
 - **The hero can change once a season** (63 days), from the Ruler screen.
   The Ruler screen says when the next change is allowed.
 
+- **It decides who walks the map:** the Wayfinder, Warden, Pathfinder and Seer
+  are women, the Treasurer, Warlord, Builder and Rider men, and the hero on
+  the map is a woman or a man to match (`heroLook`, see
+  [the hero on the map](art.md#the-hero-on-the-map)).
+
 ## The 8 heroes
 
 | Hero | Gift | Server setting |

@@ -319,7 +319,9 @@ export const lairStyles = StyleSheet.create({
 });
 
 const styles = StyleSheet.create({
-  plateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: -26, paddingHorizontal: 24 },
+  // The zIndex keeps the pointed ends' own (-1) inside the row. Without it, phones tuck them under
+  // the card's picture too, and only their lower halves show.
+  plateRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: -26, paddingHorizontal: 24, zIndex: 0 },
   plate: {
     flexShrink: 1,
     flexDirection: 'row',

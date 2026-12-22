@@ -1,7 +1,8 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 
+import { getKv, setKv } from '@/lib/db';
 import { errorText } from '@/lib/errors';
-import type { HeroId } from '@/lib/heroes';
+import { type HeroId, type HeroLook, heroLook } from '@/lib/heroes';
 import { fetchRuler, type Ruler, setRuler, type SetRulerResult } from '@/lib/rulerApi';
 import { supabaseConfigError } from '@/lib/supabase';
 
@@ -18,8 +19,12 @@ let store: RulerStore = { ruler: undefined, error: null };
 let loading: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 
+/** The hero of the last Ruler this phone saw. */
+const HERO_KEY = 'ruler.hero';
+
 function publish(next: Partial<RulerStore>) {
   store = { ...store, ...next };
+  if (next.ruler) setKv(HERO_KEY, next.ruler.hero);
   for (const l of listeners) l();
 }
 
@@ -56,4 +61,11 @@ export function useRuler() {
     if (store.ruler === undefined) void loadRuler();
   }, []);
   return snapshot;
+}
+
+/** Who walks the map: until the Ruler has loaded, the one who did last time. */
+export function useHeroLook(): HeroLook {
+  const { ruler } = useRuler();
+  const [last] = useState(() => getKv(HERO_KEY) as HeroId | null);
+  return heroLook(ruler === undefined ? last : ruler?.hero);
 }

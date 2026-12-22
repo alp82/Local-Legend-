@@ -310,7 +310,7 @@ export function BossFight({
               <Text style={styles.lead}>{won ? 'You’d have beaten it!' : `You did ${fmt.format(Math.round(damage))} of its ${fmt.format(health)}.`}</Text>
               <Text style={styles.line}>
                 {strikes.every((s) => s === 'perfect') && won
-                  ? 'And with perfect strikes only: that’s two pieces.'
+                  ? 'And with perfect strikes only: that’s half again as much loot.'
                   : `${strikes.filter((s) => s === 'perfect').length} perfect, ${strikes.filter((s) => s === 'good').length} good, ${strikes.filter((s) => s === 'miss').length} missed`}
               </Text>
               <MainButton label="Again" onPress={begin} />

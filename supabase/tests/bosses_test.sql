@@ -3,7 +3,7 @@
 -- Run with: npx supabase test db
 begin;
 
-select plan(64);
+select plan(69);
 
 insert into auth.users (id, aud, role, is_anonymous)
 select ('b0550000-0000-0000-0000-0000000000' || lpad(i::text, 2, '0'))::uuid, 'authenticated', 'authenticated', true
@@ -77,7 +77,7 @@ as $$
   on conflict (area) do update set fetched_at = excluded.fetched_at;
 $$;
 
--- One fight at the near place, standing on it.
+-- One fight at the boss's place, standing on it.
 create function pg_temp.fight(who uuid, p_strikes text[], p_at timestamptz, p_request uuid default gen_random_uuid(), n float8 default 0)
 returns jsonb
 language plpgsql
@@ -86,7 +86,7 @@ declare
   w public.boss_weekends := private.boss_weekend(who, p_at);
   b public.boss_spots;
 begin
-  select * into b from public.boss_spots x where x.user_id = who and x.weekend = w.weekend and x.slot = 1;
+  select * into b from public.boss_spots x where x.user_id = who and x.weekend = w.weekend;
   return private.fight_boss(who, b.id, extensions.st_x(b.geom), extensions.st_y(b.geom) + n / 111320.0, 10, p_strikes, p_request, p_at);
 end;
 $$;
@@ -130,38 +130,58 @@ select pg_temp.place('far', 'attraction', 'Another City', 9000, 0);
 select pg_temp.home(pg_temp.u(1), 0, 0);
 select pg_temp.home(pg_temp.u(2), 60, 60);
 
-select is((private.boss_weekend(pg_temp.u(1), pg_temp.t())).far_picked, false, 'Places wait for the map around the castle');
-select is_empty($$ select 1 from public.boss_spots $$, 'and there are none until then');
-
+select is((private.boss_weekend(pg_temp.u(1), pg_temp.t())).picked, false, 'Its place waits for the map around the castle');
 select pg_temp.loaded(0, 0, 1500);
-select is((private.boss_weekend(pg_temp.u(1), pg_temp.t())).far_picked, false, 'The near place needs only the map near the castle');
-select results_eq($$ select slot, name from public.boss_spots where user_id = pg_temp.u(1) $$,
-  $$ values (1, 'Knight''s Monument') $$, 'and is the landmark in walking reach: not next door, and one with a name');
+select is((private.boss_weekend(pg_temp.u(1), pg_temp.t())).picked, false, 'all of it, not just the streets next to it');
+select is_empty($$ select 1 from public.boss_spots $$, 'and there is none until then');
 
 select pg_temp.loaded(0, 0, 5000);
-select is((private.boss_weekend(pg_temp.u(1), pg_temp.t())).far_picked, true, 'With the whole map loaded every place is picked');
-select set_eq($$ select name from public.boss_spots where user_id = pg_temp.u(1) and slot > 1 $$,
-  array['Old Town', 'River Castle'], 'The others are the busiest landmarks within 5 km, each once, not a lone statue');
-select ok((select max(distance_m) from public.boss_spots) <= 5000, 'Nothing is farther than that');
-select is_empty($$ select 1 from public.boss_spots where user_id = pg_temp.u(2) $$, 'Somebody else''s places are theirs to pick');
+select is((private.boss_weekend(pg_temp.u(1), pg_temp.t())).picked, true, 'With the map loaded it''s picked');
+select is((select count(*)::int from public.boss_spots where user_id = pg_temp.u(1)), 1, 'A boss stands at one place, no more');
+select ok((select name in ('Old Town', 'River Castle', 'Knight''s Monument') and distance_m between 400 and 5000
+  from public.boss_spots where user_id = pg_temp.u(1)), 'and that''s a landmark with a name, within 5 km but not next door');
+select throws_ok($$ insert into public.boss_spots (user_id, weekend, kind, geom, distance_m)
+  values (pg_temp.u(1), '2026-12-26', 'park', pg_temp.pt(0, 900), 900) $$, '23505', null, 'A second one can''t even be stored');
+
+-- Which landmark, over a year of weekends.
+create temp table year as
+select l.name, count(*)::int as times
+from generate_series(0, 51) i
+cross join lateral (
+  select x.name from private.boss_landmarks(pg_temp.u(9), date '2026-12-26' + 7 * i, pg_temp.pt(0, 0), 400, 5000) x limit 1) l
+group by l.name;
+select is((select name from year order by times desc limit 1), 'Old Town', 'The busiest landmark comes up most');
+select is_empty($$ select 1 from private.boss_landmarks(pg_temp.u(9), '2026-12-26', pg_temp.pt(0, 0), 400, 5000) x where x.name = 'Lone Statue' $$,
+  'A lone statue is no reason to walk 3 km');
+select ok(exists (select 1 from private.boss_landmarks(pg_temp.u(9), '2026-12-26', pg_temp.pt(600, -1500), 400, 5000) x where x.name = 'Lone Statue'),
+  'but it will do on an easy walk');
+
+select is_empty($$ select 1 from public.boss_spots where user_id = pg_temp.u(2) $$, 'Somebody else''s place is theirs to pick');
 select private.boss_weekend(pg_temp.u(2), pg_temp.t());
 select set_eq($$ select name from public.boss_spots where user_id = pg_temp.u(2) $$,
-  $$ select name from public.boss_spots where user_id = pg_temp.u(1) $$, 'and a neighbor gets the same ones');
+  $$ select name from public.boss_spots where user_id = pg_temp.u(1) $$, 'and a neighbor gets the same one');
 
 select results_eq(
-  $$ select b.id from public.boss_spots b where b.user_id = pg_temp.u(1) and (private.boss_weekend(pg_temp.u(1), pg_temp.t(20))).far_picked order by b.id $$,
-  $$ select b.id from public.boss_spots b where b.user_id = pg_temp.u(1) order by b.id $$, 'They stay for the whole weekend');
+  $$ select b.id from public.boss_spots b where b.user_id = pg_temp.u(1) and (private.boss_weekend(pg_temp.u(1), pg_temp.t(20))).picked $$,
+  $$ select b.id from public.boss_spots b where b.user_id = pg_temp.u(1) $$, 'It stays for the whole weekend');
 
--- A castle that moves takes its places along.
+-- The three weekends after it.
+select private.boss_weekend(pg_temp.u(1), pg_temp.t(24 * 7 * i)) from generate_series(1, 3) i;
+select set_eq($$ select name from public.boss_spots where user_id = pg_temp.u(1) $$,
+  array['Old Town', 'River Castle', 'Knight''s Monument'], 'The next weekends bring it elsewhere, so every landmark gets a turn');
+
+-- A castle that moves gets a new place.
 create temp table before_move as select id from public.boss_spots where user_id = pg_temp.u(2);
 insert into public.claimed_cells (user_id, cell, first_claimed_at)
 values (pg_temp.u(2), private.tile_of(extensions.st_transform(pg_temp.pt(-2500, 0), 3857), 21), '2026-12-02');
 update public.player_homes set cell = private.tile_of(extensions.st_transform(pg_temp.pt(-2500, 0), 3857), 21) where user_id = pg_temp.u(2);
 select pg_temp.loaded(-2500, 0, 5000);
 select private.boss_weekend(pg_temp.u(2), pg_temp.t(1));
-select ok(exists (select 1 from public.boss_spots where user_id = pg_temp.u(2) and name = 'River Castle' and distance_m < 2000),
-  'A castle that moved gets places around its new spot');
-select is_empty($$ select 1 from public.boss_spots b join before_move m on m.id = b.id where b.user_id = pg_temp.u(2) $$, 'and the old ones go');
+select is((select count(*)::int from public.boss_spots b where b.user_id = pg_temp.u(2)
+    and b.distance_m between extensions.st_distance(b.geom::extensions.geography, pg_temp.pt(-2500, 0)::extensions.geography) - 30
+      and extensions.st_distance(b.geom::extensions.geography, pg_temp.pt(-2500, 0)::extensions.geography) + 30), 1,
+  'A castle that moved gets a place around its new spot');
+select is_empty($$ select 1 from public.boss_spots b join before_move m on m.id = b.id where b.user_id = pg_temp.u(2) $$, 'and the old one goes');
 
 -- Where: the countryside ----------------------------------------------------------------------
 
@@ -173,32 +193,34 @@ insert into public.detour_spots (id, area, kind, subtype, name, geom) values
   (9000002, 1, 'path', null, 'Mill Path', pg_temp.pt(40000, 900)),
   (9000003, 1, 'park', null, 'Too Close Park', pg_temp.pt(40050, 0));
 select private.boss_weekend(pg_temp.u(3), pg_temp.t());
-select results_eq($$ select slot, kind, name from public.boss_spots where user_id = pg_temp.u(3) $$,
-  $$ values (1, 'path', 'Mill Path') $$, 'Without landmarks the boss waits on a path or a street near home');
+select results_eq($$ select kind, name from public.boss_spots where user_id = pg_temp.u(3) $$,
+  $$ values ('path', 'Mill Path') $$, 'Without landmarks the boss waits on a path or a street near home');
 
 delete from public.boss_weekends where user_id = pg_temp.u(3);
 delete from public.detour_spots where id between 9000001 and 9000003;
 insert into public.claimed_cells (user_id, cell, first_claimed_at)
 values (pg_temp.u(3), private.tile_of(extensions.st_transform(pg_temp.pt(40500, 0), 3857), 21), '2026-12-02');
 select private.boss_weekend(pg_temp.u(3), pg_temp.t());
-select results_eq($$ select slot, kind, distance_m between 480 and 520 from public.boss_spots where user_id = pg_temp.u(3) $$,
-  $$ values (1, 'land', true) $$, 'and with nothing on the map at all, on the player''s own streets');
+select results_eq($$ select kind, distance_m between 480 and 520 from public.boss_spots where user_id = pg_temp.u(3) $$,
+  $$ values ('land', true) $$, 'and with nothing on the map at all, on the player''s own streets');
 
 -- Without a castle, or a map --------------------------------------------------------------------
 
 select private.ensure_economy(pg_temp.u(7));
 select is(private.bosses_json(pg_temp.u(7), pg_temp.t()) ->> 'needsPlace', 'true', 'Without a castle the app has to say where to look');
-select is(jsonb_array_length(private.bosses_json(pg_temp.u(7), pg_temp.t(), pg_temp.pt(0, 0)) -> 'spots'), 3, 'and then the places are around there');
+select ok(private.bosses_json(pg_temp.u(7), pg_temp.t(), pg_temp.pt(0, 0)) -> 'spot' ->> 'name' is not null, 'and then its place is around there');
+select is(private.bosses_json(pg_temp.u(7), pg_temp.t()) -> 'spots', jsonb_build_array(private.bosses_json(pg_temp.u(7), pg_temp.t()) -> 'spot'),
+  'App versions that expect a list get a list of one');
 
 select pg_temp.home(pg_temp.u(8), -80000, 0);
 select ok((select count(*) from public.claim_boss_areas(pg_temp.u(8)) c where c.source is not null) = 6, 'Map areas are leased a few at a time');
 select ok((select count(*) from public.claim_boss_areas(pg_temp.u(8)) c where c.source is null) = 6, 'A second call sees them as being fetched, and leases the next');
-select is((select count(*)::int from public.claim_boss_areas(pg_temp.u(7))), 0, 'Nothing is leased once the places are picked');
+select is((select count(*)::int from public.claim_boss_areas(pg_temp.u(7))), 0, 'Nothing is leased once the place is picked');
 -- A few failed; the others loaded, with nothing in them.
 insert into public.site_areas (area, failed_at)
 select a.area, now() from private.areas_within(pg_temp.pt(-80000, 0), 5000) a
 on conflict (area) do update set failed_at = excluded.failed_at, lease_until = null;
-select is((private.boss_weekend(pg_temp.u(8), now())).far_picked, true, 'Areas that don''t load don''t hold the boss up');
+select is((private.boss_weekend(pg_temp.u(8), now())).picked, true, 'Areas that don''t load don''t hold the boss up');
 
 -- Health and Attack ---------------------------------------------------------------------------
 
@@ -244,8 +266,8 @@ select is((private.boss_weekend(pg_temp.u(4), pg_temp.t(24 * 28))).health, 99, '
 select pg_temp.home(pg_temp.u(5), 0, 0);
 select pg_temp.troops(pg_temp.u(5), 'pikeman', 10);
 create temp table f5 as select pg_temp.fight(pg_temp.u(5), array['perfect', 'perfect', 'perfect', 'perfect', 'miss'], pg_temp.t()) as r;
-select results_eq($$ select r -> 'result' ->> 'flawless', (r -> 'result' ->> 'pieces')::int from f5 $$,
-  $$ values ('true', 2) $$, 'All perfect until it falls is flawless, and pays two pieces; strikes after that don''t count');
+select results_eq($$ select r -> 'result' ->> 'flawless', (r -> 'result' ->> 'pieces')::int, (r -> 'result' -> 'reward' ->> 'gold')::int from f5 $$,
+  $$ values ('true', 1, 900) $$, 'All perfect until it falls is flawless: half again the loot, and one piece as always; strikes after that don''t count');
 select results_eq(
   $$ select r -> 'result' ->> 'won', (r -> 'result' ->> 'pieces')::int, (r -> 'result' -> 'reward' ->> 'gold')::int
      from (select pg_temp.fight(pg_temp.u(5), array['miss', 'miss', 'miss', 'miss', 'miss'], pg_temp.t(24 * 7)) as r) x $$,
@@ -271,9 +293,9 @@ select throws_ok($$ select private.merge_artifact(pg_temp.u(6), 'sock', 1, now()
 select pg_temp.home(pg_temp.u(9), 0, 0);
 select pg_temp.as_player(9);
 set local role authenticated;
-select ok((public.get_bosses() -> 'spots') @> '[{"slot": 1}]' and jsonb_array_length(public.get_bosses() -> 'artifacts') = 4,
-  'A player sees the weekend''s boss, its places and the four artifacts');
-select ok((public.fight_boss((public.get_bosses() -> 'spots' -> 0 ->> 'id')::bigint, 0, 0, 5, array['good'], gen_random_uuid())) ?& array['economy', 'bosses', 'reason'],
+select ok((public.get_bosses() -> 'spot') ? 'distanceM' and jsonb_array_length(public.get_bosses() -> 'artifacts') = 4,
+  'A player sees the weekend''s boss, its place and the four artifacts');
+select ok((public.fight_boss((public.get_bosses() -> 'spot' ->> 'id')::bigint, 0, 0, 5, array['good'], gen_random_uuid())) ?& array['economy', 'bosses', 'reason'],
   'A refused fight says why, with what the app shows next');
 select is(public.merge_artifact('rhinoHorn', 1) ->> 'ok', 'false', 'Nothing to merge, nothing merged');
 select throws_ok($$ select * from public.boss_spots $$, '42501', null, 'Players can''t read the tables');

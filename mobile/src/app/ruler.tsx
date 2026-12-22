@@ -46,9 +46,10 @@ import { AppWindow } from '@/components/window';
 import { useDeeds } from '@/hooks/use-deeds';
 import { useFriends } from '@/hooks/use-friends';
 import { useKingdom } from '@/hooks/use-kingdom';
+import { useLandUnit } from '@/hooks/use-land-unit';
 import { useRuler } from '@/hooks/use-ruler';
 import { deedCounts, type DeedView, deedViews } from '@/lib/deeds';
-import { acres } from '@/lib/format';
+import { landSize } from '@/lib/format';
 import { HEROES, type HeroId, rulerTitle } from '@/lib/heroes';
 import { PLOTS } from '@/lib/kingdomApi';
 import { nextUnlocks } from '@/lib/ruler';
@@ -90,12 +91,12 @@ const CREAM = UI.cream;
 const SERIF = FONT.title;
 const fmt = new Intl.NumberFormat('en-US');
 const km = (v: number) => `${v.toFixed(1)} km`;
-const area = acres;
 const dateText = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
 
 export default function RulerScreen() {
   const { state, error } = useKingdom();
   const { ruler: me } = useRuler();
+  const landUnit = useLandUnit();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   /** The hero picker: open on a hero's page (rename) or on the list (change hero). */
@@ -285,7 +286,7 @@ export default function RulerScreen() {
             <Title icon={ICONS.map} text="All time" />
             <View style={styles.journeyRow}>
               <Figure icon={ICONS.compass} value={stats ? km(stats.totalKm) : '–'} label="Walked" />
-              <Figure icon={ICONS.map} value={stats ? area(stats.discoveredM2) : '–'} label="Explored" />
+              <Figure icon={ICONS.map} value={stats ? landSize(stats.discoveredM2, landUnit) : '–'} label="Explored" />
               <Figure icon={ICONS.chest} value={stats ? fmt.format(stats.chestsFound) : '–'} label="Chests" />
             </View>
           </View>
@@ -345,7 +346,7 @@ export default function RulerScreen() {
             <Stat icon={ICONS.castle} label="Keep" value={`Lv ${keep}`} />
             <Stat icon={ICONS.hammer} label="Buildings" value={String(built)} />
             <Stat icon={ICONS.swords} label="Units" value={fmt.format(owned)} />
-            <Stat icon={ICONS.map} label="Land" value={areaM2 === null ? '–' : area(areaM2)} />
+            <Stat icon={ICONS.map} label="Land" value={areaM2 === null ? '–' : landSize(areaM2, landUnit)} />
           </View>
         </View>
 

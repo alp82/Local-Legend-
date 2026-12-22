@@ -43,13 +43,13 @@ code and the design document stay consistent.
 | Camp - Lair monsters | **The lairs' monsters**: Goblin Trickster, Rhino Brute, Storm Shaman, Stone Elder, cut as round portraits | `monsters/*` | Camp card |
 | Camp - Lair monsters, again | **The weekend bosses**, until they get their own art ([bosses](bosses.md#art-and-sound)): each monster alone, fading into navy; its face in a spiked ring for the map; and the artifacts' medallions, whole, dim and in three pieces (`scripts/cut-boss-art.mjs`) | `bosses/*`, `map/boss-*` | Map, boss card, fight, Ruler screen |
 | Inside castle view (both mockups) | The reference for the interface style | `ui/tab-*`, `ui/ruler-portrait` | Tab bar, top bar |
-| Example - map screen | **The map screen's look**: the top bar, the stat chips and the walk bar; the chips' footsteps, flag and Mist orb are cut from it | `ui/icon-steps`, `ui/icon-flag`, `ui/icon-mist` | Map screen |
+| Example - map screen | **The map screen's look**: the top bar, the stat chips and the walk bar; the chips' footsteps, flag and Mist orb are cut from it. They're sharp up to 24 dp: a card's medallion that needs a flag uses `hud/banner`, drawn at 64 dp by `scripts/generate-hud-art.mjs` | `ui/icon-steps`, `ui/icon-flag`, `ui/icon-mist` | Map screen |
 | Example - deed earned | **The "Deed earned" card**: its laurel branch, ribbon (lettering painted out) and banners-and-mountains backdrop, each recolored for bronze, silver and gold by `scripts/generate-deed-art.mjs`, which also draws the light rays, glow, sparkle and gold leaf | `deeds/*` | Deeds screen |
 | Example - lair card | **The lair card**: the lair in its mountains between two torches (the close button painted out), the steel Defense shield and the VS shield | `lair/card-hero`, `lair/icon-defense`, `lair/icon-vs` | Camp card, battle report |
 | Example - chest card | **The chest card**: the chest overgrown with ivy in golden light (the close button painted out) | `lair/chest-hero` | Cache card |
 | Example - lair victory | **The battle report**: the lair in golden light under the green "Victory!" ribbon and its laurels (the red plate under it and the close button painted out), the chest on its gold, the green swords and the XP star | `lair/victory-hero`, `lair/chest`, `lair/icon-attack`, `lair/icon-xp` | Battle report, "Chest opened!" |
 | Profile - background | **The Ruler screen's backdrop**: the castle, waterfalls and bridge, the hero standing on the stone terrace, low enough to clear a phone's camera | `heroes/*-banner` | Ruler screen, level-up card |
-| Map hero - walking, Map hero - idle, Map hero - compass circle | **The hero on the map**, in place of the location dot: 8 walking and 8 standing frames with the painted ring cut away, and the compass circle he stands on | `map/hero-walk`, `map/hero-idle`, `map/hero-compass` | Map |
+| Map hero - walking, Map hero - idle, Map heroine - walking, Map heroine - idle, Map hero - compass circle | **The hero or heroine on the map**, in place of the location dot: 8 walking and 8 standing frames each with the painted ring cut away, and the compass circle they stand on | `map/hero-walk`, `map/hero-idle`, `map/heroine-walk`, `map/heroine-idle`, `map/hero-compass` | Map |
 
 Tiers: buildings and mines have 3 looks but up to 10 levels. `artTier` in
 `mobile/src/lib/kingdom.ts` picks the look from the level, so that the first upgrade always
@@ -427,7 +427,7 @@ Motion on, it all stands still, finished.
 - **A mine captured**: its painting lands in the light, with its first yield and what it pays
   each day.
 - **A weekend boss beaten**: the boss shakes and fades behind the light while its piece of the
-  artifact flies into the medallion. A flawless win brings two.
+  artifact flies into the medallion.
 - **An artifact merged**: its three pieces draw together and burst into the whole medallion, with
   its stars.
 - **A Ruler level** (`components/level-up-card.tsx`): the player's hero under their new level on a
@@ -461,6 +461,12 @@ glance over the Mist and the land (`components/map-layers.tsx`):
   glow that breathes with it (`MysteryLayer`), inviting a walk there to find out what it is.
 
 The pulses are paint transitions the map runs natively; JS only flips the target.
+
+### Today's walk and the land
+
+Two pills under the top bar say how far the player walked today and how much land they hold. A tap
+on the land switches it between acres and square kilometers, here and everywhere else in the app
+(`hooks/use-land-unit.ts`); Settings has the same switch.
 
 ### Compass and zooming out
 
@@ -506,34 +512,35 @@ ring, with their name. The colors, and what friends see, are in
 
 ### The hero on the map
 
-The player is a hero on the map, not a blue dot (`components/hero-map-marker.tsx`). He stands on a
-glowing compass circle whose center is the player's location, his feet on it:
+The player is a hero on the map, not a blue dot (`components/hero-map-marker.tsx`): a man or a
+woman, like the Ruler they picked (`heroLook` in `lib/heroes.ts`), the man until they've picked one.
+They stand on a glowing compass circle whose center is the player's location, their feet on it:
 
-- **Standing**, he breathes and his cape stirs (the idle frames, 4 a second), and the circle's glow
+- **Standing**, they breathe and their cape stirs (the idle frames, 4 a second), and the circle's glow
   slowly brightens and dims, about every 2.6 seconds.
-- **Walking**, he walks (9 frames a second) and glides from fix to fix; the circle glows a little
+- **Walking**, they walk (9 frames a second) and glide from fix to fix; the circle glows a little
   brighter. **Running** (from 9.4 km/h) plays the same walk faster, 13 frames a second.
-- He faces the way the player moves across the screen, mirrored to walk left, and keeps facing
+- They face the way the player moves across the screen, mirrored to walk left, and keep facing
   that way when the player stops.
-- He's always on top, upright when the map turns, and the same size at every zoom (54 dp tall,
+- They're always on top, upright when the map turns, and the same size at every zoom (54 dp tall,
   the circle 36 dp wide). The Debug screen changes both sizes, and can show the phone's own dot
-  under him to compare.
-- With Reduce Motion on, he stands still on a still circle; he still moves to where the player is.
+  under them to compare.
+- With Reduce Motion on, they stand still on a still circle; they still move to where the player is.
 
-The phone's GPS wanders a few meters even lying on a table, so whether he walks comes from
+The phone's GPS wanders a few meters even lying on a table, so whether they walk comes from
 `lib/heroMotion.ts`, not from every fix: the phone's own speed where it gives one, the steady
 distance over 5 seconds where it doesn't, and walking only after the pace holds for 1.5 seconds
-(stopping after 3 seconds slow, or 6 without a fix). He uses the follow camera's fixes
-(`lib/liveLocation.ts`), so he asks the phone for nothing more. He only draws: the land and the
+(stopping after 3 seconds slow, or 6 without a fix). They use the follow camera's fixes
+(`lib/liveLocation.ts`), so they ask the phone for nothing more. They only draw: the land and the
 pay still come from the walk tracking and the server.
 
-The paintings have the ring painted under his feet, so `scripts/cut-hero-marker.mjs` cuts it out of
+The paintings have the ring painted under their feet, so `scripts/cut-hero-marker.mjs` cuts it out of
 every frame: everything in the ring goes but the shoes and legs, traced per frame, and the
-standing frames' white haze goes too. The new circle lies in the same place, so the bits of the
+standing frames' white haze (his) and grey backdrop (hers) go too. The new circle lies in the same place, so the bits of the
 old ring right at the soles vanish into it. Each strip's frames are lined up on the ring's center
 and cut to one box with the feet on its center line, so mirroring keeps them in place. Another
-hero's look is three more files of the same kind (`HeroAppearance`), with his own shoes traced in
-the script.
+look is two more sheets of the same kind, with its shoes traced in the script (`LOOKS`), and its
+strips in the marker (`STRIPS`).
 
 ### Mine cards
 

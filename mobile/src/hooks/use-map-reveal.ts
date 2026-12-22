@@ -13,6 +13,7 @@ import { AccessibilityInfo } from 'react-native';
 import { getKv, setKv } from '@/lib/db';
 import { celebrate } from '@/lib/feedback';
 import type { FirstMine } from '@/lib/firstMinesApi';
+import { watchLiveLocation } from '@/lib/liveLocation';
 import { type Curtain, curtain, curtainRadius, MIST_CLOSE_MS, REVEAL_TIMELINE, type RevealPhase, revealBounds } from '@/lib/mapReveal';
 
 const KEY = 'map_reveal';
@@ -91,16 +92,26 @@ export function usePlayerPosition(on: boolean): { at: [number, number] | null; l
   useEffect(() => {
     if (!on || known) return;
     let cancelled = false;
+    let stop: (() => void) | null = null;
+    const found = (fix: Location.LocationObject) => {
+      if (!cancelled) setAt([fix.coords.longitude, fix.coords.latitude]);
+    };
     const timer = setTimeout(() => setLost(true), POSITION_LOST_MS);
     (async () => {
       const last = await Location.getLastKnownPositionAsync({ maxAge: POSITION_MAX_AGE_MS }).catch(() => null);
-      const fix = last ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => null));
       if (cancelled) return;
-      if (fix) setAt([fix.coords.longitude, fix.coords.latitude]);
-      else setLost(true);
+      if (last) {
+        found(last);
+        return;
+      }
+      stop = watchLiveLocation(found);
+      // Switched off for the whole phone: no use waiting. Turned on later, it still counts.
+      const services = await Location.hasServicesEnabledAsync().catch(() => true);
+      if (!services && !cancelled) setLost(true);
     })();
     return () => {
       cancelled = true;
+      stop?.();
       clearTimeout(timer);
     };
   }, [on, known]);

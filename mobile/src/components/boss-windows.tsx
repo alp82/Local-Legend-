@@ -40,17 +40,13 @@ const fmt = new Intl.NumberFormat('en-US');
 
 export function BossWindows({
   bosses,
-  spotId,
   canLocate,
-  onSpot,
   onEconomy,
   onFought,
   onClose,
 }: {
   bosses: Bosses;
-  spotId: number | null;
   canLocate: boolean;
-  onSpot: (spot: BossSpot) => void;
   onEconomy: (economy: Economy) => void;
   onFought: () => void;
   onClose: () => void;
@@ -112,10 +108,8 @@ export function BossWindows({
       return (
         <BossCard
           bosses={bosses}
-          spotId={spotId}
           canLocate={canLocate}
           now={now}
-          onSpot={onSpot}
           onFight={(spot, here) => setStage({ at: 'fight', spot, here, requestId: randomUUID() })}
           onPractice={() => {
             tap();
@@ -153,14 +147,14 @@ function BossWon({ result, bosses, onMerge, onClose }: { result: BossResult; bos
         <>
           <Rise m={m}>
             <RuledLine>{`${BOSSES[result.boss].name} beaten`}</RuledLine>
-            <Text style={styles.piece}>{result.pieces === 2 ? `Two pieces of the ${name}!` : `A piece of the ${name}`}</Text>
+            <Text style={styles.piece}>{`A piece of the ${name}`}</Text>
             {artifact && (
               <Text style={styles.gives}>
                 {`${artifactLine(artifact, bosses.rules)} · ${artifactGives(artifact.id, artifact.share)}`}
               </Text>
             )}
           </Rise>
-          <SectionTitle text="LOOT" />
+          <SectionTitle text={result.flawless ? 'FLAWLESS LOOT: +50%' : 'LOOT'} />
           <LootTiles m={m} loot={result.reward} />
         </>
       )}
@@ -216,7 +210,7 @@ function BossLost({ result, bosses, onClose }: { result: BossResult; bosses: Bos
 export function BossHere({ bosses, onShow, onClose }: { bosses: Bosses; onShow: () => void; onClose: () => void }) {
   const [now] = useState(() => Date.now());
   const info = BOSSES[bosses.boss];
-  const spot = bosses.spots[0];
+  const { spot } = bosses;
   return (
     <Celebration
       id={`here:${bosses.weekend}`}

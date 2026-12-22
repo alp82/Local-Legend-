@@ -20,7 +20,7 @@ There's no third-party analytics service or SDK.
 | `units_recruited` | A recruitment succeeds. | `recruit_units` | Request id | `unit`, `tier`, `count` |
 | `units_upgraded` | Units are upgraded to Tier II. | `upgrade_units` | Request id | `unit`, `count` |
 | `surge_result` | The weekly Mist surge holds or breaks through for a player. | `private.resolve_surge`, through `private.record_surge_result` | Surge week | See [Surge results](#surge-results) |
-| `boss_fought` | A player fights the weekend boss, win or lose ([bosses](bosses.md)). | `fight_boss` | Weekend (its Saturday) | `boss`, `won`, `flawless`, `slot` (1 near the castle, 2–3 a landmark farther out), `attack`, `health` |
+| `boss_fought` | A player fights the weekend boss, win or lose ([bosses](bosses.md)). | `fight_boss` | Weekend (its Saturday) | `boss`, `won`, `flawless`, `kind` (what its place is: a landmark's type, `park`, `square`, `path`, `street` or `land`), `attack`, `health` |
 
 "Walks captured" are counted from `walk_batch`: the number of distinct
 `(user_id, props->>'sessionId')` pairs is the number of walks, and the batch

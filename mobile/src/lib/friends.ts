@@ -4,7 +4,7 @@
 
 import type { Dialog } from '@/components/dialog-card';
 
-import { acres } from './format';
+import { landSize, type LandUnit } from './format';
 import type { AcceptResult, Friend, InvitePeek } from './friendsApi';
 import { artTier } from './kingdom';
 import { rules } from './rules.generated';
@@ -107,11 +107,11 @@ export function acceptedDialog(r: AcceptResult): Dialog {
 }
 
 /** "Ruler Lv 5 · Keep Lv 3 · 14 acres", or why there's nothing to see. */
-export function kingdomLine(friend: Friend): string {
+export function kingdomLine(friend: Friend, unit: LandUnit): string {
   const k = friend.kingdom;
   if (friend.hidden) return 'Their kingdom is hidden';
   if (!k) return 'Shows on your map by tomorrow';
-  return `Ruler Lv ${k.rulerLevel} · Keep Lv ${k.keepLevel} · ${k.castle ? acres(k.areaM2) : 'no land yet'}`;
+  return `Ruler Lv ${k.rulerLevel} · Keep Lv ${k.keepLevel} · ${k.castle ? landSize(k.areaM2, unit) : 'no land yet'}`;
 }
 
 const collection = (features: GeoJSON.Feature[]) => JSON.stringify({ type: 'FeatureCollection', features });

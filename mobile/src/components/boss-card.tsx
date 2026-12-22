@@ -1,17 +1,17 @@
 // The weekend boss's card, opened from its pin on the map or from the activity bar: who it is, when
-// it's here and how far, your Attack against its health, what beating it brings, and its other
-// places. The button fights it when the player is close enough; until then it's practice, which
-// anyone can do any day. Location is asked for only when they tap Fight.
+// it's here and how far, your Attack against its health, and what beating it brings. The button
+// fights it when the player is close enough; until then it's practice, which anyone can do any day.
+// Location is asked for only when they tap Fight.
 
 import * as Location from 'expo-location';
 import { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import type { Bosses, BossSpot } from '@/lib/bossApi';
-import { ARTIFACTS, artifactGives, BOSSES, bossStatus, bossWhen, distanceText, inReach, metersBetween, nearestSpot, ODDS, oddsOf, spotName } from '@/lib/bosses';
+import { ARTIFACTS, artifactGives, BOSSES, bossStatus, bossWhen, distanceText, inReach, metersBetween, ODDS, oddsOf, spotName } from '@/lib/bosses';
 import { tap } from '@/lib/feedback';
 import { watchLiveLocation } from '@/lib/liveLocation';
-import { openSettings, permissionState, requestForeground } from '@/lib/tracking';
+import { openSettings, permissionState, requestForeground, turnOnLocation } from '@/lib/tracking';
 import { unitPlural } from '@/lib/units';
 
 import { ArtifactMedal, BOSS_ART, BOSS_RATIO } from './boss-art';
@@ -37,7 +37,7 @@ function useHere(known: boolean): Here | null {
 
 async function findMe(): Promise<Here | null> {
   const fix = await Promise.race([
-    Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }).catch(() => null),
+    Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High, mayShowUserSettingsDialog: false }).catch(() => null),
     new Promise<null>((resolve) => setTimeout(() => resolve(null), FIX_MS)),
   ]);
   return fix && { at: [fix.coords.longitude, fix.coords.latitude], accuracyM: fix.coords.accuracy ?? 0 };
@@ -45,22 +45,16 @@ async function findMe(): Promise<Here | null> {
 
 export function BossCard({
   bosses,
-  spotId,
   canLocate,
   now,
-  onSpot,
   onFight,
   onPractice,
   onClose,
 }: {
   bosses: Bosses;
-  /** The place it was opened from. */
-  spotId: number | null;
   /** The phone lets the app know where it is. */
   canLocate: boolean;
   now: number;
-  /** Shows another of its places on the map. */
-  onSpot: (spot: BossSpot) => void;
   onFight: (spot: BossSpot, here: Here) => void;
   onPractice: () => void;
   onClose: () => void;
@@ -71,19 +65,17 @@ export function BossCard({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; settings?: boolean } | null>(null);
 
-  const { rules, spots, reward } = bosses;
+  const { rules, spot, reward } = bosses;
   const info = BOSSES[bosses.boss];
   const status = bossStatus(bosses, now);
-  const spot = spots.find((s) => s.id === spotId) ?? spots[0] ?? null;
-  const away = (s: BossSpot) => (here ? metersBetween(here.at, [s.lng, s.lat]) : null);
-  const closest = nearestSpot(spots, here?.at ?? null);
-  const near = !!here && !!closest && inReach(away(closest) ?? Infinity, here.accuracyM, rules);
+  const away = here && spot ? metersBetween(here.at, [spot.lng, spot.lat]) : null;
+  const near = !!here && away !== null && inReach(away, here.accuracyM, rules);
   const odds = oddsOf(bosses.attack, bosses.health, rules);
   const artifact = bosses.artifacts.find((a) => a.id === info.artifact);
   const weekly = `One fight a weekend, win or lose. You never lose units to a boss.`;
 
   async function fight() {
-    if (busy) return;
+    if (busy || !spot) return;
     tap();
     setMessage(null);
     setBusy(true);
@@ -94,15 +86,18 @@ export function BossCard({
         setMessage({ text: 'The game needs your location to know you’re there.', settings: state === 'foreground-denied' });
         return;
       }
+      if (!(await turnOnLocation())) {
+        setMessage({ text: 'Your phone’s location is off. Turn it on to fight.' });
+        return;
+      }
       setAllowed(true);
       const me = (near && here) || (await findMe());
-      const target = me && nearestSpot(spots, me.at);
-      if (!me || !target) {
+      if (!me) {
         setMessage({ text: 'Your phone can’t tell where you are yet. Try again in a moment.' });
         return;
       }
-      const m = metersBetween(me.at, [target.lng, target.lat]);
-      if (inReach(m, me.accuracyM, rules)) onFight(target, me);
+      const m = metersBetween(me.at, [spot.lng, spot.lat]);
+      if (inReach(m, me.accuracyM, rules)) onFight(spot, me);
       else setMessage({ text: `You’re ${distanceText(m)} away. Get within ${rules.radiusM} m of it.` });
     } catch {
       setMessage({ text: 'Your phone can’t tell where you are yet. Try again in a moment.' });
@@ -112,7 +107,6 @@ export function BossCard({
   }
 
   const over = status === 'won' || status === 'lost';
-  const spotAway = spot && away(spot);
   return (
     <PopupCard onClose={onClose}>
       <View style={{ width, height: width / BOSS_RATIO - 34 }}>
@@ -120,9 +114,9 @@ export function BossCard({
       </View>
       <NamePlate text={info.name} />
       {spot ? (
-        <RuledLine>{`${spotName(spot)} · ${spotAway === null ? `${distanceText(spot.distanceM)} from home` : `${distanceText(spotAway)} away`}`}</RuledLine>
+        <RuledLine>{`${spotName(spot)} · ${away === null ? `${distanceText(spot.distanceM)} from home` : `${distanceText(away)} away`}`}</RuledLine>
       ) : (
-        <RuledLine>{bosses.needsPlace ? 'Walk once, and it will find you' : 'Looking for its places…'}</RuledLine>
+        <RuledLine>{bosses.needsPlace || bosses.ready ? 'Walk once, and it will find you' : 'Looking for its place…'}</RuledLine>
       )}
       <Text style={lairStyles.blurb}>{info.fights}</Text>
 
@@ -133,7 +127,7 @@ export function BossCard({
         />
       ) : (
         <>
-          <StatusBox text={status === 'here' && here && !near && closest ? `${distanceText(away(closest) ?? 0)} to go. ${bossWhen(bosses, now)}.` : `${bossWhen(bosses, now)}.`} good={near && status === 'here'} />
+          <StatusBox text={status === 'here' && away !== null && !near ? `${distanceText(away)} to go. ${bossWhen(bosses, now)}.` : `${bossWhen(bosses, now)}.`} good={near && status === 'here'} />
 
           <SectionTitle text="THE FIGHT" />
           <Versus
@@ -158,31 +152,6 @@ export function BossCard({
             </View>
           )}
           <LootTiles loot={reward} />
-        </>
-      )}
-
-      {!over && spots.length > 1 && (
-        <>
-          <SectionTitle text="WHERE TO FIND IT" />
-          <View style={styles.places}>
-            {spots.map((s) => {
-              const m = away(s);
-              return (
-                <Pressable
-                  key={s.id}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: s.id === spot?.id }}
-                  accessibilityHint="Shows it on the map"
-                  onPress={() => onSpot(s)}
-                  style={({ pressed }) => [styles.place, s.id === spot?.id && styles.placeOn, pressed && styles.pressed]}>
-                  <Text style={styles.placeName} numberOfLines={1}>
-                    {spotName(s)}
-                  </Text>
-                  <Text style={styles.placeFar}>{distanceText(m ?? s.distanceM)}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
         </>
       )}
 
@@ -212,24 +181,8 @@ export function BossCard({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  pressed: { opacity: 0.75 },
   gone: { opacity: 0.45 },
   prize: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 10, marginHorizontal: 18 },
   prizeName: { color: UI.cream, fontFamily: FONT.title, fontSize: 17, fontWeight: '800' },
   prizeText: { color: UI.text, fontSize: 13, lineHeight: 18, marginTop: 2 },
-  places: { gap: 6, marginTop: 10, marginHorizontal: 16 },
-  place: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    minHeight: 40,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: UI.line,
-    backgroundColor: 'rgba(6,18,34,0.6)',
-  },
-  placeOn: { borderColor: UI.goldText },
-  placeName: { flex: 1, color: UI.cream, fontFamily: FONT.title, fontSize: 15, fontWeight: '700' },
-  placeFar: { color: UI.muted, fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
 });

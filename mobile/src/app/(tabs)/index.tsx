@@ -14,7 +14,6 @@ import {
   HomeLayer,
   mineIcon,
   MistFrontLayer,
-  type MistLevel,
   MysteryLayer,
   ParchmentLayer,
   PowersLayer,
@@ -68,7 +67,7 @@ import { useLegendMap, useLegendMapStart } from '@/hooks/use-legend-map';
 import { useFollowCamera } from '@/hooks/use-follow-camera';
 import { useFirstMines } from '@/hooks/use-first-mines';
 import { putOffMapReveal, startMapReveal, useMapReveal, useMapRevealStatus, usePlayerPosition } from '@/hooks/use-map-reveal';
-import { useRuler } from '@/hooks/use-ruler';
+import { useHeroLook, useRuler } from '@/hooks/use-ruler';
 import { useNews } from '@/hooks/use-news';
 import { usePowers } from '@/hooks/use-powers';
 import { aimDialog, beaconDialog, castDialog, CASTLE_AIM, castleMovedDialog, moveCastleDialog, spellDialog } from '@/lib/powerDialogs';
@@ -107,6 +106,7 @@ import {
   requestNotifications,
   startTracking,
   stopTracking,
+  turnOnLocation,
   type PermissionState,
 } from '@/lib/tracking';
 
@@ -212,8 +212,6 @@ function getFakeWorld(center: { lat: number; lng: number }) {
 }
 
 /** The Mist button steps through these: light → full → off → light. */
-const NEXT_MIST: Record<MistLevel, MistLevel> = { high: 'full', full: 'off', off: 'high' };
-const MIST_LABEL: Record<MistLevel, string> = { full: 'Mist: Full', high: 'Mist: High', off: 'Mist: Off' };
 
 type SelectedSite = { id: string; name: string | null; type: string; kind: string; subtype: string };
 
@@ -223,7 +221,6 @@ export default function MapScreen() {
   /** The map's bearing, for the hero to face the right way on a turned map. */
   const bearingRef = useRef(0);
   const getBearing = useCallback(() => bearingRef.current, []);
-  const [mist, setMist] = useState<MistLevel>('high');
   const [mapError, setMapError] = useState<string | null>(null);
   const [track, setTrack] = useState(pendingTrack);
   const [tracking, setTracking] = useState(isTrackingWanted);
@@ -295,8 +292,8 @@ export default function MapScreen() {
   const report = army?.march?.result && army.march.id !== reportSeen ? army.march : null;
   const out = army?.march && army.march.status !== 'home' ? army.march : null;
   const outPhase = out ? marchPhase(out, armyState.now) : null;
-  /** The weekend boss's card, opened from one of its places (null while it has none yet). */
-  const [bossOpen, setBossOpen] = useState<{ spot: number | null } | null>(null);
+  /** The weekend boss's card is open. */
+  const [bossOpen, setBossOpen] = useState(false);
   /** The weekend whose boss was announced: once each. */
   const [bossTold, setBossTold] = useState(() => getKv('boss.told'));
   // Reclaiming land: the Reclaim button turns the next tap into a spot to reclaim around.
@@ -476,16 +473,15 @@ export default function MapScreen() {
     setSelectedFriend(null);
     setCastleOpen(false);
     setScouting(false);
-    setBossOpen(null);
+    setBossOpen(false);
   }
 
-  /** The boss's card, over the place it's about: the one tapped, or the one near the castle. */
-  function openBoss(id?: number) {
-    const spot = bosses?.spots.find((s) => s.id === id) ?? bosses?.spots[0];
+  /** The boss's card, over its place on the map. */
+  function openBoss() {
     clearSelection();
     setBarOpen(false);
-    setBossOpen({ spot: spot?.id ?? null });
-    if (spot) cam.flyTo([spot.lng, spot.lat]);
+    setBossOpen(true);
+    if (bosses?.spot) cam.flyTo([bosses.spot.lng, bosses.spot.lat]);
   }
 
   function bossSeen() {
@@ -554,6 +550,11 @@ export default function MapScreen() {
     setPrompt(null);
     setStarting(true);
     try {
+      // Off for the whole phone, and the player would rather leave it off: no walk, and no nagging.
+      if (!(await turnOnLocation())) {
+        setStarting(false);
+        return;
+      }
       await requestNotifications();
       await startTracking();
       setTracking(true);
@@ -630,6 +631,7 @@ export default function MapScreen() {
   // The map reveal, once for a new player (docs/map-reveal.md): streets, then the painted land,
   // then the Mist closing in, then "?" marks over their first mines (hooks/use-first-mines.ts).
   const { ruler } = useRuler();
+  const look = useHeroLook();
   const onMap = usePathname() === '/';
   const picked = useStartPlace();
   const gps = usePlayerPosition(canShowLocation && !debug.fakeTerritory);
@@ -642,7 +644,7 @@ export default function MapScreen() {
   const minute = useMinute();
   const bossData = useMemo(() => bossJson(bosses, minute), [bosses, minute]);
   const boss = bosses && bossStatus(bosses, minute);
-  const bossSpot = bosses?.spots[0];
+  const bossSpot = bosses?.spot;
   const bossRow = bosses && {
     name: BOSSES[bosses.boss].name,
     line:
@@ -786,10 +788,10 @@ export default function MapScreen() {
         <FogLayer
           data={intro.curtain ? intro.curtain.mist : intro.noMist || picking ? EMPTY_JSON : prepared.fogJson}
           bands={intro.mode === 'off' && !picking ? prepared.bandsJson : EMPTY_JSON}
-          level={mist}
+          level={debug.mist}
         />
-        <MistFrontLayer data={intro.curtain?.front ?? EMPTY_JSON} level={mist} />
-        <RevealLayer data={revealJson} level={mist} />
+        <MistFrontLayer data={intro.curtain?.front ?? EMPTY_JSON} level={debug.mist} />
+        <RevealLayer data={revealJson} level={debug.mist} />
         <TerritoryLayer data={prepared.claimedJson} />
         <FriendsLayer
           land={intro.mode === 'off' ? friendsLand : EMPTY_JSON}
@@ -813,11 +815,11 @@ export default function MapScreen() {
         <PowersLayer data={zonesData} />
         <ReclaimLayer data={reclaimData} />
         <CampsLayer data={campsData} army={marchData} onPress={onCampPress} />
-        <BossLayer data={intro.mode === 'off' && !picking ? bossData : EMPTY_JSON} onPress={(f) => openBoss(Number(f.properties?.id))} />
+        <BossLayer data={intro.mode === 'off' && !picking ? bossData : EMPTY_JSON} onPress={openBoss} />
         <TrackLayer data={trackJson} />
         {canShowLocation && debug.gpsDot && <NativeUserLocation />}
         {canShowLocation && (
-          <HeroMapMarker getBearing={getBearing} height={debug.heroSize} compassWidth={debug.compassSize} />
+          <HeroMapMarker getBearing={getBearing} look={look} height={debug.heroSize} compassWidth={debug.compassSize} />
         )}
       </Map>
 
@@ -829,8 +831,6 @@ export default function MapScreen() {
             <MapStats
               todayKm={economy.economy ? economy.economy.today.usualKm + economy.economy.today.newGroundKm : null}
               landM2={debug.fakeTerritory && !fake ? null : shown ? shown.areaM2 : 0}
-              mistLabel={MIST_LABEL[mist]}
-              onMist={() => setMist((m) => NEXT_MIST[m])}
             />
             {fakeOn && (
               <Chip text={`FAKE land · ${shown?.totalCells ?? 0} cells`} style={styles.debugChip} />
@@ -986,9 +986,7 @@ export default function MapScreen() {
             {bossOpen && bosses && (
               <BossWindows
                 bosses={bosses}
-                spotId={bossOpen.spot}
                 canLocate={canShowLocation}
-                onSpot={(spot) => openBoss(spot.id)}
                 onEconomy={economy.set}
                 onFought={() => {
                   bossSeen();
@@ -1000,7 +998,7 @@ export default function MapScreen() {
             {showBoss && bosses && (
               <BossHere
                 bosses={bosses}
-                onShow={() => openBoss()}
+                onShow={openBoss}
                 onClose={bossSeen}
               />
             )}
@@ -1044,7 +1042,7 @@ export default function MapScreen() {
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel="Recenter on my location"
-                      onPress={cam.recenter}
+                      onPress={() => void turnOnLocation().then((on) => on && cam.recenter())}
                       hitSlop={6}
                       style={({ pressed }) => [styles.recenter, pressed && styles.recenterPressed]}>
                       <View style={styles.recenterRing} />
@@ -1114,7 +1112,7 @@ export default function MapScreen() {
               }}
               camps={army?.camps ?? []}
               boss={bossRow}
-              onBoss={() => openBoss()}
+              onBoss={openBoss}
               onCamp={(id) => {
                 setBarOpen(false);
                 clearSelection();

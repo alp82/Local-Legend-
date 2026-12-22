@@ -1,7 +1,7 @@
 // Contract between the app and the weekend bosses (docs/bosses.md): this weekend's boss, where it
 // stands around the player, the one fight, and the artifacts it leaves.
-// Server side: supabase/migrations/*_weekend_bosses.sql (get_bosses, fight_boss, merge_artifact),
-// and the sites Edge Function ({ bosses: true }), which loads the map around the castle first.
+// Server side: supabase/migrations/*_weekend_bosses.sql and *_one_boss_place.sql (get_bosses,
+// fight_boss, merge_artifact), and the sites Edge Function ({ bosses: true }), which loads the map around the castle first.
 
 import type { MonsterId } from './army';
 import type { Economy } from './economyApi';
@@ -16,8 +16,6 @@ export type Grade = 'miss' | 'good' | 'perfect';
 
 export type BossSpot = {
   id: number;
-  /** 1 is the place near the castle; the others are landmarks farther out. */
-  slot: number;
   /** What the place is: a landmark's subtype, park, square, path, street, or land (the player's own street). */
   kind: string;
   name: string | null;
@@ -46,7 +44,7 @@ export type BossResult = {
   boss: BossId;
   spot: number;
   won: boolean;
-  /** Won with perfect strikes only: two pieces instead of one. */
+  /** Won with perfect strikes only: half again as much loot. */
   flawless: boolean;
   attack: number;
   health: number;
@@ -80,11 +78,12 @@ export type Bosses = {
   weakTo: UnitId;
   /** What a win pays, besides a piece of the artifact. */
   reward: BossReward;
-  /** False while the map around the castle is still loading: ask again for the other places. */
+  /** False while the map around the castle is still loading: ask again for its place. */
   ready: boolean;
   /** No castle yet, and no place given to look around. */
   needsPlace: boolean;
-  spots: BossSpot[];
+  /** Where it stands, once that's picked. */
+  spot: BossSpot | null;
   /** This weekend's fight, once it's been fought. */
   fight: BossResult | null;
   /** The boss of the weekend after, and the unit it's weak to. */
@@ -104,7 +103,7 @@ export type FightResult = { economy: Economy; bosses: Bosses } & (
 
 type LngLat = [lng: number, lat: number];
 
-/** The weekend's boss. `at` is where to look for its places without a castle. */
+/** The weekend's boss. `at` is where to look for its place without a castle. */
 export async function fetchBosses(at?: LngLat | null): Promise<Bosses> {
   await ensureSession();
   const { data, error } = await client().rpc('get_bosses', { p_lng: at?.[0], p_lat: at?.[1] });
@@ -113,7 +112,7 @@ export async function fetchBosses(at?: LngLat | null): Promise<Bosses> {
 }
 
 /** The same, loading a few more areas of the map around the castle first; again while `ready` is false. */
-export async function findBossPlaces(at?: LngLat | null): Promise<Bosses> {
+export async function findBossPlace(at?: LngLat | null): Promise<Bosses> {
   await ensureSession();
   const { data, error } = await client().functions.invoke<Bosses>('sites', { body: { bosses: true, at: at ?? undefined } });
   if (error) {

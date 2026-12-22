@@ -1,14 +1,14 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
-import { type Artifact, type Bosses, fetchBosses, findBossPlaces } from '@/lib/bossApi';
+import { type Artifact, type Bosses, fetchBosses, findBossPlace } from '@/lib/bossApi';
 import { errorText } from '@/lib/errors';
 import { supabaseConfigError } from '@/lib/supabase';
 
 // One copy of the weekend's boss for the whole app: the map, the activity bar and the Ruler's
 // artifacts all read it.
 //
-// The boss itself comes at once. Its places need the map around the castle, which loads a few areas
+// The boss itself comes at once. Its place needs the map around the castle, which loads a few areas
 // at a time the first time anyone plays there, so while it's not ready the app keeps asking.
 
 type BossStore = { bosses: Bosses | null; error: string | null };
@@ -16,7 +16,7 @@ type BossStore = { bosses: Bosses | null; error: string | null };
 let store: BossStore = { bosses: null, error: null };
 let loading: Promise<void> | null = null;
 let loadedAt = 0;
-/** Where to look for places without a castle: where the player is, or the place they picked. */
+/** Where to look for its place without a castle: where the player is, or the place they picked. */
 let place: [number, number] | null = null;
 const listeners = new Set<() => void>();
 
@@ -41,7 +41,7 @@ async function load() {
     publish({ bosses, error: null });
     for (let i = 0; i < LOADING_TRIES && !bosses.ready && !bosses.needsPlace; i++) {
       if (i > 0) await new Promise((resolve) => setTimeout(resolve, LOADING_RETRY_MS));
-      bosses = await findBossPlaces(place);
+      bosses = await findBossPlace(place);
       publish({ bosses, error: null });
     }
     loadedAt = Date.now();
