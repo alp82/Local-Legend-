@@ -1,19 +1,19 @@
 // The Friends screen (docs/friends.md), opened from the map's button, the Ruler screen, or an invite
 // link: invite someone by sending them a picture of your kingdom with a link and a code, enter a friend's code, and the friends so
-// far, each with their kingdom's figures and the way to it on the map. At the foot, what friends see
-// and the switches for it: hide the kingdom, or make a new code. The questions are dialog cards
+// far, each with their kingdom's figures and the way to it on the map. At the foot, what friends see,
+// the way to the Settings to hide the kingdom, and a new code. The questions are dialog cards
 // (lib/friends.ts has the words).
 
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useEffectEvent, useState } from 'react';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { type Dialog, DialogCard } from '@/components/dialog-card';
 import { HERO_ART } from '@/components/hero-art';
 import { FONT, RADIUS, UI } from '@/components/theme';
 import { BackButton, Button, Card, ErrorNote, SectionLabel, TEXT, Title } from '@/components/ui';
-import { becomeFriends, endFriendship, loadFriends, shareKingdom, useFriends } from '@/hooks/use-friends';
+import { becomeFriends, endFriendship, loadFriends, useFriends } from '@/hooks/use-friends';
 import { type CardPicture, redrawAfter, useKingdomCard } from '@/hooks/use-kingdom-card';
 import { askMap } from '@/hooks/use-map-ask';
 import { errorText } from '@/lib/errors';
@@ -213,17 +213,9 @@ export default function FriendsScreen() {
           <SectionLabel>What friends see</SectionLabel>
           <Text style={TEXT.body}>{`Friends see ${WHAT_FRIENDS_SEE}.`}</Text>
           <Text style={TEXT.muted}>The outline can show which part of town you walk in, so only add people you know.</Text>
-          <View style={styles.row}>
-            <Text style={[TEXT.body, styles.flex]}>Show my kingdom to friends</Text>
-            <Switch
-              accessibilityLabel="Show my kingdom to friends"
-              value={friends?.shareKingdom ?? true}
-              disabled={!friends}
-              onValueChange={(on) => void redrawAfter(shareKingdom(on))}
-              trackColor={{ true: UI.gold, false: UI.raised }}
-              thumbColor={UI.cream}
-            />
-          </View>
+          <Pressable accessibilityRole="button" onPress={() => router.push('/settings')} hitSlop={8} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
+            <Text style={styles.linkText}>{friends?.shareKingdom === false ? 'Your kingdom is hidden. Show it in Settings' : 'Hide my kingdom in Settings'}</Text>
+          </Pressable>
           <Pressable accessibilityRole="button" onPress={askNewCode} hitSlop={8} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
             <Text style={styles.linkText}>Make a new code</Text>
           </Pressable>

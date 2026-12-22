@@ -17,6 +17,7 @@ import { timeOf } from '@/lib/format';
 
 import { BuildingCard } from './building-card';
 import { RESOURCES } from './game-hud';
+import { type NewLook, NewLookCard } from './new-look-card';
 
 /** Each mine's three paintings; see mineLook. */
 const MINE_ART = {
@@ -92,6 +93,8 @@ export function MineCard({
   const [info, setInfo] = useState<MineInfo | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  /** An upgrade that changed the mine's painting. */
+  const [grown, setGrown] = useState<NewLook | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -122,6 +125,9 @@ export function MineCard({
       if (r.ok) celebrate('build');
       setInfo(r.mineState);
       if (r.ok) onLevel(r.level);
+      if (r.ok && mineLook(mine, r.level) !== mineLook(mine, r.level - 1)) {
+        setGrown({ name: card.name, level: r.level, before: mineArt(mine, r.level - 1), after: mineArt(mine, r.level) });
+      }
       onEconomy(r.economy);
       setMessage(upgradeOutcome(r, card.name));
     } catch (e) {
@@ -133,23 +139,26 @@ export function MineCard({
 
   const to = card.upgradeTo;
   return (
-    <BuildingCard
-      onClose={onClose}
-      title={card.name}
-      levelLine={loading ? 'Yours' : card.levelLine}
-      description={(siteName ? `${siteName}. ` : '') + MINE_BLURBS[mine]}
-      art={mineArt(mine, info?.level ?? level)}
-      cost={card.cost}
-      balances={balances}
-      xp={card.xp}
-      yields={{ icon, text: card.yieldsLine }}
-      action={{
-        label: loading ? 'Loading…' : card.actionLabel,
-        onPress: () => to !== null && upgrade(to),
-        disabled: busy || loading || to === null,
-      }}
-      message={message}
-      hint={[card.captureLine, card.hint].filter(Boolean).join(' ') || null}
-    />
+    <>
+      <BuildingCard
+        onClose={onClose}
+        title={card.name}
+        levelLine={loading ? 'Yours' : card.levelLine}
+        description={(siteName ? `${siteName}. ` : '') + MINE_BLURBS[mine]}
+        art={mineArt(mine, info?.level ?? level)}
+        cost={card.cost}
+        balances={balances}
+        xp={card.xp}
+        yields={{ icon, text: card.yieldsLine }}
+        action={{
+          label: loading ? 'Loading…' : card.actionLabel,
+          onPress: () => to !== null && upgrade(to),
+          disabled: busy || loading || to === null,
+        }}
+        message={message}
+        hint={[card.captureLine, card.hint].filter(Boolean).join(' ') || null}
+      />
+      {grown && <NewLookCard look={grown} onClose={() => setGrown(null)} />}
+    </>
   );
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { CAMP_BLURBS, LAIR_SCENARIOS } from '../army';
+import { ARTIFACTS, BOSSES, ODDS } from '../bosses';
 import { buildingUnlock } from '../buildingUnlocks';
 import { CHEST_NAMES } from '../detours';
 import { HEROES } from '../heroes';
@@ -33,6 +34,9 @@ const TEXTS = strings([
   MAP_POWER_TEXT,
   TUTORIAL_STEPS.map((s) => [s.title, s.hint, s.done]),
   Object.values(UNIT_INFO).map((u) => u.about),
+  Object.values(BOSSES).map((b) => [b.name, b.fights]),
+  ODDS,
+  Object.values(ARTIFACTS).map((a) => [a.name, a.gives(20)]),
 ]);
 
 describe('the words of the app (docs/words.md)', () => {

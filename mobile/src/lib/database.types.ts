@@ -1060,6 +1060,12 @@ export type Database = {
         Args: { p_lat?: number; p_lng?: number; p_offer?: number; p_request_id: string; p_spell: string };
         Returns: Json;
       };
+      claim_boss_areas: { Args: { p_lat?: number; p_lng?: number; p_user: string }; Returns: { area: number; source: Json }[] };
+      fight_boss: {
+        Args: { p_accuracy: number; p_lat: number; p_lng: number; p_request_id: string; p_spot: number; p_strikes: string[] };
+        Returns: Json;
+      };
+      get_bosses: { Args: { p_lat?: number; p_lng?: number }; Returns: Json };
       get_deeds: { Args: Record<PropertyKey, never>; Returns: Json };
       get_economy: { Args: { p_time_zone?: string }; Returns: Json };
       get_powers: { Args: Record<PropertyKey, never>; Returns: Json };
@@ -1096,6 +1102,7 @@ export type Database = {
           z: number;
         }[];
       };
+      merge_artifact: { Args: { p_artifact: string; p_stars: number }; Returns: Json };
       move_castle: { Args: { p_lat: number; p_lng: number }; Returns: Json };
       place_beacon: { Args: { p_lat: number; p_lng: number; p_request_id: string }; Returns: Json };
       record_app_open: { Args: { p_open_id: string; p_time_zone?: string }; Returns: Json };

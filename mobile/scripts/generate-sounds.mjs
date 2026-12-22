@@ -97,6 +97,50 @@ const SOUNDS = {
     for (let i = 0; i < 8; i++) s.bell(0.42 + i * 0.08, NOTE(['C7', 'E7', 'G7', 'D7'][Math.floor(rnd() * 4)]), 0.09, 0.4);
     return s.buf;
   },
+  // A weekend boss steps up: war drums, and a low growl of horns a half step apart.
+  'boss-roar': () => {
+    const s = sound(1.9);
+    for (const [t, a] of [[0, 0.5], [0.22, 0.4], [0.44, 0.75]]) s.drum(t, 52, a, 0.3);
+    s.brass(0.44, NOTE('C2'), 1, 0.5, 0.9);
+    s.brass(0.44, NOTE('C#2'), 1, 0.4, 0.9);
+    s.brass(0.5, NOTE('G2'), 0.85, 0.22, 0.6);
+    s.hit(0.44, 0.5, 0.18, 400, 7);
+    return s.buf;
+  },
+  // A strike that lands: a blade on armor over a thump.
+  strike: () => {
+    const s = sound(0.5);
+    s.hit(0, 0.05, 0.6, 2600, 4);
+    s.drum(0, 110, 0.6, 0.1);
+    s.bell(0.005, 1450, 0.12, 0.18);
+    return s.buf;
+  },
+  // A perfect strike: the same, harder, with a bright ring.
+  'strike-perfect': () => {
+    const s = sound(1);
+    s.hit(0, 0.06, 0.7, 4200, 5);
+    s.drum(0, 85, 0.8, 0.16);
+    for (const [n, a] of [['E6', 0.3], ['B6', 0.24], ['E7', 0.16]]) s.bell(0.01, NOTE(n), a, 0.7);
+    return s.buf;
+  },
+  // A strike that misses: air, and the boss hitting back.
+  'strike-miss': () => {
+    const s = sound(0.7);
+    s.hit(0, 0.12, 0.3, 900, 6);
+    s.drum(0.12, 60, 0.7, 0.18);
+    s.hit(0.12, 0.05, 0.3, 500, 8);
+    return s.buf;
+  },
+  // Three pieces of an artifact becoming one: three notes drawing in, then a wide chord.
+  merge: () => {
+    const s = sound(2.6);
+    ['E5', 'A5', 'C#6'].forEach((n, i) => s.bell(i * 0.24, NOTE(n), 0.3, 0.9));
+    for (let i = 0; i < 10; i++) s.pluck(0.72 + i * 0.02, NOTE(['A5', 'B5', 'C#6', 'E6', 'A6'][i % 5]), 0.14, 0.5, i + 40);
+    s.drum(0.95, 60, 0.7, 0.45);
+    for (const [n, a] of [['A3', 0.24], ['E4', 0.24], ['A4', 0.26], ['C#5', 0.26]]) s.brass(0.95, NOTE(n), 1.2, a, 1);
+    for (const n of ['A6', 'C#7', 'E7']) s.bell(0.97, NOTE(n), 0.15, 1.4);
+    return s.buf;
+  },
 };
 
 for (const [name, make] of Object.entries(SOUNDS)) writeWav(name, reverb(make()));

@@ -23,7 +23,7 @@ They're swiped or tapped through, with Skip on the first two. The last
 button, "Choose your hero", opens the hero picker. They show once per
 install (the phone's `welcome_seen` key). A player who already has a Ruler
 never sees them at launch, but anyone can read them again from the Ruler
-screen, under **How to play**.
+screen, in **Settings** (the gear), under **How to play**.
 
 The pages are kept short on purpose: everything else is taught by doing.
 

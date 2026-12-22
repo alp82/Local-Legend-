@@ -1,0 +1,265 @@
+// The Settings screen, opened by the gear on the Ruler screen: everything that can be switched on
+// or off, and where to turn for help. Sound and vibration (docs/sound.md), location for walks,
+// whether friends see the kingdom (docs/friends.md), how to play, privacy and contact, and the
+// app's version with its update button. The testing tools are at the foot (app/debug.tsx).
+
+import Constants from 'expo-constants';
+import { router } from 'expo-router';
+import { type ReactNode, useEffect, useEffectEvent, useState } from 'react';
+import { AppState, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { UI } from '@/components/theme';
+import { BackButton, Card, ErrorNote, SectionLabel, TEXT, Title } from '@/components/ui';
+import { Welcome } from '@/components/welcome';
+import { AppWindow } from '@/components/window';
+import { shareKingdom, useFriends } from '@/hooks/use-friends';
+import { redrawAfter } from '@/hooks/use-kingdom-card';
+import { useRuler } from '@/hooks/use-ruler';
+import { updateApp } from '@/lib/appUpdate';
+import { errorText } from '@/lib/errors';
+import { hapticsOn, musicOn, playSound, setHapticsOn, setMusicOn, setSoundOn, soundOn, tap } from '@/lib/feedback';
+import { WHAT_FRIENDS_SEE } from '@/lib/friends';
+import { ensureSession } from '@/lib/playerState';
+import { openSettings, permissionState, type PermissionState, requestBackground, requestForeground } from '@/lib/tracking';
+
+const PRIVACY_URL = 'https://github.com/alp82/Local-Legend-/blob/main/docs/privacy.md';
+const CONTACT = 'alportac@gmail.com';
+
+export default function SettingsScreen() {
+  const insets = useSafeAreaInsets();
+  const [howTo, setHowTo] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [update, setUpdate] = useState<string | null>(null);
+  const [updating, setUpdating] = useState(false);
+  const { ruler } = useRuler();
+
+  async function checkForUpdate() {
+    setUpdating(true);
+    await updateApp(setUpdate);
+    setUpdating(false);
+  }
+
+  /** Opens an email that says who is writing, so their account can be found. */
+  async function writeUs() {
+    try {
+      const account = (await ensureSession()).id;
+      const body = `\n\n\nPlayer: ${ruler?.name ?? '-'}\nAccount: ${account}`;
+      await Linking.openURL(`mailto:${CONTACT}?subject=${encodeURIComponent('Sneakers & Swords')}&body=${encodeURIComponent(body)}`);
+    } catch {
+      setProblem(`Write to ${CONTACT}.`);
+    }
+  }
+
+  return (
+    <View style={styles.screen}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 60, paddingBottom: insets.bottom + 24 }]}>
+        <Title size={26} style={styles.center}>
+          Settings
+        </Title>
+        {problem && <ErrorNote>{problem}</ErrorNote>}
+
+        <SoundCard />
+        <LocationCard onProblem={setProblem} />
+        <PrivacyCard />
+
+        <Section title="Help">
+          <LinkRow label="How to play" onPress={() => setHowTo(true)} />
+          <LinkRow label="Write to us" note="Questions, or to delete your account" onPress={() => void writeUs()} />
+          <LinkRow label="Privacy policy" onPress={() => Linking.openURL(PRIVACY_URL).catch(() => setProblem('That page didn’t open. Try again later.'))} last />
+        </Section>
+
+        <Section title="App">
+          <LinkRow label="Check for an update" note={update ?? `Version ${Constants.expoConfig?.version ?? '–'}`} disabled={updating} onPress={() => void checkForUpdate()} />
+          <LinkRow label="Testing tools" onPress={() => router.push('/debug')} last />
+        </Section>
+      </ScrollView>
+
+      <BackButton onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+      {howTo && (
+        <AppWindow animation="slide" onClose={() => setHowTo(false)}>
+          <Welcome last="Got it" onDone={() => setHowTo(false)} onClose={() => setHowTo(false)} />
+        </AppWindow>
+      )}
+    </View>
+  );
+}
+
+/** Sounds, music and vibration, each on or off (lib/feedback.ts). */
+function SoundCard() {
+  const [sound, setSound] = useState(soundOn);
+  const [music, setMusic] = useState(musicOn);
+  const [haptics, setHaptics] = useState(hapticsOn);
+  return (
+    <Section title="Sound">
+      <SwitchRow
+        label="Sounds"
+        value={sound}
+        onChange={(on) => {
+          setSoundOn(on);
+          setSound(on);
+          if (on) playSound('chestGold');
+        }}
+      />
+      <SwitchRow
+        label="Music"
+        note="Plays along with your own music or podcast"
+        value={music}
+        onChange={(on) => {
+          setMusicOn(on);
+          setMusic(on);
+        }}
+      />
+      <SwitchRow
+        label="Vibration"
+        value={haptics}
+        onChange={(on) => {
+          setHapticsOn(on);
+          setHaptics(on);
+          if (on) tap();
+        }}
+        last
+      />
+    </Section>
+  );
+}
+
+const LOCATION_NOTES: Record<PermissionState, string> = {
+  granted: 'On, also while your phone is locked',
+  'background-ask': 'On only while the app is open, so walks can’t be recorded yet',
+  'background-denied': 'On only while the app is open, so walks can’t be recorded yet',
+  'foreground-ask': 'Off. You need it to record walks and fight bosses.',
+  'foreground-denied': 'Off. You need it to record walks and fight bosses.',
+};
+
+/** Whether the phone shares its location, and the way to change that. */
+function LocationCard({ onProblem }: { onProblem: (text: string) => void }) {
+  const [state, setState] = useState<PermissionState | null>(null);
+
+  const read = useEffectEvent(() => {
+    permissionState().then(setState, () => {});
+  });
+  useEffect(() => {
+    read();
+    // Back from the phone's own settings.
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && read());
+    return () => sub.remove();
+  }, []);
+
+  async function change() {
+    try {
+      if (state === 'foreground-ask') setState(await requestForeground());
+      else if (state === 'background-ask') setState(await requestBackground());
+      else await openSettings();
+    } catch (e) {
+      onProblem(errorText(e));
+    }
+  }
+
+  return (
+    <Section title="Location">
+      <LinkRow
+        label={state === 'foreground-ask' || state === 'background-ask' ? 'Turn on for walks' : 'Open phone settings'}
+        note={state ? LOCATION_NOTES[state] : '…'}
+        onPress={() => void change()}
+        last
+      />
+    </Section>
+  );
+}
+
+/** Whether friends see the kingdom. */
+function PrivacyCard() {
+  const { friends, error } = useFriends();
+  return (
+    <Section title="Friends">
+      <SwitchRow
+        label="Show my kingdom to friends"
+        note={`They see ${WHAT_FRIENDS_SEE}.`}
+        value={friends?.shareKingdom ?? true}
+        disabled={!friends}
+        onChange={(on) => void redrawAfter(shareKingdom(on))}
+        last
+      />
+      {error && <ErrorNote>{error}</ErrorNote>}
+    </Section>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <SectionLabel style={styles.label}>{title}</SectionLabel>
+      <Card style={styles.card}>{children}</Card>
+    </View>
+  );
+}
+
+function SwitchRow({
+  label,
+  note,
+  value,
+  onChange,
+  disabled,
+  last,
+}: {
+  label: string;
+  note?: string;
+  value: boolean;
+  onChange: (on: boolean) => void;
+  disabled?: boolean;
+  last?: boolean;
+}) {
+  return (
+    <View style={[styles.row, !last && styles.divided]}>
+      <View style={styles.flex}>
+        <Text style={styles.rowLabel}>{label}</Text>
+        {note && <Text style={TEXT.muted}>{note}</Text>}
+      </View>
+      <Switch
+        accessibilityLabel={label}
+        value={value}
+        disabled={disabled}
+        onValueChange={onChange}
+        trackColor={{ true: UI.gold, false: UI.raised }}
+        thumbColor={UI.cream}
+      />
+    </View>
+  );
+}
+
+function LinkRow({ label, note, onPress, disabled, last }: { label: string; note?: string; onPress: () => void; disabled?: boolean; last?: boolean }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={note ? `${label}. ${note}` : label}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, !last && styles.divided, (pressed || disabled) && styles.pressed]}>
+      <View style={styles.flex}>
+        <Text style={styles.rowLabel}>{label}</Text>
+        {note && (
+          <Text style={TEXT.muted} accessibilityLiveRegion="polite">
+            {note}
+          </Text>
+        )}
+      </View>
+      <Text style={styles.chevron}>›</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: UI.night },
+  content: { paddingHorizontal: 12, gap: 16 },
+  center: { textAlign: 'center' },
+  flex: { flex: 1, gap: 2 },
+  pressed: { opacity: 0.6 },
+  section: { gap: 6 },
+  label: { marginLeft: 6 },
+  card: { paddingVertical: 2 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 54, paddingVertical: 9 },
+  divided: { borderBottomWidth: 1, borderBottomColor: UI.lineSoft },
+  rowLabel: { color: UI.cream, fontSize: 16, fontWeight: '600' },
+  chevron: { color: UI.gold, fontSize: 24, fontWeight: '700', lineHeight: 26 },
+});

@@ -4,8 +4,8 @@
 //   left to find) on the left and the round shoe button on the right, under the map's buttons, so
 //   the map shows as much as it can; the shoe starts and stops tracking in one tap, and pulses
 //   while it tracks. Tap the tab or swipe it up for the full panel: a title and a line about
-//   walking with the shoe beside them, today's walk, the week's next goal, today's detours, the
-//   lairs in the Mist, and Debug. What the kingdom can do on the map is on the castle
+//   walking with the shoe beside them, today's walk, the week's next goal, the weekend's boss, today's detours and the
+//   lairs in the Mist. What the kingdom can do on the map is on the castle
 //   (castle-card.tsx). It is as tall as what's in it, up to the room the screen gives it, and the list scrolls past that. During the first steps
 //   (docs/tutorial.md), a gold ring and a tag point at the shoe until the first walk.
 // Shows what the server returns; the app never computes a reward.
@@ -95,8 +95,6 @@ export function MapStats({
   );
 }
 
-export type WalkAction = { key: string; label: string; onPress: () => void };
-
 type Props = {
   tracking: boolean;
   onToggleTracking: () => void;
@@ -108,7 +106,9 @@ type Props = {
   onOffer: (offer: DetourOffer) => void;
   camps: Camp[];
   onCamp: (id: number) => void;
-  actions: WalkAction[];
+  /** The weekend's boss: its name, when and where, and a word or two on the right. */
+  boss?: { name: string; line: string; tag: string; tone: 'here' | 'won' | 'calm' } | null;
+  onBoss?: () => void;
   /** The first steps point at the shoe. */
   pointShoe?: boolean;
 };
@@ -116,7 +116,7 @@ type Props = {
 /** Below this drag, in dp, a swipe on the bar is a tap. */
 const SWIPE = 16;
 
-export function WalkBar({ tracking, onToggleTracking, open, onOpen, today, week, offers, onOffer, camps, onCamp, actions, pointShoe }: Props) {
+export function WalkBar({ tracking, onToggleTracking, open, onOpen, today, week, offers, onOffer, camps, onCamp, boss, onBoss, pointShoe }: Props) {
   const setOpen = (next: boolean) => {
     if (next === open) return;
     LayoutAnimation.configureNext(LayoutAnimation.create(220, 'easeInEaseOut', 'opacity'));
@@ -244,6 +244,24 @@ export function WalkBar({ tracking, onToggleTracking, open, onOpen, today, week,
           </View>
         )}
 
+        {boss && (
+          <View style={styles.section}>
+            <SectionLabel>Weekend boss</SectionLabel>
+            <Pressable accessibilityRole="button" accessibilityHint="Shows it on the map" onPress={onBoss} style={({ pressed }) => [styles.row, boss.tone === 'here' && styles.bossRow, pressed && styles.pressed]}>
+              <View style={[styles.dot, styles.lairDot, boss.tone !== 'here' && styles.faded]} />
+              <View style={styles.flex}>
+                <Text style={styles.rowTitle} numberOfLines={1}>
+                  {boss.name}
+                </Text>
+                <Text style={styles.rowLine} numberOfLines={1}>
+                  {boss.line}
+                </Text>
+              </View>
+              <Text style={[styles.tag, boss.tone === 'here' && styles.tagLair, boss.tone === 'won' && styles.tagDone]}>{boss.tag}</Text>
+            </Pressable>
+          </View>
+        )}
+
         {offers.length > 0 && (
           <View style={styles.section}>
             <SectionLabel>{`Detours today · ${collected} of ${offers.length}`}</SectionLabel>
@@ -289,20 +307,6 @@ export function WalkBar({ tracking, onToggleTracking, open, onOpen, today, week,
                   </Text>
                 </View>
                 <Text style={[styles.tag, styles.tagLair]}>{defenseText(lairPossibilities(c))}</Text>
-              </Pressable>
-            ))}
-          </View>
-        )}
-
-        {actions.length > 0 && (
-          <View style={styles.actions}>
-            {actions.map((a) => (
-              <Pressable
-                key={a.key}
-                accessibilityRole="button"
-                onPress={a.onPress}
-                style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
-                <Text style={styles.actionText}>{a.label}</Text>
               </Pressable>
             ))}
           </View>
@@ -499,12 +503,10 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: UI.raised, borderRadius: RADIUS.box, paddingVertical: 8, paddingHorizontal: 10 },
   dot: { width: 12, height: 12, borderRadius: 6, borderWidth: 1, borderColor: 'rgba(0,0,0,0.35)' },
   lairDot: { backgroundColor: UI.ember },
+  bossRow: { borderWidth: 1.5, borderColor: UI.ember },
   rowTitle: { color: UI.cream, fontFamily: FONT.title, fontSize: 16, fontWeight: '700' },
   rowLine: { color: UI.muted, fontSize: 12, marginTop: 1 },
   tag: { color: UI.cream, fontSize: 13, fontWeight: '700', backgroundColor: UI.well, borderRadius: RADIUS.pill, overflow: 'hidden', paddingHorizontal: 9, paddingVertical: 3 },
   tagDone: { color: UI.good },
   tagLair: { color: UI.bad },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  action: { borderRadius: RADIUS.button, borderWidth: 1, borderColor: UI.line, backgroundColor: UI.raised, paddingHorizontal: 14, paddingVertical: 9 },
-  actionText: { color: UI.cream, fontSize: 14, fontWeight: '700' },
 });

@@ -137,6 +137,14 @@ export function artTier(level: number, maxLevel: number): 1 | 2 | 3 {
   return level > (maxLevel + 1) / 2 ? 3 : 2;
 }
 
+/** The first level above `level` that changes its painting, or null once it shows the last one. */
+export function nextLook(level: number, maxLevel: number): number | null {
+  for (let l = Math.max(level, 1) + 1; l <= maxLevel; l++) {
+    if (artTier(l, maxLevel) !== artTier(level, maxLevel)) return l;
+  }
+  return null;
+}
+
 /** "120 gold, 5 wood" for the non-zero amounts. */
 export function formatResources(amounts: Partial<Resources>): string {
   const parts = RESOURCE_IDS.filter((id) => (amounts[id] ?? 0) > 0).map(

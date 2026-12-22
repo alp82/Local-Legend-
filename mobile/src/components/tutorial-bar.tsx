@@ -157,7 +157,7 @@ export function TutorialBar() {
             tone: 'calm',
             icon: ICONS[step.icon],
             title: 'Skip the first steps?',
-            body: 'You can find “How to play” on your Ruler’s screen.',
+            body: 'You can find “How to play” in Settings, on your Ruler’s screen.',
             close: 'Keep going',
             confirm: {
               label: 'Skip',

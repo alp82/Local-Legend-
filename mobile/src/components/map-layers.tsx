@@ -1081,3 +1081,73 @@ export const TrackLayer = memo(function TrackLayer({ data }: { data: string }) {
     </GeoJSONSource>
   );
 });
+
+/** The weekend bosses' faces in their spiked rings (scripts/cut-boss-art.mjs). */
+const BOSS_ICONS = {
+  'boss-brute': require('@/assets/map/boss-brute.png'),
+  'boss-goblin': require('@/assets/map/boss-goblin.png'),
+  'boss-shaman': require('@/assets/map/boss-shaman.png'),
+  'boss-elder': require('@/assets/map/boss-elder.png'),
+};
+const BOSS_SIZE = ['interpolate', ['linear'], ['zoom'], 11, 0.6, 14, 0.9, 17, 1.15] as never;
+
+/**
+ * The places the weekend's boss stands at (docs/bosses.md): faint with "Saturday" under it until it
+ * comes, glowing with its name while it's here, faint again once it's fought. A tap opens its card.
+ */
+export const BossLayer = memo(function BossLayer({ data, onPress }: { data: string; onPress: (feature: GeoJSON.Feature) => void }) {
+  const beat = usePulse(LAIR_PULSE_MS);
+  return (
+    <>
+      <Images images={BOSS_ICONS} />
+      <GeoJSONSource
+        id="bosses"
+        data={data}
+        hitbox={{ top: 22, right: 16, bottom: 12, left: 16 }}
+        onPress={(e: NativeSyntheticEvent<PressEventWithFeatures>) => {
+          e.stopPropagation();
+          const feature = e.nativeEvent.features[0];
+          if (feature) onPress(feature);
+        }}>
+        <Layer
+          type="circle"
+          id="bosses-glow"
+          filter={['get', 'here']}
+          paint={{
+            'circle-radius': byZoom([[11, 26], [14, 40], [17, 52]], beat ? 1.25 : 1),
+            'circle-radius-transition': { duration: LAIR_PULSE_MS, delay: 0 },
+            'circle-color': LAIR_RED,
+            'circle-opacity': beat ? 0.8 : 0.45,
+            'circle-opacity-transition': { duration: LAIR_PULSE_MS, delay: 0 },
+            'circle-blur': 0.8,
+            'circle-translate': lift([[11, 22], [14, 34], [17, 44]]),
+          }}
+        />
+        <Layer
+          type="symbol"
+          id="bosses-symbol"
+          layout={{
+            'icon-image': ['get', 'icon'],
+            'icon-anchor': 'bottom',
+            'icon-size': BOSS_SIZE,
+            'icon-allow-overlap': true,
+            'icon-ignore-placement': true,
+            'text-field': ['get', 'label'],
+            'text-font': ['Noto Sans Bold'],
+            'text-size': 12,
+            'text-anchor': 'top',
+            'text-offset': [0, 0.3],
+            'text-allow-overlap': true,
+            'text-ignore-placement': true,
+          }}
+          paint={{
+            'icon-opacity': ['case', ['get', 'here'], 1, 0.7],
+            'text-color': '#ffffff',
+            'text-halo-color': '#5A1420',
+            'text-halo-width': 2,
+          }}
+        />
+      </GeoJSONSource>
+    </>
+  );
+});

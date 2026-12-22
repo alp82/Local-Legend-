@@ -3,6 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import {
   affordablePikemen,
   artTier,
+  nextLook,
   constructionsReady,
   formatResources,
   nextLevel,
@@ -99,6 +100,14 @@ describe('helpers', () => {
     expect([1, 2, 3, 4, 5].map((l) => artTier(l, 5))).toEqual([1, 2, 2, 3, 3]);
     expect([1, 2, 3, 4, 5, 6, 7].map((l) => artTier(l, 7))).toEqual([1, 2, 2, 2, 3, 3, 3]);
     expect([0, 1, 2, 5, 6, 10].map((l) => artTier(l, 10))).toEqual([1, 1, 2, 2, 3, 3]);
+  });
+
+  it('says which upgrade brings the next painting: the castle’s are levels 2 and 6', () => {
+    const { maxLevel } = rules.buildings.keep;
+    expect(maxLevel).toBe(10);
+    expect([1, 2, 5, 6, 10].map((l) => nextLook(l, maxLevel))).toEqual([2, 6, 6, null, null]);
+    expect([0, 1, 2, 3].map((l) => nextLook(l, 5))).toEqual([2, 2, 4, 4]);
+    expect(nextLook(2, 1)).toBeNull();
   });
 
   it('formats non-zero amounts', () => {
