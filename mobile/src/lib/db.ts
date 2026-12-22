@@ -75,6 +75,29 @@ export function setKv(key: string, value: string | number | null) {
   else db.runSync('INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)', key, String(value));
 }
 
+/** What the phone keeps whoever plays on it: how it sounds, looks and behaves. */
+const PHONE_KEYS = ['sound_off', 'haptics_off', 'music_off', 'land_unit', 'map_follow', 'reminders', 'reminders_asked'];
+
+/**
+ * Forgets the player on this phone, for when it changes accounts (lib/account.ts): their walks, and
+ * everything they've seen and been told. Only what's listed in PHONE_KEYS stays, so a new key is
+ * the player's unless it's added there. Upload their walks first: this deletes them.
+ */
+export function forgetPlayer() {
+  immediate(() => {
+    for (const table of ['points', 'batches', 'sessions', 'gaps']) db.runSync(`DELETE FROM ${table}`);
+    db.runSync(`DELETE FROM kv WHERE key NOT IN (${PHONE_KEYS.map(() => '?').join(', ')})`, ...PHONE_KEYS);
+  });
+}
+
+/** Whether the server is still missing something of a walk: points, or word that it's over, which claims its last stretch. */
+export function walksWaiting(): boolean {
+  return !!db.getFirstSync(
+    `SELECT 1 FROM points WHERE sent_at IS NULL
+     UNION ALL SELECT 1 FROM sessions WHERE stopped_at IS NOT NULL AND closed_at IS NULL LIMIT 1`,
+  );
+}
+
 /** Runs `fn` in a write transaction that holds the database lock from the start. */
 export function immediate<T>(fn: () => T): T {
   db.execSync('BEGIN IMMEDIATE');

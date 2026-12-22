@@ -1,5 +1,7 @@
 // Read-only views over the local tracking store for the Debug screen and commute-test logs.
 import { db, getKv } from './db';
+import { CLAIM, segmentKinds } from './freshLand';
+import { distanceM } from './geo';
 import type { LastUpload } from './queue';
 import type { LocationPoint } from './territoryApi';
 
@@ -52,6 +54,30 @@ const time = (t: number | null) => (t ? new Date(t).toLocaleString() : '—');
 const pct = (b: number | null) => (b === null ? '?' : `${Math.round(b * 100)}%`);
 const mins = (ms: number) => `${Math.round(ms / 60_000)} min`;
 
+/** Why parts of a walk didn't clear the Mist: meters by what the claiming rule made of them. No places. */
+function claimLine(sessionId: string): string {
+  const all = db.getAllSync<LocationPoint>('SELECT t, lat, lng, acc, spd FROM points WHERE session_id = ? ORDER BY t', sessionId);
+  const points = all.filter((p) => p.acc !== null && p.acc <= CLAIM.maxAccuracyM);
+  const kinds = segmentKinds(points);
+  const meters = { walk: 0, fast: 0, jump: 0, gap: 0 };
+  const count = { walk: 0, fast: 0, jump: 0, gap: 0 };
+  let blocked = 0;
+  const fast = kinds.flatMap((k, i) => (k === 'fast' ? [[points[i - 1].t, points[i].t]] : []));
+  kinds.forEach((kind, i) => {
+    if (!kind) return;
+    const m = distanceM(points[i - 1], points[i]);
+    meters[kind] += m;
+    count[kind]++;
+    const near = fast.some(([from, to]) => from <= points[i].t + CLAIM.vehicleBufferMs && to >= points[i - 1].t - CLAIM.vehicleBufferMs);
+    if (kind === 'walk' && near) blocked += m;
+  });
+  const acc = points.map((p) => p.acc ?? 0).sort((a, b) => a - b);
+  return (
+    `walked ${Math.round(meters.walk)} m (${Math.round(blocked)} m of it too close to a vehicle), vehicle ${count.fast} (${Math.round(meters.fast)} m), ` +
+    `GPS jumps ${count.jump}, gaps ${count.gap}, too inaccurate ${all.length - points.length} of ${all.length}, usual accuracy ${acc.length ? Math.round(acc[acc.length >> 1]) : '?'} m`
+  );
+}
+
 /** Plain-text log of recent sessions: times, points, battery, gaps over 2 minutes, batches. */
 export function sessionLog(limit = 20): string {
   const sessions = db.getAllSync<{
@@ -93,6 +119,7 @@ export function sessionLog(limit = 20): string {
         ...(s.stopped_at ? [`  closed on server: ${s.closed_at ? time(s.closed_at) : 'not yet'}`] : []),
         `  points ${s.points} in ${s.batches} batches (kept 7 days), first fix ${time(s.first_t)}, last fix ${time(s.last_t)}`,
         `  battery ${pct(s.battery_start)} → ${pct(s.battery_end)}${drain}`,
+        ...(s.points > 0 ? [`  ${claimLine(s.id)}`] : []),
         `  gaps > 2 min: ${gaps.length}`,
         ...gaps.map((g) => `    ${time(g.from_t)} +${mins(g.to_t - g.from_t)}, moved ${Math.round(g.distance_m)} m`),
       ];

@@ -3,7 +3,7 @@
 -- Run with: npx supabase test db
 begin;
 
-select plan(25);
+select plan(39);
 
 -- Fixtures: J walks with GPS jumps, K walks the same path without them, V1 to
 -- V7 are vehicle trips.
@@ -222,6 +222,92 @@ select is(
   0,
   'No vehicle trip pays'
 );
+
+-- Between tall buildings -----------------------------------------------------
+-- A reflected signal puts the phone 60 m to the side for 20 s, far more than
+-- the accuracy the speed test allows for (*_gps_jumps_between_buildings.sql).
+
+insert into auth.users (id, aud, role, is_anonymous)
+select ('a3000000-0000-0000-0000-00000000000' || n)::uuid, 'authenticated', 'authenticated', true
+from generate_series(1, 9) as n;
+
+-- A 10-minute walk east at 1.4 m/s, a fix every 5 s. Every 2 minutes it jumps.
+create function pg_temp.canyon(acc float8, spd float8, start_s float8 default 0)
+returns jsonb
+language sql
+stable
+as $$
+  select jsonb_agg(pg_temp.fix(start_s + i * 5.0, i * 7.0,
+      case when i % 24 between 12 and 15 then 60 else 0 end, acc, spd) order by i)
+  from generate_series(0, 119) as i
+$$;
+
+-- 12 s at 9 m/s, then 30 s at a red light, 10 times.
+create function pg_temp.lights(acc float8, moving float8)
+returns jsonb
+language sql
+stable
+as $$
+  select jsonb_agg(pg_temp.fix(b * 42 + s, b * 108 + least(s, 12) * 9.0, 0, acc,
+      case when s between 1 and 12 then moving when moving is not null then 0 end) order by b, s)
+  from generate_series(0, 9) as b, generate_series(0, 40, 4) as s
+$$;
+
+create function pg_temp.kinds(who uuid)
+returns text[]
+language sql
+as $$
+  select array_agg(distinct kind order by kind)
+  from private.classified_points(who, null, '-infinity', 'infinity') where kind is not null
+$$;
+
+create function pg_temp.canyon_share(who uuid)
+returns numeric
+language sql
+as $$
+  with path as (
+    select private.cells_near(extensions.st_transform(extensions.st_makeline(array[
+      extensions.st_setsrid(extensions.st_makepoint((pg_temp.fix(0, 0, 0, 6, 0) ->> 'lng')::float8, 50.0), 4326),
+      extensions.st_setsrid(extensions.st_makepoint((pg_temp.fix(0, 119 * 7.0, 0, 6, 0) ->> 'lng')::float8, 50.0), 4326)
+    ]), 3857), 30) as cell)
+  select avg((exists (select 1 from public.claimed_cells c where c.user_id = who and c.cell = path.cell))::int) from path
+$$;
+
+select ok(pg_temp.replay('a3000000-0000-0000-0000-000000000001', 'c-walk', pg_temp.canyon(10, 1.4)) > 0,
+  'A walk between tall buildings claims land');
+select is(pg_temp.kinds('a3000000-0000-0000-0000-000000000001'), array['jump', 'walk'],
+  'Its hops are jumps, not a vehicle');
+select ok(pg_temp.canyon_share('a3000000-0000-0000-0000-000000000001') >= 0.85,
+  'It keeps nearly all of its path');
+select ok(pg_temp.replay('a3000000-0000-0000-0000-000000000002', 'c-nospeed', pg_temp.canyon(20, null)) > 0
+    and pg_temp.kinds('a3000000-0000-0000-0000-000000000002') = array['jump', 'walk'],
+  'Without the phone''s speed, a hop within its reported accuracy is a jump too');
+select ok(pg_temp.replay('a3000000-0000-0000-0000-000000000003', 'c-sure', pg_temp.canyon(5, null)) is not null
+    and 'fast' = any (pg_temp.kinds('a3000000-0000-0000-0000-000000000003')),
+  'A phone sure of its place that hops 60 m with no speed is not trusted');
+select ok(pg_temp.replay('a3000000-0000-0000-0000-000000000004', 'c-zero', pg_temp.canyon(5, 0)) is not null
+    and 'fast' = any (pg_temp.kinds('a3000000-0000-0000-0000-000000000004')),
+  'A speed of 0 every time means the phone can''t measure it');
+select is(pg_temp.replay('a3000000-0000-0000-0000-000000000005', 'c-lights', pg_temp.lights(5, 9)), 0,
+  'A car that stops at every light claims nothing');
+select is(pg_temp.replay('a3000000-0000-0000-0000-000000000006', 'c-lights-nospeed', pg_temp.lights(5, null)), 0,
+  'Nor does one whose phone gives no speed');
+select is(
+  (select coalesce(sum(distance_on_foot_m) filter (where session_id = 'c-walk'), 0) < 119 * 7.0 from public.walk_sessions),
+  true,
+  'Jumps add no distance on foot'
+);
+
+-- Giving back what jumps cost earlier walks.
+select ok(pg_temp.replay('a3000000-0000-0000-0000-000000000007', 'c-lost', pg_temp.canyon(10, 1.4)) > 0, 'An earlier walk');
+delete from public.claimed_cells where user_id = 'a3000000-0000-0000-0000-000000000007';
+select ok(private.reclaim_jumped_walks(now() - interval '7 days') > 0, 'Its land is given back');
+select ok(pg_temp.canyon_share('a3000000-0000-0000-0000-000000000007') >= 0.85, 'All of it');
+select is(private.reclaim_jumped_walks(now() - interval '7 days'), 0, 'Once: a second run finds nothing');
+delete from public.claimed_cells where user_id = 'a3000000-0000-0000-0000-000000000007';
+insert into public.surge_results (user_id, week, outcome, due_at, resolved_at, numbers)
+values ('a3000000-0000-0000-0000-000000000007', date_trunc('week', now())::date, 'broke_through', now(), now(), '{}');
+select is(private.reclaim_jumped_walks(now() - interval '7 days'), 0, 'Land from before the last surge stays with the Mist');
 
 -- The rule ------------------------------------------------------------------
 -- segment_kind(dt_s, dist_m, span_s, span_m, acc0_m, acc1_m).

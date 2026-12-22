@@ -1,6 +1,6 @@
 # Local Legend privacy policy
 
-**Last updated:** 21 December 2026
+**Last updated:** 22 December 2026
 
 Local Legend is a walking game by Alper Ortac. This page describes what the
 app records, why, and how to ask for it to be deleted. It applies to the iOS
@@ -16,8 +16,13 @@ Supabase. There is no separate company and no third-party analytics SDK.
 ## What the app records
 
 The app creates an **anonymous player account** on first launch. You do not
-enter a name, email, or password to play. The account is a random identifier
+enter an email or password to play. The account is a random identifier
 that stays on the device so your land, walks, and kingdom persist.
+
+If you choose to sign in, under Settings, the app also stores your **email
+address** on that account. It is used to send you the codes you sign in with,
+so you can open your kingdom on another phone. It is never shown to other
+players, and never used for advertising or newsletters.
 
 When **walk tracking** is on, the app records **precise location**, including
 while the phone is locked, and sends those points to the game server. The
@@ -58,6 +63,12 @@ tap Fight on a weekend boss, it sends your position once, to check you're near i
 app sends the place you pick on the map instead. You can play without allowing
 location at all; only recording walks needs it.
 
+## Reminders
+
+If you allow notifications, the app plans up to two reminders a week. They are
+made and kept on your phone. Nothing about them is sent to us or to a
+notification service, and you can turn them off in Settings.
+
 ## How long data is kept
 
 - Claimed land and kingdom state last as long as the account.
@@ -92,6 +103,8 @@ too.
 - **Apple**, for TestFlight and App Store review, on the terms of those
   services.
 - **Supabase**, as the host of the database, on their terms.
+- **The email service that delivers sign-in codes**, if you sign in. It gets
+  your email address and the code.
 
 Map tiles come from OpenFreeMap / OpenStreetMap. The tile provider sees the
 map requests the app makes, not your account.
