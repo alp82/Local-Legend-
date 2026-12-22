@@ -22,6 +22,8 @@ the app (step 7).
   sits at the center of the largest circle that fits inside your largest
   piece of land (`ST_MaximumInscribedCircle`), so it is always inside the
   land, even when the shape is long or bent.
+- **Your color and your banner**, as you picked them in
+  [My look](my-look.md). A friend with the same color sees yours in another one.
 - **A small card** when they tap the castle: your Ruler name, Ruler level,
   Keep level, land area, and the date of the snapshot. The friends list also
   shows your hero.

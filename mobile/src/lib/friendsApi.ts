@@ -27,6 +27,8 @@ export type Friend = {
   since: string;
   /** Which of the friends' map colors is theirs, from 0 (FRIEND_COLORS in friends.ts). */
   color: number;
+  /** The look they picked (lib/look.ts), as it is now. Null before they pick, and while they hide their kingdom. */
+  look?: { color: string; emblem: string } | null;
   /** They keep their kingdom to themselves. */
   hidden: boolean;
   /** Null while it's hidden, or before their first picture. */

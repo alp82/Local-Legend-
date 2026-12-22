@@ -85,7 +85,8 @@ too.
 
 - **You**, through the app, for your own land and kingdom.
 - **Friends you add.** Nobody is your friend until one of you accepts the
-  other's invite. Friends see your Ruler's name and hero, your Ruler and Keep
+  other's invite. Friends see your Ruler's name and hero, the color and
+  emblem you picked, your Ruler and Keep
   levels, how much land you have, and a rough outline of that land with a castle
   in the middle of its biggest area. It is updated once a day. They do not see
   your home, your walks, or where you are. The outline can still show which part

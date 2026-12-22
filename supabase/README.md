@@ -399,6 +399,14 @@ walking within 30 m. The migration `migrations/*_detours.sql` and the
 Clients can only `SELECT` their own rows of the first three. All writes go
 through the functions.
 
+## My look
+
+`get_look` and `set_look` read and save how the player's kingdom looks: its color,
+the emblem on their banner and their trail. `private.look_choices` lists what
+there is to pick. The table `player_looks` has a row once they pick something; the
+app can't read it directly. `migrations/*_my_look.sql` defines them, and
+[docs/my-look.md](../docs/my-look.md) explains them.
+
 ## Friends
 
 Two players who share an invite code see each other's kingdoms, as they stood
@@ -410,7 +418,8 @@ migrations `migrations/*_friends.sql`, `migrations/*_friend_kingdoms.sql` and
 
 - `get_invite`, `reset_invite`, `peek_invite`, `accept_invite`: the player's
   code, a new one, whose a code is, and becoming friends.
-- `get_friends`: the friends with today's picture of their kingdoms.
+- `get_friends`: the friends with today's picture of their kingdoms, and the
+  color and emblem they picked.
 - `remove_friend`, `set_share_kingdom`: end a friendship, and show or hide the
   player's own kingdom.
 - `get_kingdom_card`: what the player's invite picture shows.

@@ -453,8 +453,11 @@ glance over the Mist and the land (`components/map-layers.tsx`):
   `scripts/generate-map-paint.mjs`), like the mines' gold, and pulses slowly, about every 2 seconds.
   Defeated lairs don't.
 - **A mine** stands in gold light along the front of its base, like the castle's ring cut in
-  half, and flies the player's flag: a navy banner edged in gold with the mine's resource on it.
+  half, and flies the player's flag: a banner in their kingdom color ([my-look.md](my-look.md)), navy to
+  begin with, edged in gold with the mine's resource on it.
   Glow and flag grow and turn with the mine. Zoomed out, it sits on a soft gold beacon.
+- **The castle** has the player's banner beside it, in their color with their emblem
+  (`assets/look/`), and so do friends' castles.
 - **A weekend boss** is its face in a spiked red ring, pointing at its place. It's faint, with
   "Saturday" under it, until the weekend; then it glows red and pulses like a lair, with its name.
 - **A mine still under the Mist** doesn't show its painting. A gold "?" bobs over the spot, on a

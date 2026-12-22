@@ -108,12 +108,12 @@ select is((public.peek_invite((select code from codes where who = 1)) -> 'alread
   'peeking now says they''re friends');
 
 -- Both see each other.
-select is((public.get_friends() -> 'friends' -> 0) - array['since', 'color', 'hidden', 'kingdom'],
+select is((public.get_friends() -> 'friends' -> 0) - array['since', 'color', 'hidden', 'look', 'kingdom'],
   jsonb_build_object('id', pg_temp.u(1), 'name', 'Alice'), 'player 2''s list has player 1');
 select is((public.get_friends() -> 'max')::int, 50, 'with the limit');
 
 select set_config('request.jwt.claims', json_build_object('sub', pg_temp.u(1), 'role', 'authenticated')::text, true);
-select is((public.get_friends() -> 'friends' -> 0) - array['since', 'color', 'hidden', 'kingdom'],
+select is((public.get_friends() -> 'friends' -> 0) - array['since', 'color', 'hidden', 'look', 'kingdom'],
   jsonb_build_object('id', pg_temp.u(2), 'name', 'Bob'), 'player 1''s list has player 2, name trimmed');
 
 -- Player 1 accepting player 2's code changes nothing.

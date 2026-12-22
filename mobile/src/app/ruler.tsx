@@ -5,6 +5,7 @@
 // - the hero's gift (rename any time, change the hero once a season);
 // - the way to the Deeds (app/deeds.tsx), with how many tiers wait to be claimed;
 // - the way to the Friends (app/friends.tsx), to invite someone;
+// - the way to My look (app/look.tsx), to change the kingdom's color, emblem and trail;
 // - the artifacts the weekend bosses leave, to look at and merge (components/artifacts.tsx);
 // - this week's walk against the next weekly goal, and the journey so far (km walked, land
 //   discovered, chests found);
@@ -34,6 +35,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ArtifactShelf } from '@/components/artifacts';
+import { Banner } from '@/components/banner';
 import { DeedMedal } from '@/components/deed-medal';
 import { FriendsGlyph } from '@/components/friends-glyph';
 import { GearGlyph } from '@/components/gear-glyph';
@@ -47,6 +49,7 @@ import { useDeeds } from '@/hooks/use-deeds';
 import { useFriends } from '@/hooks/use-friends';
 import { useKingdom } from '@/hooks/use-kingdom';
 import { useLandUnit } from '@/hooks/use-land-unit';
+import { useLook } from '@/hooks/use-look';
 import { useRuler } from '@/hooks/use-ruler';
 import { deedCounts, type DeedView, deedViews } from '@/lib/deeds';
 import { landSize } from '@/lib/format';
@@ -253,6 +256,7 @@ export default function RulerScreen() {
 
         <DeedsLink />
         <FriendsLink />
+        <LookLink />
 
         <View style={styles.card}>
           <Title text="Artifacts" />
@@ -469,6 +473,30 @@ function FriendsLink() {
   );
 }
 
+/** The way to My look, with the player's banner. */
+function LookLink() {
+  const { look } = useLook();
+  const line = 'Your kingdom’s color, emblem and trail';
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`My look: ${line}`}
+      onPress={() => router.push('/look')}
+      style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
+      <View style={styles.deedsRow}>
+        <View style={styles.bannerSpot}>
+          <Banner color={look.color} emblem={look.emblem} height={56} />
+        </View>
+        <View style={styles.deedsText}>
+          <Title text="My look" />
+          <Text style={styles.body}>{line}</Text>
+        </View>
+        <Text style={styles.deedsChevron}>›</Text>
+      </View>
+    </Pressable>
+  );
+}
+
 /** A gold bar on a dark track. */
 function Bar({ share, thin, style, label }: { share: number; thin?: boolean; style?: object; label?: string }) {
   const pct = Math.round(Math.max(0, Math.min(1, share)) * 100);
@@ -532,6 +560,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: UI.night },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
   pressed: { opacity: 0.7 },
+  bannerSpot: { width: 40, alignItems: 'center' },
   flex: { flex: 1 },
 
   fade: { position: 'absolute', left: 0, right: 0, backgroundColor: UI.night },
