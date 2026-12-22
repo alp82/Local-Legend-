@@ -24,6 +24,8 @@
 --
 -- freshLand.ts has the same rule. Change both together.
 
+set lock_timeout = '3s';
+
 create function private.jump_rules(
   out sustain_s float8,             -- A vehicle keeps its speed up over this long.
   out jump_accuracy_factor float8   -- A jump may be off by this many times the reported accuracy.
