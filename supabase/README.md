@@ -12,8 +12,9 @@ allows a player to read, create, and update only their own row.
 
 The phone reports walks as batches of GPS points. The server validates the
 points and saves the land the player claimed as map cells. The migrations
-`migrations/*_territory.sql`, `migrations/*_vehicle_buffer.sql`, and
-`migrations/*_gps_accuracy.sql` define everything below.
+`migrations/*_territory.sql`, `migrations/*_vehicle_buffer.sql`,
+`migrations/*_gps_accuracy.sql`, and `migrations/*_gps_jumps_between_buildings.sql`
+define everything below.
 
 ### Cells
 
@@ -73,6 +74,18 @@ All thresholds live in `private.claim_rules()`:
   - `private.classified_points()` is the one place segments are classified.
     Land, walking pay, route history, detour collection, the vehicle buffer,
     and distance on foot all use it. See `migrations/*_gps_accuracy.sql`.
+- Between tall buildings a phone's position hops much further than the accuracy
+  it reports, so one hop can still look fast. A fast segment is a jump, not a
+  vehicle, when both hold (`private.jump_rules()`):
+  - The player didn't keep it up: no 60 s stretch around it (`sustain_s`) went
+    faster than 3.5 m/s from its start to its end.
+  - Something else says so: the phone's own speed stayed at walking pace through
+    those 10 s, or the hop is within 1.5 times the reported accuracies
+    (`jump_accuracy_factor`).
+
+  A jump claims nothing itself, and has no vehicle buffer, so the walk around it
+  counts. The app decides the same way before the server does
+  (`mobile/src/lib/freshLand.ts`).
 - A segment longer than 2 minutes or 250 m is a gap and isn't claimed. A
   point with a gap on both sides claims a 30 m disk around itself.
 - Vehicle buffer: a car in slow traffic or at a red light moves at walking
@@ -597,6 +610,8 @@ When you're ready to use a hosted Supabase project, do the following:
    **Sign In / Providers**. Don't run `config push`: `config.toml` holds
    local-development defaults, and pushing it would turn off email
    confirmations and MFA on the hosted project. Run `config diff` to compare.
+
+1. Set up email for signing in ([docs/accounts.md](../docs/accounts.md)).
 
 1. Deploy the Edge Functions:
 

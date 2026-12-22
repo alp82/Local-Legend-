@@ -20,6 +20,8 @@ November 15, 2026, against the local Supabase stack, with the detour code from
   such jumps removed 65% of the walk. This is the biggest problem found. See
   [GPS jumps remove most of a real walk](#gps-jumps-remove-most-of-a-real-walk).
   Fixed on November 15, 2026, by allowing for GPS accuracy in the speed test.
+  Bigger jumps, between tall buildings, still got through until December 22,
+  2026: a hop the walk doesn't keep up no longer counts as a vehicle.
 - **Offers land in sensible places.** All 168 generated offers were in their
   band or the documented fallback, every spot was on or next to a public way,
   and no spot was inside a building or an excluded zone. No offer was within

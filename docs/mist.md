@@ -31,9 +31,19 @@ land together with the server's (`mobile/src/hooks/use-land.ts`).
   stretch, the map shows what the server has. Nearly always that is the same
   land. After getting into a car, the last 2 minutes of the walk can close
   again.
+- **A GPS jump isn't a vehicle.** Between tall buildings a phone's position can
+  hop 40 to 80 m and back. Hops used to count as a vehicle, which cost 2 minutes
+  of walking on each side, so the ground opened and closed again. Now a hop is
+  forgiven when nothing keeps that speed up for a minute and the phone's own
+  speed, or the accuracy it reports, explains it
+  (`supabase/migrations/*_gps_jumps_between_buildings.sql`,
+  `private.jump_rules`). In simulated walks between tall buildings this keeps
+  about 90% of the ground instead of 40%; cars, buses and cars that stop at every
+  light still claim nothing. **Testing tools** in Settings shows, for each walk,
+  how much of it the rule left out and why.
 - **The two rules must stay the same.** A change to
-  `private.classified_points`, `private.claim_rules` or `private.cells_near`
-  needs the same change in `freshLand.ts`.
+  `private.classified_points`, `private.claim_rules`, `private.jump_rules` or
+  `private.cells_near` needs the same change in `freshLand.ts`.
 - **A huge realm redraws less often**: rebuilding the Mist may take at most a
   twentieth of the time, so a later fix opens several steps at once.
 
