@@ -8,14 +8,15 @@
 // painting turning into the new (components/new-look-card.tsx). During the first steps (docs/tutorial.md), the scene
 // points at the building to build.
 
-import { router, useIsFocused } from 'expo-router';
+import { router, useFocusEffect, useIsFocused } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, type ImageSourcePropType, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BuildingUnlockCard } from '@/components/building-unlock-card';
 import { type CombatRow, CombatBuildingScreen, type CombatStat, SCREEN_ICONS } from '@/components/combat-building-screen';
-import { type Dialog, DialogCard, Medallion } from '@/components/dialog-card';
+import { CardScene } from '@/components/card-scene';
+import { type Dialog, DialogCard } from '@/components/dialog-card';
 import { GameHud, RESOURCES } from '@/components/game-hud';
 import { BUILDING_ART, KingdomScene } from '@/components/kingdom-scene';
 import { lairStyles, NamePlate, PLATE, PopupCard, PopupCardView, popupWidth, RuledLine, SectionTitle, StatusBox, Versus } from '@/components/lair-ui';
@@ -40,7 +41,7 @@ import { useTierUps } from '@/hooks/use-tier-ups';
 import { unitCount } from '@/lib/army';
 import { buildingUnlock } from '@/lib/buildingUnlocks';
 import { errorText } from '@/lib/errors';
-import { celebrate, tap } from '@/lib/feedback';
+import { celebrate, playMusic, tap } from '@/lib/feedback';
 import { timeOf } from '@/lib/format';
 import { artTier, constructionsReady, formatResources, nextLevel, nextLook, type Blocker, weeklyRecruits } from '@/lib/kingdom';
 import {
@@ -142,7 +143,7 @@ function SurgeCard({
   const Frame = over ? PopupCardView : PopupCard;
   return (
     <Frame onClose={onClose}>
-      <Medallion tone="magic" kicker={`Season ${next.season}, week ${next.seasonWeek}`} icon={MIST_ICON} width={popupWidth(width)} />
+      <CardScene scene="mist" kicker={`Season ${next.season}, week ${next.seasonWeek}`} width={popupWidth(width)} />
       <NamePlate text="The Mist" color={PLATE.magic} />
       <RuledLine>{`Next surge ${timeOf(next.dueAt)}`}</RuledLine>
       {summary && (
@@ -671,6 +672,7 @@ export default function KingdomScreen() {
   // A unit's Tier II just opened (building the level closes its screen first): its card.
   const tierUp = useTierUps(state);
   const focused = useIsFocused();
+  useFocusEffect(playMusic);
   // A new Ruler level, congratulated after the other cards.
   const levelUps = useLevelUps(state?.rulerLevel);
   /** Done with a scout's report: next one, and the kingdom again (the scout is home, the find paid). */

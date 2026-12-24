@@ -6,6 +6,7 @@ import { Animated, type ImageSourcePropType, StyleSheet, Text, View } from 'reac
 
 import { celebrate } from '@/lib/feedback';
 
+import { SceneBehind } from './card-scene';
 import { Burst, Celebration, type Moment, Rays, Rise } from './celebration';
 import { PLATE, RuledLine } from './lair-ui';
 import { FONT, UI } from './theme';
@@ -46,6 +47,7 @@ function BeforeAfter({ m, look }: { m: Moment; look: NewLook }) {
   const art = [styles.art, { left: (w - ART_W) / 2 }];
   return (
     <View style={{ width: w, height: STAGE_H }} accessible accessibilityLabel={`${look.name} at level ${look.level}`}>
+      <SceneBehind scene="valley" />
       <Rays m={m} x={w / 2} y={STAGE_H * 0.45} size={400} strength={0.8} />
       <Animated.Image
         source={look.before}

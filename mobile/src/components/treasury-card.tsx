@@ -5,14 +5,15 @@
 // all of it; this only shows it.
 
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { fetchKingdom } from '@/lib/kingdomApi';
 import { fetchRulerStats } from '@/lib/rulerApi';
 import type { Resources } from '@/lib/rules.generated';
 
+import { CardScene } from './card-scene';
 import { RESOURCES } from './game-hud';
-import { CardFrame, CloseButton, lairStyles, NamePlate, PLATE } from './lair-ui';
+import { CardFrame, CloseButton, lairStyles, NamePlate, PLATE, popupWidth } from './lair-ui';
 import { FONT, UI } from './theme';
 import { AppWindow } from './window';
 
@@ -30,6 +31,7 @@ const SOURCES: Record<keyof Resources, string> = {
 type Loaded = { caps: Partial<Record<keyof Resources, number>>; income: Resources | null };
 
 export function TreasuryCard({ resources, focus, onClose }: { resources: Resources; focus?: keyof Resources | null; onClose: () => void }) {
+  const { width } = useWindowDimensions();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -52,7 +54,7 @@ export function TreasuryCard({ resources, focus, onClose }: { resources: Resourc
       <View style={styles.root}>
         <Pressable style={styles.backdrop} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} />
         <View style={[lairStyles.card, styles.card]} accessibilityViewIsModal>
-          <View style={styles.top} />
+          <CardScene scene="gold" width={popupWidth(width)} />
           <NamePlate text="Treasury" color={PLATE.info} />
           <CloseButton onPress={onClose} />
 
@@ -122,8 +124,6 @@ const styles = StyleSheet.create({
   root: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 14 },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: UI.scrim },
   card: { paddingBottom: 20 },
-  // Room above the plate, where the lair cards have their painting.
-  top: { height: 62 },
   flex: { flex: 1 },
   head: { flexDirection: 'row', alignItems: 'center', marginTop: 14, paddingHorizontal: 18 },
   colHead: { color: UI.muted, fontSize: 11, fontWeight: '800', letterSpacing: 0.5 },

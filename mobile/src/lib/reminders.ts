@@ -55,7 +55,7 @@ export async function shouldAskReminders(): Promise<boolean> {
 /** The map's question. */
 export const ASK_REMINDERS: Dialog = {
   tone: 'gold',
-  glyph: '🔔',
+  scene: 'boss',
   title: 'Want a reminder?',
   body: 'We’ll tell you when the weekend boss is here, and when there are chests and lairs to go for.',
   note: 'At most 2 a week. You can turn them off in Settings.',

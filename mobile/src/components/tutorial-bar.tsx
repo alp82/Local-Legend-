@@ -155,7 +155,7 @@ export function TutorialBar() {
         <DialogCard
           dialog={{
             tone: 'calm',
-            icon: ICONS[step.icon],
+            scene: 'guide',
             title: 'Skip the first steps?',
             body: 'You can find “How to play” in Settings, on your Ruler’s screen.',
             close: 'Keep going',

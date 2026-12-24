@@ -10,7 +10,7 @@ notifications and in accessibility labels.
 - **Say what it does.** A description tells the player what a thing is good for,
   not a story about it.
 - **Epic only for big moments:** the first look at the map, a won battle, a gold
-  Deed. One line is enough.
+  Legend. One line is enough.
 - **No jokes** in descriptions, buttons or errors.
 - **No text that repeats the screen.** If a number, a picture or a button already
   says it, leave the sentence out.
@@ -42,6 +42,7 @@ notifications and in accessibility labels.
 | strike | one tap in a boss fight: perfect, good or missed | blow, attack |
 | artifact, piece | what a boss leaves, and the three parts it comes in | relic, shard, fragment |
 | merge | turn three pieces into the whole artifact, or give it a star | combine, fuse, craft |
+| Legend | a long goal with bronze, silver and gold ([Legends](deeds.md)) | deed, achievement, quest |
 | look | how a kingdom is shown: its color, emblem and trail ([my look](my-look.md)) | skin, theme, cosmetics |
 | banner, flag | the banner stands beside the castle and carries the emblem; a flag flies on a mine | |
 | trail | the line a walk draws on the map | track, path |
@@ -52,7 +53,7 @@ notifications and in accessibility labels.
 - **Sentence case** for titles and buttons: "This week's walk", not "This Week's
   Walk". The small gold headings inside cards are in capitals.
 - **Names keep their capitals:** buildings (Keep, Treasury), units (Pikeman),
-  heroes (Wayfinder), spells (Lure), Deeds, the Mist, the Ruler, Attack and
+  heroes (Wayfinder), spells (Lure), Legends, the Mist, the Ruler, Attack and
   Defense.
 - **Buttons are verbs or plain words:** "Build", "Collect", "Continue", "OK",
   "Close", "Not now", "Later".

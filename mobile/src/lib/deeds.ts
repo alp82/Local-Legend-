@@ -145,7 +145,7 @@ export function deedCounts(states: readonly DeedState[]): { ready: number; claim
 /** The deed and its tier, for an announcement: "Steadfast (Bronze)". */
 export function deedTierName(id: DeedId, tier: DeedTierId): string {
   const deed = rules.deeds.list.find((d) => d.id === id);
-  return `${deed?.name ?? 'A deed'} (${TIER_NAMES[tier]})`;
+  return `${deed?.name ?? 'A legend'} (${TIER_NAMES[tier]})`;
 }
 
 /**

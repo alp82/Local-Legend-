@@ -1,7 +1,8 @@
 // The announcement shown once when a walk captures a mine (it comes onto the player's land) or
 // opens a chest (collects a detour offer), with the battle report's fanfare (celebration.tsx): the
 // painting bursting into light, what happened, and what it gave or will give. Deed tiers ready to
-// claim get the same: the medal in its wreath, the rewards waiting, and the way to the Deeds screen.
+// claim get the same: the medal in its wreath, the rewards waiting, and the way to the Legends screen.
+// Players read "Legends"; the code and the server call them deeds.
 // lib/newsApi.ts picks what to show; the server decides everything that happened.
 
 import { router } from 'expo-router';
@@ -15,6 +16,7 @@ import { type NewsChest, type NewsDeed, type NewsDeeds, type NewsItem, newsKey }
 import { type DeedId, type DeedTierId, rules } from '@/lib/rules.generated';
 
 import { CHEST_HERO, CHEST_HERO_RATIO } from './cache-card';
+import { SceneBehind } from './card-scene';
 import { Burst, Celebration, LootTiles, type Moment, Pop, Rays, Rise } from './celebration';
 import { DeedMedal, TIER_COLOR } from './deed-medal';
 import { LAIR_ART, lairStyles, PLATE, RuledLine, SectionTitle } from './lair-ui';
@@ -34,7 +36,7 @@ const DEEDS_SHOWN = 3;
 const deedOf = (d: NewsDeed) => rules.deeds.list.find((x) => x.id === d.deed);
 const tierOf = (d: NewsDeed) => deedOf(d)?.tiers.find((t) => t.tier === d.tier);
 
-/** Deed tiers ready to claim: which ones, what they'll pay, and the way to the Deeds screen to claim them. */
+/** Deed tiers ready to claim: which ones, what they'll pay, and the way to the Legends screen to claim them. */
 function DeedReadyCard({ item, onClose }: { item: NewsDeeds; onClose: () => void }) {
   const n = item.ready.length;
   const one = n === 1 ? tierOf(item) : null;
@@ -44,12 +46,12 @@ function DeedReadyCard({ item, onClose }: { item: NewsDeeds; onClose: () => void
     <Celebration
       id={newsKey(item)}
       color={TIER_COLOR[item.tier]}
-      title={n === 1 ? 'Deed ready!' : `${n} Deeds ready!`}
+      title={n === 1 ? 'Legend ready!' : `${n} Legends ready!`}
       plate={PLATE.gold}
       chargeMs={320}
       onBurst={() => celebrate('deed')}
       picture={(m) => <MedalPicture m={m} deed={item.deed} tier={item.tier} />}
-      button="Go to Deeds"
+      button="Go to Legends"
       onButton={() => router.push('/deeds')}
       later="Later"
       onClose={onClose}>
@@ -207,6 +209,7 @@ function MinePicture({ m, art }: { m: Moment; art: number | null }) {
   const h = 206;
   return (
     <View style={[styles.stage, { width: w, height: h }]}>
+      <SceneBehind scene="valley" />
       <Rays m={m} x={w / 2} y={h * 0.46} size={360} strength={0.8} />
       {art && (
         <Animated.Image
@@ -236,6 +239,7 @@ function MedalPicture({ m, deed, tier }: { m: Moment; deed: DeedId; tier: DeedTi
   const y = MEDAL_TOP + WREATH.cy;
   return (
     <View style={[styles.stage, { width: w, height: h }]}>
+      <SceneBehind scene="night" />
       <Rays m={m} x={x} y={y} size={360} strength={0.85} />
       <Animated.View
         style={[

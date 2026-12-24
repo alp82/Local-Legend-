@@ -12,7 +12,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { root, source, write, writePicture } from './art-io.mjs';
-import { crop, inPolygon, resize } from './png.mjs';
+import { crop, enlarge, inPolygon, resize } from './png.mjs';
 
 const dir = join(root, 'assets', 'bosses');
 const mapDir = join(root, 'assets', 'map');
@@ -25,36 +25,6 @@ const NAVY = [15, 34, 54];
 const clamp01 = (t) => Math.max(0, Math.min(1, t));
 const ease = (t) => t * t * (3 - 2 * t);
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-
-/** Enlarges with a Lanczos filter, which keeps a painting's edges crisp (resize only shrinks well). */
-function enlarge(img, width, height) {
-  const lanczos = (x) => (x === 0 ? 1 : Math.abs(x) >= 3 ? 0 : (3 * Math.sin(Math.PI * x) * Math.sin((Math.PI * x) / 3)) / (Math.PI * x) ** 2);
-  const pass = (src, sw, sh, dw) => {
-    const out = new Float32Array(dw * sh * 4);
-    for (let x = 0; x < dw; x++) {
-      const at = ((x + 0.5) * sw) / dw - 0.5;
-      const from = Math.floor(at) - 2;
-      const w = [0, 1, 2, 3, 4, 5].map((i) => lanczos(at - from - i));
-      const sum = w.reduce((a, b) => a + b, 0);
-      for (let y = 0; y < sh; y++) {
-        for (let c = 0; c < 4; c++) {
-          let v = 0;
-          for (let i = 0; i < 6; i++) v += w[i] * src[(y * sw + Math.max(0, Math.min(sw - 1, from + i))) * 4 + c];
-          out[(y * dw + x) * 4 + c] = v / sum;
-        }
-      }
-    }
-    return out;
-  };
-  const turn = (src, w, h) => {
-    const out = new Float32Array(src.length);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let c = 0; c < 4; c++) out[(x * h + y) * 4 + c] = src[(y * w + x) * 4 + c];
-    return out;
-  };
-  const wide = pass(img.data, img.width, img.height, width);
-  const tall = turn(pass(turn(wide, width, img.height), img.height, width, height), height, width);
-  return { width, height, data: Buffer.from(Uint8ClampedArray.from(tall)) };
-}
 
 /** Fades the picture into the navy over a share of it at each edge: [top (or 0), right, bottom, left]. */
 function fadeEdges(img, [top, right, bottom, left]) {

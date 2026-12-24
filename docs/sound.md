@@ -1,7 +1,7 @@
 # Sound and vibration
 
 The game plays a short sound and a vibration at its reward moments, a light tap under the
-finger on its main buttons, and quiet music on every screen.
+finger on its main buttons, and quiet music on the Kingdom and Army tabs.
 
 People play this on a walk, often with their own music or a podcast on, so the sounds are
 polite (`mobile/src/lib/feedback.ts`):
@@ -41,9 +41,10 @@ One tune, `assets/sounds/music-realm.wav`: a gentle waltz in D Dorian, 16 bars a
 minute (about 37 s, 1.6 MB), looping without a seam. A harp plays the chords throughout; from
 bar 5 a recorder plays the melody over a soft drum, and a low drone of D and A holds it together.
 
-- It plays on **every screen**, the map and the welcome pages included, from the moment the app
-  opens (`app/_layout.tsx`). At first it skipped the map, and players, who are on the map most of
-  the time, thought there was no music.
+- It plays on the **Kingdom and Army tabs** only, with the screens that open inside them (a
+  building, a unit). The map, the Ruler's screen, Settings and the welcome pages are quiet: the map
+  is for walking, often with the player's own music on. Going from Kingdom to Army plays on without
+  a break. Each tab asks for it while it's in front (`playMusic`).
 - It plays at 60% volume and fades in and out over 1.2 s. Through a phone's speaker, which loses
   the low notes, that's about 4 dB under the game's sounds. At 30% it was 10 dB under, too faint to
   notice outdoors.
@@ -86,4 +87,4 @@ reach them again ([deploy.md](deploy.md), "After a native change"). `expo-audio`
 is set to ask for no microphone and no background playback (`app.json`).
 
 Ideas for later: a soft chime when the player walks near a chest or a lair, off when other audio
-is playing; more tunes, one per screen or season.
+is playing; more tunes, one per tab or season.

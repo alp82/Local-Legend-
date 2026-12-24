@@ -102,7 +102,7 @@ export default function FriendsScreen() {
     setDialog({
       tone: 'calm',
       kicker: 'Friends',
-      glyph: '👋',
+      scene: 'friends',
       title: 'Remove this friend?',
       body: `You and ${friendName(friend)} will no longer see each other’s kingdoms.`,
       confirm: {
@@ -120,7 +120,7 @@ export default function FriendsScreen() {
     setDialog({
       tone: 'calm',
       kicker: 'Friends',
-      glyph: '✉️',
+      scene: 'friends',
       title: 'Make a new code?',
       body: 'Your old code and links stop working. You keep your friends.',
       confirm: {

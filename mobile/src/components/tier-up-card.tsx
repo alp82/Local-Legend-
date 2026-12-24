@@ -13,6 +13,7 @@ import { rules, type UnitId } from '@/lib/rules.generated';
 import { TIER2_NAMES } from '@/lib/troops';
 import { garrisonOf, unitPlural } from '@/lib/units';
 
+import { SceneBehind } from './card-scene';
 import { CardFrame, lairStyles, MainButton, NamePlate, PLATE, RuledLine } from './lair-ui';
 import { FONT, UI } from './theme';
 import { unitArt } from './unit-art';
@@ -108,6 +109,7 @@ export function TierUpCard({ unit, kingdom, onClose }: { unit: UnitId; kingdom: 
             },
           ]}>
           <View style={[styles.stage, { height: portraitW * 1.3 + 52 }]}>
+            <SceneBehind scene="night" />
             <Animated.Image
               source={ART.rays}
               style={{

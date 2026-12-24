@@ -59,6 +59,7 @@ import { useFriends } from '@/hooks/use-friends';
 import { useHome } from '@/hooks/use-home';
 import { useLand } from '@/hooks/use-land';
 import { useLevelUps } from '@/hooks/use-level-ups';
+import { markMapReady, useLoading } from '@/hooks/use-loading';
 import { useLook } from '@/hooks/use-look';
 import { useMapAsk } from '@/hooks/use-map-ask';
 import { useMineLevels } from '@/hooks/use-mine-levels';
@@ -428,7 +429,6 @@ export default function MapScreen() {
   function aimCastle(lat: number, lng: number) {
     setDialog({
       ...moveCastleDialog(),
-      icon: CASTLE_ICON,
       confirm: {
         label: 'Move it here',
         run: async () => {
@@ -438,7 +438,7 @@ export default function MapScreen() {
             detoursState.reload();
             cam.flyTo([r.lng, r.lat]);
           }
-          return { ...castleMovedDialog(r), icon: CASTLE_ICON };
+          return castleMovedDialog(r);
         },
       },
     });
@@ -678,7 +678,9 @@ export default function MapScreen() {
     legendMap.tiles && debug.legendMap && territory?.totalCells === 0 ? position : null,
     legendMap.refresh,
   );
-  const intro = useMapReveal({ due: !!ruler && onMap && !debug.fakeTerritory, busy: !!prompt || starting, at: position, cameraRef, mines: firstMines.mines });
+  // The loading screen is still up: nothing opens underneath it.
+  const loading = useLoading().up;
+  const intro = useMapReveal({ due: !!ruler && onMap && !loading && !debug.fakeTerritory, busy: !!prompt || starting, at: position, cameraRef, mines: firstMines.mines });
   // No location, and no place picked yet: ask where to start, once. After a Not now, a button on
   // the map does it. Not with land: that's where they are.
   const noStart = !!ruler && onMap && !debug.fakeTerritory && away && position === null && (intro.mode === 'waiting' || territory?.totalCells === 0);
@@ -715,13 +717,13 @@ export default function MapScreen() {
   const cam = useFollowCamera(cameraRef, canShowLocation, intro.holdCamera, castleAt ?? picked);
   // A new Ruler level, congratulated once every other card has had its turn.
   const levelUps = useLevelUps(debug.fakeTerritory ? undefined : economy.economy?.rulerLevel);
-  const newsUp = news.item && !offer && !selected && !camp && !report && !mystery && !friend && !castleOpen && !bossOpen && !dialog ? news.item : null;
+  const newsUp = news.item && !loading && !offer && !selected && !camp && !report && !mystery && !friend && !castleOpen && !bossOpen && !dialog ? news.item : null;
   const showLevelUp = useSettled(
-    !!levelUps.up && onMap && !hudOff && !news.item && !offer && !selected && !camp && !report && !mystery && !friend && !castleOpen && !bossOpen && !dialog && !reclaimSpot && !prompt && !startAsk,
+    !!levelUps.up && !loading && onMap && !hudOff && !news.item && !offer && !selected && !camp && !report && !mystery && !friend && !castleOpen && !bossOpen && !dialog && !reclaimSpot && !prompt && !startAsk,
   );
   // The boss is here: said once a weekend, after everything else, and not in the first steps.
   const showBoss = useSettled(
-    boss === 'here' && bosses?.weekend !== bossTold && !!bossSpot && hasLand && !tutorialStep && onMap && !hudOff && !levelUps.up && !news.item && !offer && !selected && !camp && !report && !mystery && !friend && !castleOpen && !bossOpen && !dialog && !reclaimSpot && !prompt && !startAsk && !aiming && !barOpen,
+    boss === 'here' && !loading && bosses?.weekend !== bossTold && !!bossSpot && hasLand && !tutorialStep && onMap && !hudOff && !levelUps.up && !news.item && !offer && !selected && !camp && !report && !mystery && !friend && !castleOpen && !bossOpen && !dialog && !reclaimSpot && !prompt && !startAsk && !aiming && !barOpen,
   );
   // Reminders, at most two a week (docs/reminders.md): planned from what's known after the first
   // steps, and offered once, when nothing else is on the map.
@@ -734,7 +736,7 @@ export default function MapScreen() {
       : null,
   );
   const showReminders = useSettled(
-    reminders.ask && !showBoss && !tracking && onMap && !hudOff && !levelUps.up && !news.item && !offer && !selected && !camp && !report && !mystery && !friend && !castleOpen && !bossOpen && !dialog && !reclaimSpot && !prompt && !startAsk && !aiming && !barOpen,
+    reminders.ask && !loading && !showBoss && !tracking && onMap && !hudOff && !levelUps.up && !news.item && !offer && !selected && !camp && !report && !mystery && !friend && !castleOpen && !bossOpen && !dialog && !reclaimSpot && !prompt && !startAsk && !aiming && !barOpen,
     2000,
   );
   const selectedMine = selected?.kind === 'mine' ? mineForSite(selected.subtype) : null;
@@ -769,8 +771,14 @@ export default function MapScreen() {
         attributionPosition={{ top: belowHud, left: 12 }}
         // The game draws its own compass (components/map-compass.tsx).
         compass={false}
-        onDidFinishLoadingMap={() => setMapError(null)}
-        onDidFailLoadingMap={() => setMapError('The map failed to load. Check your internet connection.')}
+        onDidFinishLoadingMap={() => {
+          setMapError(null);
+          markMapReady();
+        }}
+        onDidFailLoadingMap={() => {
+          setMapError('The map failed to load. Check your internet connection.');
+          markMapReady();
+        }}
         onRegionWillChange={cam.onRegionWillChange}
         onRegionIsChanging={(e) => {
           bearingRef.current = e.nativeEvent.bearing;

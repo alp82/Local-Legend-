@@ -2,8 +2,7 @@
 //   node scripts/generate-hud-art.mjs
 //   running-shoe: the walk button's shoe, mid-stride with speed lines (components/walk-bar.tsx);
 //   compass-rose: the compass's dial, star and N, which turns with the map;
-//   compass-ring: its gold ring and glass, which stays put (components/map-compass.tsx);
-//   banner: the player's flag, large, for a card's medallion (components/reclaim-card.tsx).
+//   compass-ring: its gold ring and glass, which stays put (components/map-compass.tsx).
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -111,33 +110,6 @@ function grown(pts, r) {
   });
   write(dir, 'running-shoe', img, 62, 46);
   console.log('hud/running-shoe: 62 × 46 dp');
-}
-
-// ---------------------------------------------------------------------------
-// The banner: navy edged in gold, as the mines fly it, waving from a gold pole
-// ---------------------------------------------------------------------------
-{
-  const N = 384;
-  const img = blank(N, N);
-  const DARK = [12, 20, 40];
-  const cloth = path([84, 70], [140, 36, 190, 46, 226, 70], [262, 92, 304, 94, 344, 66], [306, 148], [344, 222], [304, 250, 262, 248, 226, 226], [190, 202, 140, 192, 84, 226]);
-  const pole = [[72, 44], [84, 44], [84, 352], [72, 352]];
-  const knob = (r) => (x, y) => Math.hypot(x - 78, y - 36) <= r;
-  const star = Array.from({ length: 10 }, (_, i) => {
-    const a = (i * Math.PI) / 5;
-    const l = i % 2 ? 21 : 48;
-    return [198 + l * Math.sin(a), 134 - l * Math.cos(a)];
-  });
-  // Light and shade run down the folds.
-  const fold = (x) => 0.5 + 0.5 * Math.sin(((x - 84) / 260) * Math.PI * 2 + 0.5);
-  for (const shape of [grown(cloth, 16), grown(pole, 7), knob(24)]) paint(img, shape, () => DARK);
-  paint(img, grown(cloth, 9), (x) => mix([196, 132, 36], [255, 220, 124], fold(x)));
-  paint(img, inPolygon(cloth), (x) => mix([18, 40, 92], [58, 104, 188], fold(x)));
-  paint(img, inPolygon(star), (x, y) => mix([255, 232, 150], [232, 168, 56], clamp01((y - 88) / 90)));
-  paint(img, grown(pole, 1), (x) => mix([255, 226, 140], [176, 112, 30], clamp01((x - 72) / 12)));
-  paint(img, knob(17), (x, y) => mix([255, 240, 184], [206, 142, 44], clamp01(Math.hypot(x - 73, y - 31) / 20)));
-  write(dir, 'banner', img, 64, 64);
-  console.log('hud/banner: 64 × 64 dp');
 }
 
 // ---------------------------------------------------------------------------
