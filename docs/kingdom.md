@@ -12,13 +12,13 @@ returns.
 
 ## Plots
 
-All fourteen buildings of the sheet can be built, each from its Ruler level:
+All thirteen buildings of the sheet can be built, each from its Ruler level:
 the Keep, the Treasury, the Walls and the Barracks from level 1; the Archery
 Range, the Watchtower and the Tavern from 3; the Stable, the Mage Guild and the
 Trading Post from 5; the Cartographers' Guild from 15; the Order of the Dawn
-from 20; the Dawn Gate from 25; and the Grail Wonder from 30. Every player
+from 25; and the Grail Wonder from 30. Every player
 starts with a level 1 Keep. `private.kingdom_settings()` lists them (last in
-`supabase/migrations/*_all_buildings.sql`). Where each one stands in the
+`supabase/migrations/*_order_of_the_dawn.sql`). Where each one stands in the
 painted scene, and its art, is in [Art](art.md).
 
 What each building does:
@@ -29,9 +29,15 @@ What each building does:
 | Mage Guild | Trains Battlemages at level 5, and casts one more [spell](#spells) per level | |
 | Trading Post | [Trades](#trading) with the game, and gives 2 to 4 free trade tickets a week | |
 | Cartographers' Guild | New ground pays `newGroundGoldBonus` more gold (10% at level 1, up to 50%), and the walking strip widens to `walkingStripM` (35 m to 55 m each side) | |
-| Order of the Dawn | Raises 1 to 3 [beacons](#beacons) | |
-| Dawn Gate | 1, 2 or 3 Angels a week by its level (`angelsPerWeek`) | |
+| Order of the Dawn | 1, 2 or 3 Angels a week by its level (`angelsPerWeek`) | |
 | Grail Wonder | 3,000 gold a day with the Keep tax, 25% more of everything walking harvests, and no surge can take frontier land | |
+
+The Order of the Dawn was called the Dawn Gate until December 2026, and its id
+in the code and the database is still `dawnGate`. Another building had its name
+then, `orderOfTheDawn`, which placed beacons that kept land safe. It's gone, and
+players who had built it got back what they paid
+(`supabase/migrations/*_order_of_the_dawn.sql`). `get_powers` still answers with
+no beacons, for apps from before that.
 
 The Grail Wonder's numbers are only in the sheet's description, so they're in
 `private.grail_settings()`. Its harvest bonus applies to what a walk pays when
@@ -84,20 +90,12 @@ what the sheet says, in crystal and gems.
 Tapping a spell opens its card: what it does, and what it costs beside what the
 player has ([art.md](art.md#asking-before-something-is-spent)). Rally and Far
 Sight are cast right there. Scry and Ward go on to the map, ready to aim, and
-Lure to today's detours. On the map, tapping the castle offers Scry, Ward and a
-beacon too.
+Lure to today's detours. On the map, tapping the castle offers Scry and Ward
+too.
 
 The radii and days the sheet gives only in words are in
 `private.spell_settings()`. `public.cast_spell` records each cast in
 `public.spell_casts`.
-
-## Beacons
-
-The Order of the Dawn raises `beacons` (1 to 3) with a `beaconRadiusM`
-(400 m to 800 m). A beacon goes where the player walked in the last 7 game
-days: a route tile within its radius. In any week the player walks within its
-radius again, land within its radius is safe from that week's surge, like a
-Ward. A beacon can be taken down and raised elsewhere.
 
 ## Building
 
@@ -156,7 +154,7 @@ no upkeep:
 | Archer | Archery Range, level 1 | 150 gold | 9 | 14 | 3 |
 | Knight | Stable, level 3 | 400 gold | 5 | 44 | 40 |
 | Battlemage | Mage Guild, level 5 | 700 gold, 1 crystal | 3 | 50 | 12 |
-| Angel | Dawn Gate, level 1 | 3,000 gold, 2 gems | 1, 2 or 3 by Dawn Gate level | 260 | 260 |
+| Angel | Order of the Dawn, level 1 | 3,000 gold, 2 gems | 1, 2 or 3 by its level | 260 | 260 |
 
 Attack wins fights at lairs; Defense holds the walls against the Mist (a
 unit's surge power is its Defense). Melee units (Pikemen, Knights) are the
@@ -198,7 +196,7 @@ when the unit's building **and** the Ruler reach the levels in the sheet's
 | Archer | Mist Ranger | Archery Range 2 | 11 | 200 gold | 21 | 5 |
 | Knight | Dawn Rider | Stable 4 | 17 | 550 gold | 66 | 60 |
 | Battlemage | Stormcaller | Mage Guild 5 | 23 | 950 gold, 1 crystal | 75 | 18 |
-| Angel | Seraph (Seraphim) | Dawn Gate 2 | 27 | 4,000 gold, 3 gems | 390 | 390 |
+| Angel | Seraph (Seraphim) | Order of the Dawn 2 | 27 | 4,000 gold, 3 gems | 390 | 390 |
 
 A player has **one tier of each unit**: two of the same unit side by side is
 more than a phone screen can make clear, and building the level that opens
@@ -302,7 +300,7 @@ one place:
 | A Barracks upgrade changes weekly recruits from the next Monday. | `private.weekly_recruits` |
 | No caps without a Treasury; pay beyond a cap is lost; balances above a cap are kept. | `private.treasury_caps`, `private.credit` |
 | At most 1,000 units per request (an input guard, not a game rule). | `private.kingdom_settings` |
-| The Dawn Gate's `angelsPerWeek` replaces the usual growth for Angels. | `private.weekly_recruits` |
+| The Order of the Dawn's `angelsPerWeek` replaces the usual growth for Angels. | `private.weekly_recruits` |
 | The Grail Wonder's gold a day and harvest bonus. | `private.grail_settings` |
 | A unit's speed and passives are the same at both tiers. | `private.troop` |
 

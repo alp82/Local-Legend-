@@ -89,6 +89,11 @@ const SCENES = {
     ['watchtower-1', 'Watchtower 1.png'],
     ['watchtower-2', 'Watchtower 2.png'],
     ['watchtower-3', 'Watchtower 3.png'],
+    // The floating chapel, and the Grail, which has one level.
+    ['order-of-the-dawn-1', 'Order of the Dawn 1.png'],
+    ['order-of-the-dawn-2', 'Order of the Dawn 2.png'],
+    ['order-of-the-dawn-3', 'Order of the Dawn 3.png'],
+    ['grail', 'Grail.png'],
   ],
   map: [
     ['gold-mine-1', 'Gold Mine Upgrade Progression1.png'],
@@ -122,6 +127,10 @@ const SCENE_SCALE = { kingdom: 0.5, map: 1 };
  * as white.
  */
 const GAPS = {
+  'Order of the Dawn 1.png': [[477, 69], [429, 266], [502, 276], [261, 364], [293, 350], [142, 583], [82, 632]],
+  'Order of the Dawn 2.png': [[166, 609]],
+  'Order of the Dawn 3.png': [[943, 483], [213, 600], [146, 619], [133, 616], [122, 630], [159, 623], [151, 644], [85, 676], [98, 678], [69, 681], [55, 687]],
+  'Grail.png': [[583, 155], [562, 154], [489, 154], [487, 165], [822, 341]],
   'Castle 1.png': [[311, 21]],
   'Castle 2.png': [[346, 25], [139, 305]],
   'Castle 3.png': [[356, 33]],
@@ -133,6 +142,46 @@ const GAPS = {
   'Sawmill 2.png': [[88, 312], [62, 325]],
   'Sawmill 3.png': [[315, 24], [271, 155], [579, 205], [534, 221], [516, 231], [642, 245], [634, 248], [149, 297]],
 };
+
+/** Paintings on a light grey background instead of a white one. */
+const BACKGROUND = { 'Grail.png': { white: 215, threshold: 200 } };
+
+/**
+ * A painted halo whose light reaches past its ring: the ring's middle and outer radius, how far the
+ * light goes, and the outline of what stands above or beside it (the spire, the wings), found by
+ * eye. All in the cut picture's pixels.
+ */
+const HALO = {
+  'Order of the Dawn 3.png': {
+    x: 640,
+    y: 343,
+    r: 273,
+    reach: 80,
+    keep: [
+      [[646, 0], [655, 0], [659, 42], [671, 56], [664, 90], [637, 90], [629, 56], [641, 42]],
+      [[0, 160], [160, 168], [215, 214], [270, 232], [318, 243], [352, 262], [372, 290], [372, 400], [0, 400]],
+      [[1153, 160], [1092, 172], [1050, 212], [985, 246], [935, 268], [910, 294], [910, 400], [1153, 400]],
+    ],
+  },
+};
+
+/** Fades the pale light outside a halo's ring into nothing, where the cut would leave a torn edge. */
+function softenHalo(img, { x: cx, y: cy, r, reach, keep }) {
+  const { width: w } = img;
+  const kept = keep.map(inPolygon);
+  const data = Buffer.from(img.data);
+  for (let y = 0; y < cy; y++) {
+    for (let x = 0; x < w; x++) {
+      const away = Math.hypot(x - cx, y - cy) - r;
+      const o = (y * w + x) * 4;
+      // What's kept has the light behind it, where the cut left it clear.
+      if (away <= 0 || (data[o + 3] > 0 && kept.some((inside) => inside(x, y)))) continue;
+      const near = Math.max(0, 1 - away / reach);
+      data.set([255, 236, 184, Math.round(200 * near * near)], o);
+    }
+  }
+  return { ...img, data };
+}
 
 const uiDir = join(root, 'assets', 'ui');
 rmSync(uiDir, { recursive: true, force: true });
@@ -400,8 +449,9 @@ for (const [folder, list] of Object.entries(SCENES)) {
   const dir = join(root, 'assets', folder);
   mkdirSync(dir, { recursive: true });
   for (const [name, file] of list) {
-    const cut = cutout(source(file));
-    const image = GAPS[file] ? cutWhite(cut, { from: GAPS[file] }) : cut;
+    const cut = trim(cutWhite(source(file), BACKGROUND[file]));
+    const filled = GAPS[file] ? cutWhite(cut, { ...BACKGROUND[file], from: GAPS[file] }) : cut;
+    const image = HALO[file] ? softenHalo(filled, HALO[file]) : filled;
     const w1 = Math.max(1, Math.round((image.width * SCENE_SCALE[folder]) / 3));
     const h1 = Math.max(1, Math.round((image.height * SCENE_SCALE[folder]) / 3));
     write(dir, name, image, w1, h1);

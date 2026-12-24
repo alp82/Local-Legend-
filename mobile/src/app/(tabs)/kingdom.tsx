@@ -53,9 +53,9 @@ import {
   type RecruitableUnit,
 } from '@/lib/kingdomApi';
 import { BUILDING_BLURBS, isPlot, SCENE, SPOTS, spotState, type SpotState } from '@/lib/kingdomScene';
-import { castDialog, raiseBeaconDialog, removeBeaconDialog, spellDialog, tomorrowDialog, tradeDialog, tradedDialog } from '@/lib/powerDialogs';
+import { castDialog, spellDialog, tomorrowDialog, tradeDialog, tradedDialog } from '@/lib/powerDialogs';
 import { SPELL_ORDER, spellRow, tradeGet, TRADES, tradeRow, tradeTerms } from '@/lib/powers';
-import { castSpell, type Powers, removeBeacon, trade, type TradeKind } from '@/lib/powersApi';
+import { castSpell, type Powers, trade, type TradeKind } from '@/lib/powersApi';
 import { type BuildingId, type ResourceId, type Resources, rules, type SpellId, type UnitId } from '@/lib/rules.generated';
 import { openTier, type Tier, TIER2_NAMES, tier2Gain, troopId, troopName, troopStats } from '@/lib/troops';
 import { garrisonOf, isRecruitable, recruitOutcome, unitPlural, unitStatus } from '@/lib/units';
@@ -73,6 +73,8 @@ const SKY_IMAGE = require('@/assets/kingdom/sky.jpg');
 const SKY_HEIGHT = 520;
 /** Scene pixels of sky above the Keep's flag: the top bar may cover this much. */
 const SKY_ABOVE_KEEP = 160;
+/** From this width, in dp, both pills fit in a row left of the Order of the Dawn. */
+const PILLS_IN_A_ROW = 640;
 
 function blockerText(b: Blocker) {
   switch (b.reason) {
@@ -212,7 +214,6 @@ const COMBAT: Record<BuildingId, ImageSourcePropType> = {
   tavern: require('@/assets/ui/icon-coins.png'),
   tradingPost: require('@/assets/ui/icon-coins.png'),
   cartographersGuild: require('@/assets/ui/icon-compass.png'),
-  orderOfTheDawn: SCREEN_ICONS.shield,
   dawnGate: SCREEN_ICONS.swords,
   grailWonder: require('@/assets/ui/icon-coins.png'),
 };
@@ -234,15 +235,14 @@ function resourcePill(amounts: Partial<Resources>, text: string): CombatRow['pil
   return { icon: (RESOURCES.find((r) => r.key === id) ?? RESOURCES[0]).icon, text };
 }
 
-/** What the rows of the Keep, the Trading Post, the Mage Guild and the Order of the Dawn do when tapped. */
+/** What the rows of the Keep, the Trading Post and the Mage Guild do when tapped. */
 type PowerActions = {
   castle: () => void;
   trade: (kind: TradeKind) => void;
   spell: (spell: SpellId) => void;
-  beacon: (id: number | null) => void;
 };
 
-/** Moving the castle, the Trading Post's trades, the Mage Guild's spells, or the Order of the Dawn's beacons. */
+/** Moving the castle, the Trading Post's trades, or the Mage Guild's spells. */
 function powerRows(building: BuildingId, level: number, powers: Powers | null, balances: Resources, act: PowerActions): CombatRow[] {
   if (building === 'keep') {
     return [
@@ -285,28 +285,6 @@ function powerRows(building: BuildingId, level: number, powers: Powers | null, b
         onPress: () => act.spell(spell),
       };
     });
-  }
-  if (building === 'orderOfTheDawn') {
-    const placed: CombatRow[] = powers.beacons.map((b, i) => ({
-      key: `beacon-${b.id}`,
-      title: `Beacon ${i + 1}`,
-      glyph: '🔥',
-      pills: [{ icon: SCREEN_ICONS.shield, text: `${powers.beaconRadiusM} m around it` }],
-      note: b.visitedThisWeek
-        ? 'Safe from this week’s surge'
-        : 'Walk near it this week to keep its land safe',
-      ready: b.visitedThisWeek,
-      onPress: () => act.beacon(b.id),
-    }));
-    const empty: CombatRow[] = Array.from({ length: Math.max(0, powers.beaconSlots - powers.beacons.length) }, (_, i) => ({
-      key: `slot-${i}`,
-      title: 'Place a beacon',
-      glyph: '🕯️',
-      pills: [],
-      note: 'Pick a place you walked near this week',
-      onPress: () => act.beacon(null),
-    }));
-    return [...placed, ...empty];
   }
   return [];
 }
@@ -415,13 +393,6 @@ function combatStats(building: BuildingId, level: number, nextLvl: number | null
     return [
       { label: 'Land on each side', now: level > 0 ? `${fx(level).walkingStripM} m` : '—', next: preview ? `${fx(preview).walkingStripM} m` : null },
       { label: 'Gold on new land', now: level > 0 ? pct(fx(level).newGroundGoldBonus) : '—', next: preview ? pct(fx(preview).newGroundGoldBonus) : null },
-    ];
-  }
-  if (building === 'orderOfTheDawn') {
-    const fx = (l: number) => rules.buildings.orderOfTheDawn.levels[l - 1].effects;
-    return [
-      { label: 'Beacons', now: level > 0 ? String(fx(level).beacons) : '—', next: preview ? String(fx(preview).beacons) : null },
-      { label: 'Safe land around each', now: level > 0 ? `${fx(level).beaconRadiusM} m` : '—', next: preview ? `${fx(preview).beaconRadiusM} m` : null },
     ];
   }
   if (building === 'grailWonder') {
@@ -535,9 +506,9 @@ function KingdomBuildingCard({
   /** A scout just back, to show on the Watchtower's screen. */
   scoutBack?: ScoutMission | null;
   onScoutBackSeen?: () => void;
-  /** The castle's move, or the trades, spells or beacons under Upgrade, at the building's level. */
+  /** The castle's move, or the trades or spells under Upgrade, at the building's level. */
   powerRowsFor?: (level: number) => CombatRow[];
-  /** A trade's, a spell's or a beacon's card, over the screen. */
+  /** A trade's or a spell's card, over the screen. */
   dialog: Dialog | null;
   onDialogClose: () => void;
 }) {
@@ -604,15 +575,13 @@ function KingdomBuildingCard({
       ? 'ON THE MAP'
       : building === 'tradingPost' && level > 0
       ? 'TRADES'
-      : building === 'orderOfTheDawn' && level > 0
-        ? 'BEACONS'
-        : building === 'mageGuild' && level > 0
-          ? 'UNITS AND SPELLS'
-          : unitsTrainedAt(building).length > 0
-            ? 'UNITS'
-            : building === 'watchtower' && level > 0
-              ? 'SCOUTS'
-              : undefined;
+      : building === 'mageGuild' && level > 0
+        ? 'UNITS AND SPELLS'
+        : unitsTrainedAt(building).length > 0
+          ? 'UNITS'
+          : building === 'watchtower' && level > 0
+            ? 'SCOUTS'
+            : undefined;
   return (
     <CombatBuildingScreen
       onClose={onClose}
@@ -688,6 +657,8 @@ export default function KingdomScreen() {
   const [grown, setGrown] = useState<NewLook | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [topHeight, setTopHeight] = useState(0);
+  /** Where the pills start, under the top bar. */
+  const [barHeight, setBarHeight] = useState(0);
 
   // The first steps: what this screen shows done, and the building to point at.
   const step = useTutorialStep();
@@ -698,8 +669,9 @@ export default function KingdomScreen() {
   );
   const pointAt: BuildingId | null = step?.id === 'barracks' ? 'barracks' : step?.id === 'walls' ? 'walls' : null;
   const { width } = useWindowDimensions();
-  // Push the scene down just enough that the top bar and pills cover only sky, never the Keep.
-  const sceneOffset = Math.max(0, topHeight - SKY_ABOVE_KEEP * (width / SCENE.width));
+  // Push the scene down just enough that the top bar and pills cover only sky: never the Keep, nor
+  // the Order of the Dawn, which floats at the scene's very top beside the pills.
+  const sceneOffset = Math.max(barHeight, topHeight - SKY_ABOVE_KEEP * (width / SCENE.width));
 
   useEffect(() => {
     if (!notice) return;
@@ -755,7 +727,7 @@ export default function KingdomScreen() {
     }
   }
 
-  /** Goes to the map to aim a spell, a beacon or the castle there, or to pick a detour. */
+  /** Goes to the map to aim a spell or the castle there, or to pick a detour. */
   function toMap(ask: MapAsk): null {
     setOpen(null);
     askMap(ask);
@@ -763,7 +735,7 @@ export default function KingdomScreen() {
     return null;
   }
 
-  // A trade, a spell or a beacon asks on a card, which turns into what came of it. The castle asks
+  // A trade or a spell asks on a card, which turns into what came of it. The castle asks
   // on the map, once it has a spot.
   const powerActions: PowerActions = {
     castle: () => toMap('castle'),
@@ -814,24 +786,6 @@ export default function KingdomScreen() {
         });
       }
     },
-    beacon(id) {
-      if (id === null) {
-        setDialog({ ...raiseBeaconDialog(), confirm: { label: 'Choose on the map', run: () => toMap('beacon') } });
-        return;
-      }
-      setDialog({
-        ...removeBeaconDialog(),
-        confirm: {
-          label: 'Remove',
-          danger: true,
-          run: async () => {
-            const r = await removeBeacon(id);
-            powersState.set(r.powers);
-            return null;
-          },
-        },
-      });
-    },
   };
 
   if (!state) {
@@ -870,7 +824,10 @@ export default function KingdomScreen() {
         pointerEvents="box-none"
         onLayout={(e) => setTopHeight(e.nativeEvent.layout.height)}>
         <GameHud economy={state} />
-        <View style={styles.pills} pointerEvents="box-none">
+        <View
+          style={[styles.pills, width < PILLS_IN_A_ROW && styles.stacked]}
+          pointerEvents="box-none"
+          onLayout={(e) => setBarHeight(e.nativeEvent.layout.y)}>
           <Chip icon={HAMMER_ICON} text={ready ?? `Next build ${timeOf(k.nextBuildAt)}`} />
           <Chip
             icon={MIST_ICON}
@@ -945,6 +902,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
   top: { position: 'absolute', top: 0, left: 0, right: 0 },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 12, paddingTop: 8 },
+  stacked: { flexDirection: 'column', flexWrap: 'nowrap', alignItems: 'flex-start' },
   toastWrap: { position: 'absolute', left: 12, right: 12, bottom: 12 },
   toast: {
     color: UI.text,

@@ -1,4 +1,4 @@
-// The words of the cards a spell, a trade, a beacon and moving the castle open
+// The words of the cards a spell, a trade and moving the castle open
 // (components/dialog-card.tsx): what each does, what it costs, and what came of it. Who casts it and where is the screen's business.
 
 import type { Dialog } from '@/components/dialog-card';
@@ -94,34 +94,9 @@ export function tradedDialog(r: TradeResult): Dialog {
   };
 }
 
-const BEACON = { tone: 'gold', kicker: 'Order of the Dawn', scene: 'beacon' } as const;
-const BEACON_BODY = 'The land around it is safe from the Sunday surge, as long as you walk near it that week.';
-
-/** Placing a beacon, from the Order of the Dawn: the spot is picked on the map. */
-export function raiseBeaconDialog(): Dialog {
-  return { ...BEACON, title: 'Place a beacon', body: `Pick a place you walked near this week. ${BEACON_BODY}` };
-}
-
-/** Taking a beacon down. */
-export function removeBeaconDialog(): Dialog {
-  return {
-    ...BEACON,
-    title: 'Remove this beacon?',
-    body: 'The land around it is no longer safe. You can place the beacon somewhere else.',
-    close: 'Keep it',
-  };
-}
-
-/** A spell or a beacon aimed at a spot on the map. With a `note`, the spell can't be cast now. */
+/** A spell aimed at a spot on the map. With a `note`, the spell can't be cast now. */
 export function aimDialog(power: MapPower, powers: Powers, balances: Resources | undefined): Dialog {
-  if (power === 'beacon') return { ...BEACON, title: 'Place a beacon here?', body: BEACON_BODY };
   return { ...spellDialog(power, powers, balances), title: `Cast ${rules.spells[power].name} here?` };
-}
-
-/** What came of raising a beacon. */
-export function beaconDialog(r: { ok: true } | ({ ok: false; reason: string } & Record<string, unknown>)): Dialog {
-  if (!r.ok) return { ...BEACON, tone: 'bad', title: 'Not here', body: refusalText(r), close: 'Close' };
-  return { ...BEACON, title: 'Beacon placed!', body: BEACON_BODY, done: true };
 }
 
 const CASTLE = { tone: 'gold', kicker: 'Your castle', scene: 'castle' } as const;

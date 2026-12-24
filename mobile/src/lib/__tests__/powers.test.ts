@@ -14,9 +14,6 @@ const NONE: Powers = {
   farSightCastToday: false,
   rallyReady: false,
   tomorrowOffers: null,
-  beaconSlots: 0,
-  beaconRadiusM: 0,
-  beacons: [],
   wards: [],
   scries: [],
 };
@@ -83,7 +80,6 @@ describe('spellRow', () => {
 describe('refusalText', () => {
   it('explains a refusal', () => {
     expect(refusalText({ ok: false, reason: 'not_enough', missing: { gems: 1 } })).toBe('Missing 1 gem.');
-    expect(refusalText({ ok: false, reason: 'not_visited', radiusM: 400 })).toContain('400 m');
   });
 });
 
@@ -95,23 +91,19 @@ describe('the map', () => {
     expect((ring[0][1] - 50) * 111_320).toBeCloseTo(1000, 0);
   });
 
-  it('draws beacons, Wards and Scry patches', () => {
+  it('draws Wards and Scry patches', () => {
     const powers: Powers = {
       ...NONE,
-      beaconRadiusM: 400,
-      beacons: [{ id: 1, lat: 50, lng: 20, placedAt: '', visitedThisWeek: false }],
       wards: [{ id: 2, lat: 50, lng: 20, radiusM: 1000, until: '' }],
+      scries: [{ id: 3, lat: 50, lng: 20, radiusM: 500, until: '' }],
     };
     const fc = JSON.parse(zonesJson(powers));
-    expect(fc.features.map((f: { properties: { kind: string; faded: boolean } }) => [f.properties.kind, f.properties.faded])).toEqual([
-      ['ward', false],
-      ['beacon', true],
-    ]);
+    expect(fc.features.map((f: { properties: { kind: string } }) => f.properties.kind)).toEqual(['scry', 'ward']);
   });
 
   it('offers what can be aimed at a point', () => {
     expect(mapPowers(null)).toEqual([]);
     expect(mapPowers({ ...NONE, mageGuildLevel: 2 })).toEqual(['scry']);
-    expect(mapPowers({ ...NONE, mageGuildLevel: 3, beaconSlots: 1 })).toEqual(['scry', 'ward', 'beacon']);
+    expect(mapPowers({ ...NONE, mageGuildLevel: 3 })).toEqual(['scry', 'ward']);
   });
 });

@@ -1,5 +1,5 @@
 // The game's own question and answer card, in place of the phone's alert box: casting a spell,
-// trading, raising a beacon (the Kingdom and the map), and the few small questions elsewhere.
+// trading (the Kingdom and the map), and the few small questions elsewhere.
 // A painting of what it's about (card-scene.tsx), a name plate, what it does, what it costs against
 // what the player has, and the button to do it. The card waits while the server answers, then turns
 // into the answer: the painting flashes and sparkles when it worked, and the reason when it didn't.

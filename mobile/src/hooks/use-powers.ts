@@ -7,7 +7,7 @@ import { fetchPowers, type Powers } from '@/lib/powersApi';
 import { supabaseConfigError } from '@/lib/supabase';
 
 /**
- * The Trading Post's tickets, the Mage Guild's spells, and the beacons, Wards and Scry
+ * The Trading Post's tickets, the Mage Guild's spells, and the Wards and Scry
  * patches, loaded when the screen gains focus and when the app comes back.
  */
 export function usePowers(enabled = true) {

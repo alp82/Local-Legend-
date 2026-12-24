@@ -1,5 +1,5 @@
 -- pgTAP tests for every building and unit (supabase/migrations/*_all_buildings.sql):
--- all fourteen buildings and five units, the Dawn Gate's Angels, the Grail
+-- all thirteen buildings and five units, the Order of the Dawn's Angels, the Grail
 -- Wonder's gold, harvest and frontier, the Cartographers' Guild's new-ground
 -- gold, and mine upgrades.
 -- Run with: npx supabase test db
@@ -65,7 +65,7 @@ $$;
 -- Every building and unit (a1)
 -- ---------------------------------------------------------------------------
 
-select is(cardinality((private.kingdom_settings()).plots), 14, 'All fourteen buildings can be built');
+select is(cardinality((private.kingdom_settings()).plots), 13, 'All thirteen buildings can be built');
 select is((private.kingdom_settings()).recruitable_units, array['pikeman', 'archer', 'knight', 'battlemage', 'angel'],
   'and all five units recruited');
 select is(
@@ -76,14 +76,14 @@ select is(
 
 select private.ensure_economy(pg_temp.u(1));
 select is(private.recruit(pg_temp.u(1), 'angel', 1, gen_random_uuid(), now()) ->> 'reason', 'needs_building',
-  'Angels need a Dawn Gate');
+  'Angels need the Order of the Dawn');
 select pg_temp.built(pg_temp.u(1), 'dawnGate', 1, '2026-11-02');
 select pg_temp.built(pg_temp.u(1), 'dawnGate', 2, '2026-11-10');
 select pg_temp.built(pg_temp.u(1), 'dawnGate', 3, '2026-11-17');
 select is(
   array[private.weekly_recruits(pg_temp.u(1), 'angel', '2026-11-09'), private.weekly_recruits(pg_temp.u(1), 'angel', '2026-11-16'),
         private.weekly_recruits(pg_temp.u(1), 'angel', '2026-11-23')],
-  array[1, 2, 3], 'The Dawn Gate sends 1, 2 or 3 Angels a week by its level');
+  array[1, 2, 3], 'The Order of the Dawn sends 1, 2 or 3 Angels a week by its level');
 select pg_temp.built(pg_temp.u(1), 'stable', 3, '2026-11-02');
 select pg_temp.built(pg_temp.u(1), 'stable', 5, '2026-11-17');
 select is(

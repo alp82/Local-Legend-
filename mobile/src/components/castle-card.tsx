@@ -1,7 +1,6 @@
 // The castle's panel, once the player's castle is tapped on the map (or its button, which flies
 // there): what it can do from here, as a row of picture buttons, so it stays low and the castle
-// stays in view above it. A scout needs the Watchtower; Scry, Ward and the beacon need the Mage
-// Guild and the Order of the Dawn. What isn't built yet isn't shown. Each one goes on to a card of
+// stays in view above it. A scout needs the Watchtower; Scry and Ward need the Mage Guild. What isn't built yet isn't shown. Each one goes on to a card of
 // its own, or waits for a tap on the map. It's the one place on the map for all of them.
 
 import { useState } from 'react';
@@ -33,7 +32,7 @@ export function CastleCard({
   line?: string;
   /** The scouts are loading, after a tap on theirs. */
   scouting: boolean;
-  /** Scry, Ward and the beacon, the ones the player has. */
+  /** Scry and Ward, the ones the player has. */
   powers: MapPower[];
   /** Without a Watchtower, or an army, there's none. */
   onScout?: () => void;

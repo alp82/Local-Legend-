@@ -16,15 +16,22 @@ export type Spot = {
   y: number;
   /** The building is part of the painting (the Keep on the hill, the Walls' gate). */
   painted?: boolean;
+  /** How wide its painting is, in scene pixels, where it isn't PLOT_ART. */
+  size?: number;
+  /** It hangs in the sky: it drifts gently, and its shape shows in the haze before it's built. */
+  floats?: boolean;
 };
+
+/** How wide a building's painting is on a fenced plot, in scene pixels. */
+export const PLOT_ART = 207;
 
 /**
  * Nine fenced plots for nine buildings, plus the painted Keep and gate. Earlier unlocks sit
  * closer to the path from the gate; the mockup's placements are kept where it had them
  * (Treasury top left, Mage Guild's dome top right, Stable on the right). The Archery Range has
- * the far top-right plot. The three late buildings (Ruler 20+) have no fenced plot or art yet:
- * the Order of the Dawn stands at the inner gatehouse, the Dawn Gate by the great tree under the
- * Keep, and the Grail Wonder on the compass square in the middle of town.
+ * the far top-right plot. The two late buildings have no fenced plot: the Order of the Dawn
+ * (dawnGate) floats in the sky to the right of the Keep, clear of its flag and of the pills over
+ * the left of the sky, and the Grail Wonder stands on the compass square in the middle of town.
  */
 export const SPOTS: Spot[] = [
   { building: 'keep', x: 560, y: 300, painted: true },
@@ -38,9 +45,8 @@ export const SPOTS: Spot[] = [
   { building: 'tradingPost', x: 805, y: 712 },
   { building: 'cartographersGuild', x: 835, y: 1048 },
   { building: 'archeryRange', x: 835, y: 478 },
-  { building: 'orderOfTheDawn', x: 355, y: 585 },
-  { building: 'dawnGate', x: 395, y: 300 },
-  { building: 'grailWonder', x: 458, y: 738 },
+  { building: 'dawnGate', x: 800, y: 210, size: 280, floats: true },
+  { building: 'grailWonder', x: 458, y: 738, size: 250 },
 ];
 
 export type SpotState =
@@ -79,7 +85,6 @@ export const BUILDING_BLURBS: Record<BuildingId, string> = {
   mageGuild: 'Trains Battlemages and teaches you spells.',
   tradingPost: 'Trade one resource for another.',
   cartographersGuild: 'New land pays more gold, and your walks claim a wider strip.',
-  orderOfTheDawn: 'Place beacons where you walk every week. The land around them is safe from surges.',
   dawnGate: 'Brings Angels, the strongest units.',
   grailWonder: 'Pays 3,000 gold a day, adds 25% to every walk, and the Mist can’t take your land.',
 };

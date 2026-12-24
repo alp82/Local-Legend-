@@ -1105,9 +1105,7 @@ export type Database = {
       };
       merge_artifact: { Args: { p_artifact: string; p_stars: number }; Returns: Json };
       move_castle: { Args: { p_lat: number; p_lng: number }; Returns: Json };
-      place_beacon: { Args: { p_lat: number; p_lng: number; p_request_id: string }; Returns: Json };
       record_app_open: { Args: { p_open_id: string; p_time_zone?: string }; Returns: Json };
-      remove_beacon: { Args: { p_id: number }; Returns: Json };
       recruit_units: {
         Args: { p_count: number; p_request_id: string; p_tier?: number; p_unit: string };
         Returns: Json;

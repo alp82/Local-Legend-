@@ -383,7 +383,7 @@ update auth.users set created_at = '2026-01-01 12:00 UTC' where id = pg_temp.u(1
 select pg_temp.act_as(pg_temp.u(13));
 select is(public.get_kingdom('Europe/Warsaw') -> 'kingdom' -> 'buildings',
   '{"keep": 1, "treasury": 0, "walls": 0, "barracks": 0, "archeryRange": 0, "watchtower": 0, "tavern": 0,
-    "stable": 0, "mageGuild": 0, "tradingPost": 0, "cartographersGuild": 0, "orderOfTheDawn": 0, "dawnGate": 0,
+    "stable": 0, "mageGuild": 0, "tradingPost": 0, "cartographersGuild": 0, "dawnGate": 0,
     "grailWonder": 0}'::jsonb, 'A new kingdom has only the Keep, at level 1');
 select is(public.build_building('walls', 1, pg_temp.r(1301)) ->> 'ok', 'true', 'build_building builds');
 select is(

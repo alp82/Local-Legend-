@@ -38,7 +38,7 @@ const ARMY: ArmyRules = {
 };
 
 const NONE = { keep: 1, treasury: 0, walls: 0, barracks: 0, archeryRange: 0, watchtower: 0, tavern: 0 };
-const LATE = { stable: 0, mageGuild: 0, tradingPost: 0, cartographersGuild: 0, orderOfTheDawn: 0, dawnGate: 0, grailWonder: 0 };
+const LATE = { stable: 0, mageGuild: 0, tradingPost: 0, cartographersGuild: 0, dawnGate: 0, grailWonder: 0 };
 
 function kingdom(overrides: Partial<Kingdom> = {}): Kingdom {
   return {
@@ -210,6 +210,6 @@ describe('unlock ladder', () => {
     expect(at(11)).toContain('Mist Rangers (Archery Range Lv 2)');
     expect(at(17)).toContain('Dawn Riders (Stable Lv 4)');
     expect(at(23)).toContain('Stormcallers (Mage Guild Lv 5)');
-    expect(at(27)).toContain('Seraphim (Dawn Gate Lv 2)');
+    expect(at(27)).toContain('Seraphim (Order of the Dawn Lv 2)');
   });
 });

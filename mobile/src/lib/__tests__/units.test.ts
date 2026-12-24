@@ -5,7 +5,7 @@ import { rules, type UnitId } from '../rules.generated';
 import { garrisonOf, recruitOutcome, UNIT_INFO, unitStatus } from '../units';
 
 /** The buildings past the first seven, all empty. */
-const LATE = { stable: 0, mageGuild: 0, tradingPost: 0, cartographersGuild: 0, orderOfTheDawn: 0, dawnGate: 0, grailWonder: 0 };
+const LATE = { stable: 0, mageGuild: 0, tradingPost: 0, cartographersGuild: 0, dawnGate: 0, grailWonder: 0 };
 
 function kingdom(overrides: Partial<Kingdom> = {}): Kingdom {
   return {

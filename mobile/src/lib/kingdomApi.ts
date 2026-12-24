@@ -32,7 +32,6 @@ export const PLOTS = [
   'mageGuild',
   'tradingPost',
   'cartographersGuild',
-  'orderOfTheDawn',
   'dawnGate',
   'grailWonder',
 ] as const satisfies readonly BuildingId[];
