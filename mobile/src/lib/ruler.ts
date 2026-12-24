@@ -1,13 +1,13 @@
 // What the Ruler screen says about the levels ahead: which Ruler level unlocks what, read from the
 // rules. A building opens at its unlock level; a higher building level waits for the Keep, which
 // waits for the Ruler (rules.buildings.*.levels[].requiredRulerLevel), so units trained above
-// level 1 come later than their building. A unit's Tier II comes at its own Ruler level, or later
-// when its building level needs a higher one.
+// level 1 come later than their building. A unit's Tiers II and III come at their own Ruler levels, or
+// later when the building level needs a higher one.
 
 import type { WeekGoals } from './economyApi';
 import { unitPlural } from './units';
 import { type BuildingId, rules, type UnitId } from './rules.generated';
-import { type Tier, TIER2_NAMES } from './troops';
+import { type Tier, TIER_NAMES } from './troops';
 
 /** What the Ruler screen pictures an unlock with. */
 export type UnlockArt = { kind: 'unit'; id: UnitId; tier?: Tier } | { kind: 'building'; id: BuildingId } | { kind: 'mines' } | { kind: 'builder' };
@@ -51,12 +51,14 @@ export function unlockLadder(): Unlock[] {
         note: `${rules.buildings[u.building].name} Lv ${u.buildingLevel}`,
         art: { kind: 'unit', id },
       });
-    const b = rules.buildings[u.building].levels[u.tier2.buildingLevel - 1];
-    add(Math.max(u.tier2.rulerLevel, b.requiredRulerLevel, rules.buildings[u.building].unlockRulerLevel), {
-      name: TIER2_NAMES[id].many,
-      note: `${rules.buildings[u.building].name} Lv ${u.tier2.buildingLevel}`,
-      art: { kind: 'unit', id, tier: 2 },
-    });
+    for (const [tier, t] of [[2, u.tier2], [3, u.tier3]] as const) {
+      const b = rules.buildings[u.building].levels[t.buildingLevel - 1];
+      add(Math.max(t.rulerLevel, b.requiredRulerLevel, rules.buildings[u.building].unlockRulerLevel), {
+        name: TIER_NAMES[tier][id].many,
+        note: `${rules.buildings[u.building].name} Lv ${t.buildingLevel}`,
+        art: { kind: 'unit', id, tier },
+      });
+    }
   }
   for (const id of Object.keys(rules.buildings) as BuildingId[]) {
     const b = rules.buildings[id];

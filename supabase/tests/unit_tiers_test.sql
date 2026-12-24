@@ -109,7 +109,7 @@ select is(private.troop('pikeman') - array['id', 'name', 'building', 'recruitsPe
 select is(private.troop('pikeman-2') - array['name', 'recruitsPerWeek', 'cost', 'upgradeCost'],
   '{"id": "pikeman", "building": "barracks", "tier": 2, "buildingLevel": 2, "rulerLevel": 5, "power": 9, "attack": 3, "defense": 9}'::jsonb,
   'With -2 it is Tier II, with its own numbers');
-select is(array[private.troop('pikeman-3'), private.troop('dragon'), private.troop('-2'), private.troop(null)],
+select is(array[private.troop('pikeman-4'), private.troop('dragon'), private.troop('-2'), private.troop(null)],
   array[null, null, null, null]::jsonb[], 'Other ids are no troop');
 select is(
   (select jsonb_object_agg(u.key, jsonb_build_array(u.value -> 'building', u.value -> 'tier2' -> 'buildingLevel', u.value -> 'tier2' -> 'rulerLevel'))
@@ -157,8 +157,8 @@ select is((private.recruit_pool(pg_temp.u(1), 'pikeman', '2026-12-07') ->> 'avai
 select is(private.weekly_recruits(pg_temp.u(1), 'pikeman', '2026-12-07'), 18, 'and the Barracks'' +25% a level stays');
 select is(pg_temp.outcome(private.recruit(pg_temp.u(1), 'pikeman', 1, pg_temp.r(5), pg_temp.t())), 'ok',
   'An app from before tiers still gets the Tier I unit it shows');
-select throws_ok($$select private.recruit(pg_temp.u(1), 'pikeman', 1, pg_temp.r(6), pg_temp.t(), 3)$$, '22023', null,
-  'There is no Tier III yet');
+select throws_ok($$select private.recruit(pg_temp.u(1), 'pikeman', 1, pg_temp.r(6), pg_temp.t(), 4)$$, '22023', null,
+  'There is no Tier IV');
 select throws_ok($$select private.recruit(pg_temp.u(1), 'pikeman-2', 1, pg_temp.r(6), pg_temp.t())$$, '22023', null,
   'A troop id isn''t a unit to recruit');
 

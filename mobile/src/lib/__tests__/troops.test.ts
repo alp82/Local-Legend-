@@ -7,11 +7,12 @@ import type { Kingdom } from '../kingdomApi';
 import { unlockLadder } from '../ruler';
 import { rules, type UnitId } from '../rules.generated';
 import {
+  nextTierText,
   openTier,
-  TIER2_NAMES,
+  TIER_NAMES,
   TROOP_IDS,
-  tier2Gain,
-  tier2NeedsText,
+  tierGain,
+  tierNumeral,
   tierOf,
   troopId,
   troopName,
@@ -96,38 +97,75 @@ describe('Tier II rules', () => {
   });
 });
 
-describe('troop ids', () => {
-  it('keeps Tier I under the unit id and Tier II with -2, as the server does', () => {
-    expect(troopId('pikeman', 1)).toBe('pikeman');
-    expect(troopId('pikeman', 2)).toBe('pikeman-2');
-    expect(unitOf('knight-2')).toBe('knight');
-    expect(tierOf('knight-2')).toBe(2);
-    expect(tierOf('knight')).toBe(1);
-    expect(TROOP_IDS).toHaveLength(UNITS.length * 2);
+describe('Tier III in the rules', () => {
+  it('opens each unit after its Tier II, within its building', () => {
+    const at = (id: UnitId) => [rules.units[id].tier3.buildingLevel, rules.units[id].tier3.rulerLevel];
+    expect(at('pikeman')).toEqual([4, 14]);
+    expect(at('archer')).toEqual([3, 20]);
+    expect(at('knight')).toEqual([5, 26]);
+    expect(at('battlemage')).toEqual([5, 29]);
+    expect(at('angel')).toEqual([3, 30]);
+    for (const id of UNITS) {
+      const u = rules.units[id];
+      expect(u.tier3.buildingLevel).toBeGreaterThanOrEqual(u.tier2.buildingLevel);
+      expect(u.tier3.buildingLevel).toBeLessThanOrEqual(rules.buildings[u.building].levels.length);
+      expect(u.tier3.rulerLevel).toBeGreaterThan(u.tier2.rulerLevel);
+    }
   });
 
-  it('names Tier II troops by their own names, in plural unless one', () => {
+  it('is the defensive tier: the same Attack, 2.5x Tier I Defense', () => {
+    for (const id of UNITS) {
+      const u = rules.units[id];
+      expect(u.tier3.attack).toBe(u.tier2.attack);
+      expect(u.tier3.defense).toBe(Math.round(u.defense * 2.5));
+      expect(u.tier3.power).toBe(u.tier3.defense);
+      expect(u.tier3.cost.gold).toBeGreaterThan(u.tier2.cost.gold);
+    }
+  });
+});
+
+describe('troop ids', () => {
+  it('keeps Tier I under the unit id and the others with -2 and -3, as the server does', () => {
+    expect(troopId('pikeman', 1)).toBe('pikeman');
+    expect(troopId('pikeman', 2)).toBe('pikeman-2');
+    expect(troopId('pikeman', 3)).toBe('pikeman-3');
+    expect(unitOf('knight-2')).toBe('knight');
+    expect(unitOf('knight-3')).toBe('knight');
+    expect(tierOf('knight-3')).toBe(3);
+    expect(tierOf('knight-2')).toBe(2);
+    expect(tierOf('knight')).toBe(1);
+    expect(TROOP_IDS).toHaveLength(UNITS.length * 3);
+  });
+
+  it('names Tier II and III troops by their own names, in plural unless one', () => {
     expect(troopName('pikeman')).toBe('Pikeman');
     expect(troopName('pikeman', 3)).toBe('Pikemen');
     expect(troopName('pikeman-2', 3)).toBe('Shieldwardens');
     expect(troopName('archer-2', 1)).toBe('Mist Ranger');
     expect(troopName('angel-2', 2)).toBe('Seraphim');
-    expect(UNITS.every((u) => TIER2_NAMES[u].one !== rules.units[u].name)).toBe(true);
+    expect(troopName('pikeman-3', 3)).toBe('Lionguards');
+    expect(troopName('angel-3', 1)).toBe('Archangel');
+    const names = UNITS.flatMap((u) => [rules.units[u].name, TIER_NAMES[2][u].one, TIER_NAMES[3][u].one]);
+    expect(new Set(names).size).toBe(names.length);
+    expect(([1, 2, 3] as const).map(tierNumeral)).toEqual(['I', 'II', 'III']);
   });
 
-  it('says what Tier II adds', () => {
-    expect(tier2Gain('pikeman')).toEqual({ attack: 1, defense: 3 });
-    expect(tier2Gain('knight')).toEqual({ attack: 22, defense: 20 });
+  it('says what a tier adds to the one before', () => {
+    expect(tierGain('pikeman', 1)).toBeNull();
+    expect(tierGain('pikeman', 2)).toEqual({ attack: 1, defense: 3 });
+    expect(tierGain('knight', 2)).toEqual({ attack: 22, defense: 20 });
+    expect(tierGain('knight', 3)).toEqual({ attack: 0, defense: 40 });
   });
 
   it('reads the stats of each tier', () => {
     expect(troopStats('pikeman')).toMatchObject({ attack: 2, defense: 6 });
     expect(troopStats('pikeman-2')).toMatchObject({ attack: 3, defense: 9, power: 9 });
     expect(troopStats('knight-2').attack).toBe(66);
+    expect(troopStats('pikeman-3')).toMatchObject({ attack: 3, defense: 15, power: 15 });
   });
 
-  it('adds up both tiers, and ignores unknown keys', () => {
-    expect(troopsTotal({ pikeman: 2, 'pikeman-2': 2 }, (s) => s.power)).toBe(2 * 6 + 2 * 9);
+  it('adds up every tier, and ignores unknown keys', () => {
+    expect(troopsTotal({ pikeman: 2, 'pikeman-2': 2, 'pikeman-3': 2 }, (s) => s.power)).toBe(2 * 6 + 2 * 9 + 2 * 15);
     expect(troopsTotal({ ['nobody' as never]: 5 }, (s) => s.power)).toBe(0);
   });
 });
@@ -137,13 +175,18 @@ describe('openTier', () => {
     expect(openTier('pikeman', { barracks: 1 }, 30)).toBe(1);
     expect(openTier('pikeman', { barracks: 2 }, 4)).toBe(1);
     expect(openTier('pikeman', { barracks: 2 }, 5)).toBe(2);
+    expect(openTier('pikeman', { barracks: 4 }, 13)).toBe(2);
+    expect(openTier('pikeman', { barracks: 3 }, 30)).toBe(2);
+    expect(openTier('pikeman', { barracks: 4 }, 14)).toBe(3);
   });
 
   it('says what is still missing', () => {
-    expect(tier2NeedsText('pikeman', { barracks: 1 }, 1)).toBe('Shieldwardens at Barracks level 2 and Ruler level 5');
-    expect(tier2NeedsText('pikeman', { barracks: 2 }, 1)).toBe('Shieldwardens at Ruler level 5');
-    expect(tier2NeedsText('pikeman', { barracks: 1 }, 9)).toBe('Shieldwardens at Barracks level 2');
-    expect(tier2NeedsText('pikeman', { barracks: 2 }, 5)).toBeNull();
+    expect(nextTierText('pikeman', { barracks: 1 }, 1)).toBe('Shieldwardens at Barracks level 2 and Ruler level 5');
+    expect(nextTierText('pikeman', { barracks: 2 }, 1)).toBe('Shieldwardens at Ruler level 5');
+    expect(nextTierText('pikeman', { barracks: 1 }, 9)).toBe('Shieldwardens at Barracks level 2');
+    expect(nextTierText('pikeman', { barracks: 2 }, 5)).toBe('Lionguards at Barracks level 4 and Ruler level 14');
+    expect(nextTierText('pikeman', { barracks: 4 }, 5)).toBe('Lionguards at Ruler level 14');
+    expect(nextTierText('pikeman', { barracks: 4 }, 14)).toBeNull();
   });
 });
 
@@ -151,13 +194,14 @@ describe('costs', () => {
   it('prices recruits by tier', () => {
     expect(unitCost('pikeman', 3).gold).toBe(180);
     expect(unitCost('pikeman', 3, 2).gold).toBe(240);
+    expect(unitCost('pikeman', 3, 3).gold).toBe(330);
   });
 });
 
 describe('garrison', () => {
-  it('counts both tiers, or one', () => {
-    const k = kingdom({ garrison: { archer: 4, 'archer-2': 6 } });
-    expect(garrisonOf('archer', k)).toBe(10);
+  it('counts every tier, or one', () => {
+    const k = kingdom({ garrison: { archer: 4, 'archer-2': 6, 'archer-3': 1 } });
+    expect(garrisonOf('archer', k)).toBe(11);
     expect(garrisonAt('archer', 1, k)).toBe(4);
     expect(garrisonAt('archer', 2, k)).toBe(6);
   });
@@ -180,7 +224,7 @@ describe('outcomes', () => {
 
 });
 
-describe('armies with Tier II', () => {
+describe('armies with Tiers II and III', () => {
   it('attacks with each tier at its own Attack, as the server counts it', () => {
     expect(attackOf({ 'knight-2': 4 })).toBe(264);
     expect(attackOf({ pikeman: 10, 'pikeman-2': 10, 'archer-2': 10 })).toBe(260);
@@ -188,9 +232,11 @@ describe('armies with Tier II', () => {
 
   it('marches at the unit speed whatever the tier', () => {
     expect(marchMinutes({ 'knight-2': 2 }, 800, ARMY)).toBe(marchMinutes({ knight: 2 }, 800, ARMY));
+    expect(marchMinutes({ 'knight-3': 2 }, 800, ARMY)).toBe(marchMinutes({ knight: 2 }, 800, ARMY));
   });
 
-  it('never loses Mist Rangers either', () => {
+  it('never loses Mist Rangers or Sentinels either', () => {
+    expect(previewBattle({ 'pikeman-3': 10, 'archer-3': 10 }, 1000, ARMY)).toMatchObject({ lost: { 'archer-3': 0 } });
     expect(previewBattle({ pikeman: 10, 'pikeman-2': 10, 'archer-2': 10 }, 1000, ARMY)).toMatchObject({
       won: false,
       lost: { pikeman: 3, 'pikeman-2': 3, 'archer-2': 0 },
@@ -204,12 +250,17 @@ describe('armies with Tier II', () => {
 });
 
 describe('unlock ladder', () => {
-  it('lists each Tier II at its Ruler level, by its own name', () => {
+  it('lists each tier at its Ruler level, by its own name', () => {
     const at = (level: number) => unlockLadder().find((u) => u.level === level)?.items ?? [];
     expect(at(5)).toContain('Shieldwardens (Barracks Lv 2)');
     expect(at(11)).toContain('Mist Rangers (Archery Range Lv 2)');
     expect(at(17)).toContain('Dawn Riders (Stable Lv 4)');
     expect(at(23)).toContain('Stormcallers (Mage Guild Lv 5)');
     expect(at(27)).toContain('Seraphim (Order of the Dawn Lv 2)');
+    expect(at(14)).toContain('Lionguards (Barracks Lv 4)');
+    expect(at(20)).toContain('Sentinels (Archery Range Lv 3)');
+    expect(at(26)).toContain('Paladins (Stable Lv 5)');
+    expect(at(29)).toContain('Wardweavers (Mage Guild Lv 5)');
+    expect(at(30)).toContain('Archangels (Order of the Dawn Lv 3)');
   });
 });

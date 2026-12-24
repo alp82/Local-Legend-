@@ -63,4 +63,4 @@ notifications and in accessibility labels.
 ## Units
 
 Each unit has a line for each tier in `mobile/src/lib/units.ts` (`UNIT_INFO`). It
-says what the unit is good at, and the two tiers never share a line.
+says what the unit is good at, and no two tiers share a line.

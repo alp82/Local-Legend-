@@ -543,6 +543,7 @@ export type Database = {
           stone: number;
           time_zone: string;
           time_zone_set_at: string | null;
+          top_tier: number;
           trade_tickets: number;
           updated_at: string;
           user_id: string;
@@ -1075,7 +1076,7 @@ export type Database = {
       get_look: { Args: Record<PropertyKey, never>; Returns: Json };
       get_ruler: { Args: Record<PropertyKey, never>; Returns: Json };
       get_ruler_stats: { Args: Record<PropertyKey, never>; Returns: Json };
-      get_kingdom: { Args: { p_time_zone?: string }; Returns: Json };
+      get_kingdom: { Args: { p_time_zone?: string; p_top_tier?: number }; Returns: Json };
       get_mine: { Args: { p_site: string }; Returns: Json };
       get_sites: {
         Args: { east: number; north: number; south: number; west: number };

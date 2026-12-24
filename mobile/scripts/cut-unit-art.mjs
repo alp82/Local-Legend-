@@ -1,8 +1,9 @@
 // Cuts the units' paintings (UI Assets/, 1086 × 1448, one per unit and tier) for the app, into
 // assets/units/ (docs/art.md, "Unit art"). Run from mobile/ after changing them:
-//   node scripts/cut-unit-art.mjs
+//   node scripts/cut-unit-art.mjs                          (all of them: several minutes)
+//   node scripts/cut-unit-art.mjs pikeman-3 archer-3 …     (only these)
 // Each crop of the figure stands over the sky and castles of the kingdom painting, so every unit
-// looks the same everywhere. Tier 1 is <unit>-*, tier 2 is <unit>-2-*:
+// looks the same everywhere. Tier 1 is <unit>-*, tier 2 is <unit>-2-*, tier 3 is <unit>-3-*:
 //   portrait: the unit screen's gold frame, filled edge to edge behind its laurels and shield;
 //   thumb: the square in a building's "Trained here" rows;
 //   card: the Army tab's card;
@@ -37,15 +38,11 @@ function frame(img, x0, y0, w, h) {
 }
 
 /**
- * The tier 2 Angel came on black, with a ragged white and yellow edge where the light of its
- * staff was cut off. This clears the black (and the gaps it shows through), softens the edge,
- * and paints the light back as a soft round glow.
+ * Where the black behind a painting is: every black area on its border, and every gap inside the
+ * figure of more than `gap` pixels, which is big enough not to be shading.
  */
-function cleanAngel(img) {
-  const { width: w, height: h } = img;
-  const data = Buffer.from(img.data);
+function blackBehind({ width: w, height: h, data }, gap) {
   const dark = (p) => Math.max(data[p * 4], data[p * 4 + 1], data[p * 4 + 2]) < 14;
-  // Connected black areas: the ones on the border, and any gap big enough not to be shading.
   const seen = new Uint8Array(w * h);
   const clear = new Uint8Array(w * h);
   for (let start = 0; start < w * h; start++) {
@@ -65,8 +62,42 @@ function cleanAngel(img) {
         }
       }
     }
-    if (border || area.length > 220) for (const p of area) clear[p] = 1;
+    if (border || area.length > gap) for (const p of area) clear[p] = 1;
   }
+  return clear;
+}
+
+/** How solid the painting is at a pixel: one pixel in from the cut, half clear the next, so no fringe is left. */
+function edgeAlpha(clear, w, h, x, y) {
+  if (clear[y * w + x]) return 0;
+  let near = 3;
+  for (let j = -2; j <= 2; j++) {
+    for (let i = -2; i <= 2; i++) {
+      const xx = x + i;
+      const yy = y + j;
+      if (xx >= 0 && yy >= 0 && xx < w && yy < h && clear[yy * w + xx]) near = Math.min(near, Math.hypot(i, j));
+    }
+  }
+  return Math.round(255 * clamp01((near - 1) / 1.2));
+}
+
+/** A painting that came on black, cut out of it. */
+function cutBlack(img) {
+  const { width: w, height: h } = img;
+  const data = Buffer.from(img.data);
+  const clear = blackBehind(img, 600);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) data[(y * w + x) * 4 + 3] = edgeAlpha(clear, w, h, x, y);
+  return { width: w, height: h, data };
+}
+
+/**
+ * The tier 2 Angel came on black, with a ragged white and yellow edge where the light of its
+ * staff was cut off. This clears the black (and the gaps it shows through), softens the edge,
+ * and paints the light back as a soft round glow.
+ */
+function cleanAngel(img) {
+  const { width: w, height: h, data } = img;
+  const clear = blackBehind(img, 220);
   // The staff's light: the area around its ring, up and right of the wing, less the ring's spikes.
   const cx = 853;
   const cy = 167;
@@ -90,16 +121,7 @@ function cleanAngel(img) {
         out.set([...mix([255, 214, 120], [255, 244, 206], a).map(Math.round), Math.round(a * 255)], p * 4);
         continue;
       }
-      // One pixel in from the cut, and half clear the one after, so no fringe is left.
-      let near = 3;
-      for (let j = -2; j <= 2; j++) {
-        for (let i = -2; i <= 2; i++) {
-          const xx = x + i;
-          const yy = y + j;
-          if (xx >= 0 && yy >= 0 && xx < w && yy < h && clear[yy * w + xx]) near = Math.min(near, Math.hypot(i, j));
-        }
-      }
-      out[p * 4 + 3] = Math.round(255 * clamp01((near - 1) / 1.2));
+      out[p * 4 + 3] = edgeAlpha(clear, w, h, x, y);
     }
   }
   return { width: w, height: h, data: out };
@@ -118,6 +140,11 @@ const UNITS = {
   'knight-2': { file: 'Knight tier 2.png', portrait: [20, -24, 1050, 1365], thumb: [270, 0, 420, 420], card: [0, 0, 1086, 804] },
   'battlemage-2': { file: 'mage tier 2.png', portrait: [60, -24, 960, 1248], thumb: [330, 0, 420, 420], card: [80, 0, 960, 711] },
   'angel-2': { file: 'angel tier 2.png', prepare: cleanAngel, portrait: [0, -24, 1086, 1412], thumb: [340, 60, 440, 440], card: [0, 0, 1086, 804] },
+  'pikeman-3': { file: 'pikeman tier 3.png', portrait: [0, -24, 1086, 1412], thumb: [240, 10, 460, 460], card: [0, 0, 1086, 804] },
+  'archer-3': { file: 'archer tier 3.png', prepare: cutBlack, portrait: [110, -24, 920, 1196], thumb: [250, 0, 440, 440], card: [60, 0, 980, 725] },
+  'knight-3': { file: 'Knight tier 3.png', prepare: cutBlack, portrait: [0, -24, 1086, 1412], thumb: [310, 20, 440, 440], card: [0, 0, 1086, 804] },
+  'battlemage-3': { file: 'mage tier 3.png', prepare: cutBlack, portrait: [100, -24, 986, 1282], thumb: [270, 40, 440, 440], card: [20, 0, 1066, 788] },
+  'angel-3': { file: 'angel tier 3.png', prepare: cutBlack, portrait: [0, -24, 1086, 1412], thumb: [320, 40, 460, 460], card: [0, 0, 1086, 804] },
 };
 /** Sizes in dp at 1x. The portrait's is the frame's opening, 320 × 416 template px. */
 const SIZES = { portrait: [160, 208], thumb: [74, 74], card: [180, 133] };
@@ -137,9 +164,13 @@ function lightBackdrop(img) {
   return { ...img, data: out };
 }
 
+const only = process.argv.slice(2);
+const wanted = (unit) => only.length === 0 || only.includes(unit);
+
 const figures = {};
 const sky = crop(source('Inside castle view - clean.png'), 0, 0, 941, 520);
 for (const [unit, def] of Object.entries(UNITS)) {
+  if (!wanted(unit)) continue;
   figures[unit] = def.prepare ? def.prepare(source(def.file)) : source(def.file);
   for (const [kind, [w1, h1]] of Object.entries(SIZES)) {
     const [w, h] = [w1 * 3, h1 * 3];
@@ -334,14 +365,15 @@ function strungBow(img, half, [up, back]) {
 /**
  * The Angel's crest: divine power rather than a part of its painting. A burst of light behind a
  * gold eight-pointed star with a shining heart, white wings spread from it, and a halo above.
- * Tier II gets more rays, longer wings and a second star behind the first.
+ * Tier II gets more rays, longer wings and a second star behind the first; Tier III more again,
+ * and a second halo around the first.
  */
 function divine(tier) {
   const [W, H] = CREST;
   const c = [150, 178];
   // The light: soft rays and a glow, drawn without a shadow.
   const light = blank(W, H);
-  const rays = tier === 2 ? 16 : 12;
+  const rays = [12, 16, 20][tier - 1];
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const dx = x + 0.5 - c[0];
@@ -356,8 +388,8 @@ function divine(tier) {
 
   // Wings: fanned feathers, a darker gold edge under a white-to-gold body.
   const wings = blank(W, H);
-  const feathers = tier === 2 ? 7 : 6;
-  const reach = tier === 2 ? 1.15 : 1;
+  const feathers = [6, 7, 9][tier - 1];
+  const reach = [1, 1.15, 1.22][tier - 1];
   for (const side of [-1, 1]) {
     for (let k = feathers - 1; k >= 0; k--) {
       const t = k / (feathers - 1);
@@ -382,6 +414,7 @@ function divine(tier) {
   const halo = blank(W, H);
   const ring = (rx, ry) => (x, y) => ((x - c[0]) / rx) ** 2 + ((y - 92) / ry) ** 2 <= 1;
   paint(halo, (x, y) => ring(50, 15)(x, y) && !ring(40, 9)(x, y), (x, y) => mix([255, 236, 150], [196, 132, 36], clamp01((y - 80) / 24)));
+  if (tier === 3) paint(halo, (x, y) => ring(66, 24)(x, y) && !ring(59, 19)(x, y), (x, y) => mix([255, 246, 196], [214, 156, 56], clamp01((y - 72) / 40)));
 
   // The star: long points up, down and to the sides, short ones between; each point a lit and a
   // shaded facet, and a white-gold heart.
@@ -400,7 +433,7 @@ function divine(tier) {
       }
     }
   };
-  if (tier === 2) drawStar(0.8, 22.5, 0.8);
+  if (tier >= 2) drawStar(0.8, 22.5, 0.8);
   drawStar(1, 0, 1);
   paint(star, (x, y) => Math.hypot(x - c[0], y - c[1]) < 15, (x, y) => mix([255, 255, 245], [255, 214, 110], Math.hypot(x - c[0], y - c[1]) / 15));
   return [light, wings, halo, star];
@@ -421,8 +454,14 @@ const CRESTS = {
   'knight-2': () => [layer(figures['knight-2'], { from: [850, 470], to: [150, 180], scale: 0.52, keep: inPolygon([[560, 1448], [700, 470], [790, 380], [870, 330], [902, 293], [925, 284], [1010, 290], [1086, 480], [1086, 700], [900, 1000]]) })],
   'battlemage-2': () => [layer(figures['battlemage-2'], { from: [890, 150], to: [150, 165], scale: 0.74, keep: (x, y) => x > 740 && y < 360 })],
   'angel-2': () => divine(2),
+  'pikeman-3': () => [layer(figures['pikeman-3'], { from: [215, 776], to: [150, 180], scale: 0.4, turn: -3, bright: 1.12, keep: inPolygon([[155, 425], [210, 452], [262, 482], [330, 523], [418, 548], [418, 610], [404, 690], [383, 775], [353, 860], [313, 940], [260, 1028], [205, 1108], [180, 1128], [150, 1105], [100, 1020], [55, 910], [25, 780], [15, 670], [15, 548], [70, 520], [120, 475]]) })],
+  'archer-3': () => strungBow(figures['archer-3'], { from: [842, 566], tilt: 14.5, scale: 0.27, wide: 1.5, mirror: 60, keep: inPolygon([[905, 0], [1012, 0], [1012, 380], [965, 390], [905, 540], [850, 575], [815, 570], [830, 465], [870, 385], [930, 340], [915, 280], [888, 160], [893, 90]]) }, [124, 6]),
+  'knight-3': () => [layer(figures['knight-3'], { from: [880, 430], to: [150, 180], scale: 0.52, keep: inPolygon([[560, 1448], [700, 560], [715, 400], [780, 295], [870, 260], [885, 215], [990, 225], [1050, 440], [1050, 640], [1000, 700], [980, 1000]]) })],
+  'battlemage-3': () => [layer(figures['battlemage-3'], { from: [867, 215], to: [150, 172], scale: 0.62, keep: (x, y) => Math.hypot(x - 867, y - 222) < 210 || (x > 760 && y < 120) })],
+  'angel-3': () => divine(3),
 };
 for (const [unit, layers] of Object.entries(CRESTS)) {
+  if (!wanted(unit)) continue;
   let image = shield.field;
   for (const l of layers()) image = l.noShadow ? over(image, inField(l)) : over(over(image, inField(shadowOf(l))), inField(l));
   write(dir, `${unit}-crest`, over(image, shield.rim), ...CREST_DP);

@@ -57,7 +57,7 @@ import { castDialog, spellDialog, tomorrowDialog, tradeDialog, tradedDialog } fr
 import { SPELL_ORDER, spellRow, tradeGet, TRADES, tradeRow, tradeTerms } from '@/lib/powers';
 import { castSpell, type Powers, trade, type TradeKind } from '@/lib/powersApi';
 import { type BuildingId, type ResourceId, type Resources, rules, type SpellId, type UnitId } from '@/lib/rules.generated';
-import { openTier, type Tier, TIER2_NAMES, tier2Gain, troopId, troopName, troopStats } from '@/lib/troops';
+import { openTier, type Tier, TIER_NAMES, tierGain, tierNumeral, troopId, troopName, troopStats } from '@/lib/troops';
 import { garrisonOf, isRecruitable, recruitOutcome, unitPlural, unitStatus } from '@/lib/units';
 import { DIRECTION_NAMES, scoutFailure } from '@/lib/scouts';
 import { type Direction, type ScoutMission, type Scouts, sendScout } from '@/lib/scoutsApi';
@@ -315,9 +315,9 @@ function newLook(building: BuildingId, level: number): NewLook | null {
   };
 }
 
-/** A unit's name in the plural, as it goes by now: Pikemen, or Shieldwardens once Tier II is open. */
+/** A unit's name in the plural, as it goes by now: Pikemen, then Shieldwardens and Lionguards as their tiers open. */
 function unitsNow(unit: UnitId, buildings: Partial<Record<string, number>>, rulerLevel: number): string {
-  return openTier(unit, buildings, rulerLevel) === 2 ? TIER2_NAMES[unit].many : unitPlural(unit);
+  return troopName(troopId(unit, openTier(unit, buildings, rulerLevel)), 2);
 }
 
 /** What a combat building does at `level` and at `nextLvl`. A building not built yet previews level 1. */
@@ -342,14 +342,17 @@ function combatStats(building: BuildingId, level: number, nextLvl: number | null
         now: String(weeklyRecruits(u, level)),
         next: nextLvl ? String(weeklyRecruits(u, nextLvl)) : null,
       }));
-    // The level that opens a unit's Tier II says so: every unit of it the player has is promoted for
+    // The level that opens a unit's next tier says so: every unit of it the player has is promoted for
     // free (it also needs the Ruler level).
-    const tiers = units
-      .filter((u) => nextLvl !== null && level < rules.units[u].tier2.buildingLevel && nextLvl >= rules.units[u].tier2.buildingLevel)
-      .map((u) => {
-        const needed = rules.units[u].tier2.rulerLevel;
-        return { label: rulerLevel >= needed ? 'Tier II opens' : `Tier II at Ruler ${needed}`, now: '', next: TIER2_NAMES[u].many };
-      });
+    const tiers = units.flatMap((u) =>
+      ([[2, rules.units[u].tier2], [3, rules.units[u].tier3]] as const)
+        .filter(([, t]) => nextLvl !== null && level < t.buildingLevel && nextLvl >= t.buildingLevel)
+        .map(([tier, t]) => ({
+          label: rulerLevel >= t.rulerLevel ? `Tier ${tierNumeral(tier)} opens` : `Tier ${tierNumeral(tier)} at Ruler ${t.rulerLevel}`,
+          now: '',
+          next: TIER_NAMES[tier][u].many,
+        })),
+    );
     return [...trained, ...tiers, ...extra];
   }
   if (building === 'walls') {
@@ -456,15 +459,15 @@ function unitRows(building: BuildingId, kingdom: KingdomState['kingdom'], rulerL
     const available = isRecruitable(id) ? (kingdom.recruits[id]?.available ?? 0) : 0;
     const tier: Tier = openTier(id, kingdom.buildings, rulerLevel);
     const stats = troopStats(troopId(id, tier));
-    const gain = tier === 2 ? tier2Gain(id) : null;
+    const gain = tierGain(id, tier);
     return {
       key: id,
       title: troopName(troopId(id, tier)),
       thumb: unitArt(id, tier).thumb,
       glyph: PLAIN_GLYPH[id],
       pills: [
-        { icon: SCREEN_ICONS.swords, text: `Attack ${stats.attack}${gain ? ` ▲${gain.attack}` : ''}` },
-        { icon: SCREEN_ICONS.shield, text: `Defense ${stats.defense}${gain ? ` ▲${gain.defense}` : ''}` },
+        { icon: SCREEN_ICONS.swords, text: `Attack ${stats.attack}${gain?.attack ? ` ▲${gain.attack}` : ''}` },
+        { icon: SCREEN_ICONS.shield, text: `Defense ${stats.defense}${gain?.defense ? ` ▲${gain.defense}` : ''}` },
       ],
       note: `${garrisonOf(id, kingdom)} owned · ${
         status.kind === 'ready' ? `recruit up to ${available}` : `needs ${status.building} level ${status.level}`
@@ -889,7 +892,7 @@ export default function KingdomScreen() {
       {grown && open === null && !scoutBack && <NewLookCard look={grown} onClose={() => setGrown(null)} />}
       {/* One card at a time: a new building's or a new look's card first, then a unit's new tier, then a new Ruler level. */}
       {focused && !scoutBack && open === null && !unlocked && !grown && tierUp.unit && (
-        <TierUpCard key={tierUp.unit} unit={tierUp.unit} kingdom={state.kingdom} onClose={tierUp.dismiss} />
+        <TierUpCard key={`${tierUp.unit}-${tierUp.tier}`} unit={tierUp.unit} tier={tierUp.tier} kingdom={state.kingdom} onClose={tierUp.dismiss} />
       )}
       {showLevelUp && levelUps.up && <LevelUpCard {...levelUps.up} ruler={state.ruler ?? null} onClose={levelUps.dismiss} />}
     </View>
