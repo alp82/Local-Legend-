@@ -5,7 +5,7 @@ import { SCENE, SPOTS, spotState } from '../kingdomScene';
 import { type BuildingId, rules, type Resources } from '../rules.generated';
 
 /** The buildings past the first seven, all empty. */
-const LATE = { stable: 0, mageGuild: 0, tradingPost: 0, cartographersGuild: 0, orderOfTheDawn: 0, dawnGate: 0, grailWonder: 0 };
+const LATE = { stable: 0, mageGuild: 0, tradingPost: 0, cartographersGuild: 0, dawnGate: 0, grailWonder: 0 };
 
 function kingdom(overrides: Partial<Kingdom> = {}): Kingdom {
   return {
@@ -38,6 +38,17 @@ describe('SPOTS', () => {
       expect(s.y).toBeGreaterThan(0);
       expect(s.y).toBeLessThan(SCENE.height);
     }
+  });
+
+  it('floats the Order of the Dawn whole in the sky, clear of the Keep’s flag', () => {
+    const order = SPOTS.find((s) => s.building === 'dawnGate')!;
+    const size = order.size ?? 0;
+    expect(order.floats).toBe(true);
+    // Android takes no taps outside the scene, so all of it has to be inside.
+    expect(order.y - size * 0.75).toBeGreaterThanOrEqual(0);
+    expect(order.x + size / 2).toBeLessThanOrEqual(SCENE.width);
+    // The flag ends at 658.
+    expect(order.x - size / 2).toBeGreaterThan(658);
   });
 });
 

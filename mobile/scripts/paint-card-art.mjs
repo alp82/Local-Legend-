@@ -269,12 +269,6 @@ const SCENES = {
   ward: () => stand(magic(), figure('Hero - Warden'), { cx: W / 2, foot: 950, fh: 930 }),
   rally: () => stand(magic(), figure('Hero - Warlord'), { cx: W / 2, foot: 950, fh: 930 }),
 
-  // The gate's fires at nightfall.
-  beacon() {
-    const img = dusk(land(KINGDOM, [40, 1240, 640]), [0.42, 0.42, 0.72], true);
-    for (const [x, y] of [[317, 222], [737, 306]]) glow(img, x, y, 330, 300, [255, 150, 50], 0.75);
-    return stars(img, [[292, 92, 14], [352, 58, 10], [774, 170, 16], [712, 128, 10], [560, 70, 9]], [255, 196, 110]);
-  },
   castle: () => stand(land(TERRACE, [0, 40, 941]), building('Castle 3'), { cx: W / 2, foot: 470, fh: 455, shadow: 0.35 }),
   kingdom: () => land(KINGDOM, [90, 95, 851]),
   friends() {

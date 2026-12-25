@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent } from 'react';
 
 import type { MapPower } from '@/lib/powers';
 
-// A request from another screen to the map: aim a spell, a beacon or the castle there, show today's
+// A request from another screen to the map: aim a spell or the castle there, show today's
 // detours to pick one to Lure, show a friend's kingdom, or, from a tapped reminder, open the boss's
 // card or the activity bar. The map takes it when it's shown (like the first steps' askTutorial), so a
 // request made while it isn't still lands.

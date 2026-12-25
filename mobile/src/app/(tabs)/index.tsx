@@ -74,9 +74,9 @@ import { putOffMapReveal, startMapReveal, useMapReveal, useMapRevealStatus, useP
 import { useHeroLook, useRuler } from '@/hooks/use-ruler';
 import { useNews } from '@/hooks/use-news';
 import { usePowers } from '@/hooks/use-powers';
-import { aimDialog, beaconDialog, castDialog, CASTLE_AIM, castleMovedDialog, moveCastleDialog, spellDialog } from '@/lib/powerDialogs';
+import { aimDialog, castDialog, CASTLE_AIM, castleMovedDialog, moveCastleDialog, spellDialog } from '@/lib/powerDialogs';
 import { MAP_POWER_TEXT, type MapPower, mapPowers, zonesJson } from '@/lib/powers';
-import { castSpell, placeBeacon } from '@/lib/powersApi';
+import { castSpell } from '@/lib/powersApi';
 import { artTier, formatResources } from '@/lib/kingdom';
 import { rules } from '@/lib/rules.generated';
 import { scoutsOut } from '@/lib/scouts';
@@ -256,7 +256,7 @@ export default function MapScreen() {
   const revealJson = useMemo(() => JSON.stringify(land.opened), [land.opened]);
   const trackJson = useMemo(() => JSON.stringify(track), [track]);
 
-  // Beacons, Wards and Scry patches; a new Scry patch reloads the sites it reveals.
+  // Wards and Scry patches; a new Scry patch reloads the sites it reveals.
   const powersState = usePowers(!debug.fakeTerritory);
   const powers = powersState.powers;
   const zonesData = useMemo(() => zonesJson(powers), [powers]);
@@ -306,7 +306,7 @@ export default function MapScreen() {
   const [reclaimSpot, setReclaimSpot] = useState<ReclaimPreview | null>(null);
   const [reclaimChoosing, setReclaimChoosing] = useState(false);
   const reclaimData = useMemo(() => cellsJson(reclaimSpot?.cells ?? []), [reclaimSpot]);
-  // Scry, Ward or a beacon, aimed with the next tap; and the castle, to move it there.
+  // Scry or Ward, aimed with the next tap; and the castle, to move it there.
   const magicChoices = fakeOn ? [] : mapPowers(powers);
   const [magic, setMagic] = useState<MapPower | 'castle' | null>(null);
   /** The next tap on the map picks a spot. */
@@ -320,7 +320,7 @@ export default function MapScreen() {
   const [barOpen, setBarOpen] = useState(false);
   /** The Mage Guild sent the player to pick a detour to Lure: a tap in the list opens its card. */
   const [luring, setLuring] = useState(false);
-  /** Asking before a spell or a beacon, and what came of it. */
+  /** Asking before a spell, and what came of it. */
   const [dialog, setDialog] = useState<Dialog | null>(null);
 
   // The first steps (docs/tutorial.md): the map ticks off the first land and the first raid,
@@ -334,7 +334,7 @@ export default function MapScreen() {
     setBarOpen(true);
   });
 
-  // From the Kingdom: aim a spell or a beacon, move the castle, or pick a detour to Lure. From the
+  // From the Kingdom: aim a spell, move the castle, or pick a detour to Lure. From the
   // Friends screen: show a friend's kingdom.
   useMapAsk((ask) => {
     clearSelection();
@@ -396,7 +396,7 @@ export default function MapScreen() {
     return () => clearTimeout(timer);
   }, [needFake]);
 
-  /** Asks before casting Scry or Ward, or raising a beacon, at a tapped point. */
+  /** Asks before casting Scry or Ward at a tapped point. */
   function aimMagic(power: MapPower, lat: number, lng: number) {
     if (!powers) return;
     const card = aimDialog(power, powers, economy.economy?.resources);
@@ -407,14 +407,8 @@ export default function MapScreen() {
     setDialog({
       ...card,
       confirm: {
-        label: power === 'beacon' ? 'Place it' : `Cast ${rules.spells[power].name}`,
+        label: `Cast ${rules.spells[power].name}`,
         run: async () => {
-          if (power === 'beacon') {
-            const r = await placeBeacon(lat, lng);
-            powersState.set(r.powers);
-            if (r.ok) celebrate('deed');
-            return beaconDialog(r);
-          }
           const r = await castSpell(power, { lat, lng });
           powersState.set(r.powers);
           economy.set(r.economy);

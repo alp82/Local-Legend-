@@ -195,8 +195,6 @@ script and run it again to repaint the tiles.
 
 ### Art still missing
 
-- **Order of the Dawn**: no painting yet, and no plot: the Archery Range has it. It gets one,
-  with the Dawn Gate and the Grail, when the scene grows.
 - **Walls**: the wall and gate painted into the scene stand for them. The level shows on the gate.
 - **Tab icons and the portrait**: they're cut from the mockup. Separate exports would be
   sharper.
@@ -225,7 +223,7 @@ script and run it again to repaint the tiles.
   chest's card), and tapping a lair opens its card.
 - **The castle's panel** (`components/castle-card.tsx`): tap the castle on the map, or its button,
   which flies there. One row of picture buttons: Send a scout (with a Watchtower), Reclaim land,
-  Cast a spell (Scry, Ward and the beacon, the ones built; with only one, its own button) and Move
+  Cast a spell (Scry and Ward, the ones known; with only one, its own button) and Move
   castle. It stays low, taking the map buttons' room, so the castle stays in view above it. These
   are only here on the map, not in Activity. A mine, a chest or a lair over the castle wins the tap,
   and while the map waits for a spot the castle doesn't take taps. The hero never does, standing
@@ -250,9 +248,8 @@ draws it.
 | Right of the stairs | Trading Post | 5 |
 | Lower right | Cartographers' Guild | 15 |
 | Far top right | Archery Range | 3 |
-| The inner gatehouse (no plot or art yet) | Order of the Dawn | 20 |
-| By the great tree under the Keep (no plot or art yet) | Dawn Gate | 25 |
-| The compass square in the middle of town (no plot or art yet) | Grail Wonder | 30 |
+| In the sky, right of the Keep | Order of the Dawn | 25 |
+| The compass square in the middle of town | Grail Wonder | 30 |
 
 What a spot shows:
 
@@ -262,6 +259,12 @@ What a spot shows:
   built right now.
 - **A grey lock** with "Lv N" until the Ruler reaches that level. Every building can be built
   once it's reached.
+
+The Order of the Dawn floats (`floats` in `SPOTS`): once built, it drifts slowly up and down, and
+stays still with Reduce Motion on. Until then its chapel shows faintly behind the lock or the +, so
+the marker doesn't hang in an empty sky. It has a painting for each of its 3 levels; the Grail has
+one level and one painting. The white of the level 3 halo reaches past its ring, so
+`cut-ui-assets.mjs` fades it out by its shape (`HALO`) instead of cutting it.
 
 ### Building and unit screens (the standard design)
 
@@ -327,8 +330,8 @@ Ruler levels open it ([The kingdom](kingdom.md#tiers)). Lists of an army's units
 march) show each tier with its own picture.
 
 The crop boxes are in `UNITS` in the script. The fifth unit line is the Angels, trained at the
-Dawn Gate, as in the design document. The economy sheet called them Dragons (Dragon Roost) until
-the Angel art arrived; migration `20261201032900_angels.sql` renames any saved rows.
+Order of the Dawn. The economy sheet called them Dragons (Dragon Roost) until the Angel art
+arrived; migration `20261201032900_angels.sql` renames any saved rows.
 
 ### Unit cards and recruiting
 
@@ -351,7 +354,7 @@ with one set of rules. Two places open it:
 
 **Where units train:** each unit at its own building. Pikemen at the Barracks (level 1),
 Archers at the Archery Range (level 1), Knights at the Stable (level 3), Battlemages at the Mage
-Guild (level 5) and Angels at the Dawn Gate. The Archery Range opens at Ruler level 3 and the
+Guild (level 5) and Angels at the Order of the Dawn. The Archery Range opens at Ruler level 3 and the
 Trading Post at Ruler level 5, earlier than the design document's 7, so both come early. A
 building can't be a higher level than the Keep, so Knights come at about Ruler 7 and Battlemages
 at about Ruler 13.
@@ -451,7 +454,6 @@ it darkens to red.
 | --- | --- |
 | `gold`, `wood`, `stone`, `crystal`, `gems` | A trade, by what it gives; `gold` is the Treasury too |
 | `lure`, `scry`, `ward`, `rally`, `farSight` | Each spell: the hidden chest, the seeing orb, the Warden's shield, the Warlord's call, the Seer |
-| `beacon` | Placing or removing a beacon: the gate's fires at nightfall |
 | `castle` | Moving the castle |
 | `kingdom` | Saving, opening or leaving a kingdom with an email |
 | `friends` | Invites, friendships, a new code |
@@ -476,7 +478,7 @@ opens on the map until it's gone (`hooks/use-loading.ts`).
 
 ### Asking before something is spent
 
-A spell, a trade, a beacon or moving the castle opens a card in the game's frame, never the phone's own pop-up
+A spell, a trade or moving the castle opens a card in the game's frame, never the phone's own pop-up
 (`components/dialog-card.tsx`): a painting of what it's about, its name on a plate, what it does, and
 what it costs beside what the player has, in red when it's short. The same card then turns into
 what came of it. The words are in `mobile/src/lib/powerDialogs.ts`.

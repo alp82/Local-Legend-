@@ -114,9 +114,10 @@ export function crop(img, x0, y0, w, h) {
  * Makes the white background transparent: flood-fills near-white pixels connected to the
  * image border, then turns white into alpha ("color to alpha") on those pixels and a thin
  * band around them, so anti-aliased edges keep no white halo. With `from` (points [x, y]), it
- * fills from those instead of the border: the background seen through gaps in the painting.
+ * fills from those instead of the border: the background seen through gaps in the painting. A
+ * light grey background is cut the same way, with its level as `white`.
  */
-export function cutWhite(img, { threshold = 225, band = 2, from = null } = {}) {
+export function cutWhite(img, { white = 255, threshold = white - 30, band = 2, from = null } = {}) {
   const { width: w, height: h, data } = img;
   const bg = new Uint8Array(w * h);
   const light = (p) => Math.min(data[p * 4], data[p * 4 + 1], data[p * 4 + 2]) >= threshold;
@@ -153,7 +154,7 @@ export function cutWhite(img, { threshold = 225, band = 2, from = null } = {}) {
   for (let p = 0; p < w * h; p++) {
     if (!edge[p]) continue;
     const o = p * 4;
-    const a = Math.max(255 - data[o], 255 - data[o + 1], 255 - data[o + 2]) / 255;
+    const a = Math.max(0, white - data[o], white - data[o + 1], white - data[o + 2]) / white;
     // Fully cut the flooded background; soften only the edge band.
     const alpha = bg[p] ? Math.min(a * 255 * 1.6, 255) * (a > 0.12 ? 1 : 0) : Math.min(255, a * 255 * 3);
     if (alpha <= 0) {
@@ -161,7 +162,7 @@ export function cutWhite(img, { threshold = 225, band = 2, from = null } = {}) {
       continue;
     }
     const af = alpha / 255;
-    for (let c = 0; c < 3; c++) out[o + c] = Math.max(0, Math.min(255, Math.round(255 - (255 - data[o + c]) / af)));
+    for (let c = 0; c < 3; c++) out[o + c] = Math.max(0, Math.min(255, Math.round(white - (white - data[o + c]) / af)));
     out[o + 3] = Math.round(Math.min(alpha, data[o + 3]));
   }
   return { width: w, height: h, data: out };

@@ -1,6 +1,6 @@
 // What the late buildings offer, from the rules: the Trading Post's trades at its level, the
-// Mage Guild's spells and whether each can be cast now, the Order of the Dawn's beacons, and the
-// circles beacons, Wards and Scry patches draw on the map. The server
+// Mage Guild's spells and whether each can be cast now, and the
+// circles Wards and Scry patches draw on the map. The server
 // (supabase/migrations/*_building_powers.sql) has the last word on every one.
 
 import { formatResources, shortfall } from './kingdom';
@@ -139,10 +139,6 @@ export function refusalText(result: { ok: false; reason: string } & Record<strin
       return 'This chest can’t come any closer.';
     case 'already_ready':
       return 'Your next army already has it.';
-    case 'all_placed':
-      return 'You’ve placed all your beacons. Remove one in the Order of the Dawn first.';
-    case 'not_visited':
-      return `Pick a place within ${result.radiusM} m of where you walked this week.`;
     default:
       return 'Something went wrong. Try again.';
   }
@@ -160,12 +156,12 @@ export function circleRing(lat: number, lng: number, radiusM: number, n = 48): [
   return ring;
 }
 
-/** Beacons, Wards and Scry patches for the map: polygons with a `kind` the layer colors by. */
+/** Wards and Scry patches for the map: polygons with a `kind` the layer colors by. */
 export function zonesJson(powers: Powers | null): string {
   if (!powers) return JSON.stringify({ type: 'FeatureCollection', features: [] });
-  const zone = (kind: 'beacon' | 'ward' | 'scry', z: { id: number; lat: number; lng: number }, r: number, faded = false) => ({
+  const zone = (kind: 'ward' | 'scry', z: { id: number; lat: number; lng: number }, r: number) => ({
     type: 'Feature',
-    properties: { kind, id: z.id, faded },
+    properties: { kind, id: z.id },
     geometry: { type: 'Polygon', coordinates: [circleRing(z.lat, z.lng, r)] },
   });
   return JSON.stringify({
@@ -173,20 +169,18 @@ export function zonesJson(powers: Powers | null): string {
     features: [
       ...powers.scries.map((z) => zone('scry', z, z.radiusM)),
       ...powers.wards.map((z) => zone('ward', z, z.radiusM)),
-      ...powers.beacons.map((z) => zone('beacon', z, powers.beaconRadiusM, !z.visitedThisWeek)),
     ],
   });
 }
 
 /** The map's ✦ Magic choices: what can be aimed at a point now. */
-export type MapPower = 'scry' | 'ward' | 'beacon';
+export type MapPower = 'scry' | 'ward';
 
 export function mapPowers(powers: Powers | null): MapPower[] {
   if (!powers) return [];
   const out: MapPower[] = [];
   if (powers.mageGuildLevel >= rules.spells.scry.mageGuildLevel) out.push('scry');
   if (powers.mageGuildLevel >= rules.spells.ward.mageGuildLevel) out.push('ward');
-  if (powers.beaconSlots > 0) out.push('beacon');
   return out;
 }
 
@@ -194,5 +188,4 @@ export function mapPowers(powers: Powers | null): MapPower[] {
 export const MAP_POWER_TEXT: Record<MapPower, { label: string; glyph: string; cost?: string; aim: string }> = {
   scry: { label: 'Scry', glyph: SPELL_GLYPHS.scry, cost: formatResources(rules.spells.scry.cost), aim: 'Tap the Mist to see what’s inside' },
   ward: { label: 'Ward', glyph: SPELL_GLYPHS.ward, cost: formatResources(rules.spells.ward.cost), aim: 'Tap the land you want to keep safe' },
-  beacon: { label: 'Place a beacon', glyph: '🔥', aim: 'Tap a place you walked near this week' },
 };

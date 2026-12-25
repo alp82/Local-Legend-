@@ -136,9 +136,8 @@ three of them; dormant land doesn't exist yet, because nothing imports walks.
   the week the surge closes. Route tiles are what detour offers already
   record per game day (`public.route_tiles`). The one-tile ring covers the
   whole 60 m strip a walk claims, not only the tiles the path crosses.
-- **Protected**: land within a Ward in force when the surge was due, or
-  within a beacon the player walked near that week ([Spells](kingdom.md#spells),
-  [Beacons](kingdom.md#beacons)).
+- **Protected**: land within a Ward in force when the surge was due
+  ([Spells](kingdom.md#spells)).
 - **Frontier**: everything else the player owned when the surge was due.
 
 Home, roads and protected land are never lost. Only frontier counts toward
@@ -331,7 +330,7 @@ Other choices made on this page, not values:
 
 - Surge themes ("the Mist rises from the river") and Watchtower warnings.
   (The Grail Wonder keeps the frontier: with it, `surge_numbers` loses no
-  cells. Wards and beacons protect land: see above.)
+  cells. Wards protect land: see above.)
 - Blight: roads and mines at half production for a week after a breakthrough.
 - The travel shield, and Rest pausing fading.
 - The Founder's Signet relic for holding the first surge.

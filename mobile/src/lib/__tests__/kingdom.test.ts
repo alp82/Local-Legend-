@@ -16,7 +16,7 @@ import type { Kingdom } from '../kingdomApi';
 import { rules, type Resources } from '../rules.generated';
 
 /** The buildings past the first seven, all empty. */
-const LATE = { stable: 0, mageGuild: 0, tradingPost: 0, cartographersGuild: 0, orderOfTheDawn: 0, dawnGate: 0, grailWonder: 0 };
+const LATE = { stable: 0, mageGuild: 0, tradingPost: 0, cartographersGuild: 0, dawnGate: 0, grailWonder: 0 };
 
 function kingdom(overrides: Partial<Kingdom> = {}): Kingdom {
   return {
@@ -139,7 +139,7 @@ describe('weeklyRecruits', () => {
     expect(weeklyRecruits('archer', 3)).toBe(Math.round(unit.recruitsPerWeek * (1 + 2 * rules.recruitment.barracksBonusPerLevel)));
   });
 
-  it('counts Angels from the Dawn Gate: 1, 2 or 3 a week by its level', () => {
+  it('counts Angels from the Order of the Dawn: 1, 2 or 3 a week by its level', () => {
     expect([0, 1, 2, 3].map((l) => weeklyRecruits('angel', l))).toEqual([0, 1, 2, 3]);
   });
 

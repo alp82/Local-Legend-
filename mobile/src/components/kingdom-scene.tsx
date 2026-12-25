@@ -5,10 +5,11 @@
 //
 // Motion follows a few rules so the scene invites a tap without nagging:
 // - Only what the player can act on right now moves: a + that can be built and an upgrade
-//   arrow that can be bought. Everything else is still. Locks are quiet and dimmed.
+//   arrow that can be bought. Everything else is still. Locks are quiet and dimmed. The one
+//   exception is the Order of the Dawn, which floats: once built, it drifts slowly up and down.
 // - One shared loop drives every marker, on the native driver (transform and opacity only),
-//   and it stops while the Kingdom tab is hidden.
-// - With Reduce Motion on, markers stay still and keep their glow.
+//   and it stops while the Kingdom tab is hidden. So does the drift.
+// - With Reduce Motion on, markers stay still and keep their glow, and nothing drifts.
 // - Every marker is a button of at least 48 × 48 dp with a spoken label.
 
 import { useIsFocused } from 'expo-router';
@@ -27,7 +28,7 @@ import {
 } from 'react-native';
 
 import { artTier } from '@/lib/kingdom';
-import { SCENE, SPOTS, type Spot, type SpotState } from '@/lib/kingdomScene';
+import { PLOT_ART, SCENE, SPOTS, type Spot, type SpotState } from '@/lib/kingdomScene';
 import { type BuildingId, rules } from '@/lib/rules.generated';
 
 import { TapHint } from './tap-hint';
@@ -87,15 +88,30 @@ export const BUILDING_ART: Partial<Record<BuildingId, Record<1 | 2 | 3, ImageSou
     2: require('@/assets/kingdom/stable-2.png'),
     3: require('@/assets/kingdom/stable-3.png'),
   },
+  // The Order of the Dawn.
+  dawnGate: {
+    1: require('@/assets/kingdom/order-of-the-dawn-1.png'),
+    2: require('@/assets/kingdom/order-of-the-dawn-2.png'),
+    3: require('@/assets/kingdom/order-of-the-dawn-3.png'),
+  },
+  // It has one level, so one look.
+  grailWonder: {
+    1: require('@/assets/kingdom/grail.png'),
+    2: require('@/assets/kingdom/grail.png'),
+    3: require('@/assets/kingdom/grail.png'),
+  },
 };
 
-/** A building on its plot, as a share of the scene's width. */
-const BUILDING_WIDTH = 0.22;
 const MARKER = 36; // the diamond's side, before rotation
 const HIT = 56;
+/** One way of a pulse, and of the slower drift of a floating building, in ms. */
+const PULSE_MS = 900;
+const DRIFT_MS = 3200;
+/** How far a floating building drifts, in dp. */
+const DRIFT = 5;
 
 /** 0 → 1 → 0 forever while `active`; 0 otherwise. */
-function usePulse(active: boolean) {
+function usePulse(active: boolean, duration: number) {
   const [pulse] = useState(() => new Animated.Value(0));
   useEffect(() => {
     if (!active) {
@@ -104,13 +120,13 @@ function usePulse(active: boolean) {
     }
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 0, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 1, duration, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0, duration, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
       ]),
     );
     loop.start();
     return () => loop.stop();
-  }, [active, pulse]);
+  }, [active, duration, pulse]);
   return pulse;
 }
 
@@ -215,9 +231,12 @@ function SpotView({
   const y = spot.y * scale;
   const def = rules.buildings[spot.building];
   const art = state.kind === 'built' && !spot.painted ? BUILDING_ART[spot.building]?.[artTier(state.level, def.maxLevel)] : undefined;
-  const width = SCENE.width * scale * BUILDING_WIDTH;
+  // A marker alone in the sky would mean nothing, so what will float there shows faintly behind it.
+  const ghost = spot.floats && state.kind !== 'built' ? BUILDING_ART[spot.building]?.[1] : undefined;
+  const drift = usePulse(animate && !!spot.floats && !!art, DRIFT_MS);
+  const width = (spot.size ?? PLOT_ART) * scale;
   // Art stands on its plot; a painted building is tapped anywhere on it; a marker is a 56 dp target.
-  const box = art
+  const box = art || ghost
     ? { left: x - width / 2, top: y - width * 0.75, width, height: width }
     : spot.painted && state.kind === 'built'
       ? { left: x - width * 0.7, top: y - width * 0.5, width: width * 1.4, height: width }
@@ -230,18 +249,22 @@ function SpotView({
       onPress={() => onPress(spot.building)}
       hitSlop={8}
       style={({ pressed }) => [box, styles.spot, pressed && styles.pressed]}>
-      {art ? (
-        <Image source={art} style={styles.art} resizeMode="contain" />
-      ) : state.kind === 'build' ? (
-        <PlusMarker pulse={pulse} animate={animate} ready={state.ready} />
-      ) : state.kind === 'locked' ? (
-        <LockMarker />
-      ) : null}
-      {state.kind === 'built' && <LevelBadge level={state.level} upgradeReady={state.upgradeReady} pulse={pulse} animate={animate} />}
+      {ghost && <Image source={ghost} style={styles.ghost} resizeMode="contain" />}
+      {state.kind === 'build' && <PlusMarker pulse={pulse} animate={animate} ready={state.ready} />}
       {state.kind === 'locked' && (
-        <View style={styles.lockTag} pointerEvents="none">
-          <Text style={styles.lockTagText}>{`Lv ${state.required}`}</Text>
+        <View>
+          <LockMarker />
+          <View style={styles.lockTag} pointerEvents="none">
+            <Text style={styles.lockTagText}>{`Lv ${state.required}`}</Text>
+          </View>
         </View>
+      )}
+      {state.kind === 'built' && (
+        <Animated.View
+          style={[styles.standing, { transform: [{ translateY: drift.interpolate({ inputRange: [0, 1], outputRange: [0, -DRIFT] }) }] }]}>
+          {art && <Image source={art} style={styles.art} resizeMode="contain" />}
+          <LevelBadge level={state.level} upgradeReady={state.upgradeReady} pulse={pulse} animate={animate} />
+        </Animated.View>
       )}
       {pointed && <TapHint text={def.name} style={styles.pointer} />}
     </Pressable>
@@ -264,7 +287,7 @@ export function KingdomScene({
   const reduceMotion = useReduceMotion();
   const animate = focused && !reduceMotion;
   const anyMoving = Object.values(states).some((s) => (s?.kind === 'build' && s.ready) || (s?.kind === 'built' && s.upgradeReady));
-  const pulse = usePulse(animate && anyMoving);
+  const pulse = usePulse(animate && anyMoving, PULSE_MS);
 
   const height = SCENE.height * scale;
   return (
@@ -299,7 +322,9 @@ const styles = StyleSheet.create({
   // Above the marker, centered on it; wider than the spot, so it may hang over either side.
   pointer: { position: 'absolute', bottom: '100%', marginBottom: -2, width: 160 },
   pressed: { opacity: 0.75 },
+  standing: { width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center' },
   art: { width: '100%', height: '100%' },
+  ghost: { position: 'absolute', width: '100%', height: '100%', opacity: 0.4 },
   marker: { width: HIT, height: HIT, alignItems: 'center', justifyContent: 'center' },
   glow: {
     position: 'absolute',
@@ -347,6 +372,7 @@ const styles = StyleSheet.create({
   lockTag: {
     position: 'absolute',
     bottom: -10,
+    alignSelf: 'center',
     paddingHorizontal: 6,
     paddingVertical: 1,
     borderRadius: 8,

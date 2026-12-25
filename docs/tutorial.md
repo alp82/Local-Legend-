@@ -78,8 +78,7 @@ Most have a button that opens the building to do it:
 | Watchtower | Send a scout |
 | Stable, Mage Guild | See the Stable, See your spells |
 | Trading Post | Trade |
-| Order of the Dawn | Place a beacon |
-| Dawn Gate | See the Angels |
+| Order of the Dawn | See the Angels |
 
 The card follows the build (it only shows right after a first level), so it
 shows once per building. It waits until the building's own card has closed,

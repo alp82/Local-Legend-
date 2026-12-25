@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { aimDialog, beaconDialog, castDialog, castleMovedDialog, moveCastleDialog, spellDialog, tomorrowDialog, tradeDialog, tradedDialog } from '../powerDialogs';
+import { aimDialog, castDialog, castleMovedDialog, moveCastleDialog, spellDialog, tomorrowDialog, tradeDialog, tradedDialog } from '../powerDialogs';
 import { spellEffect } from '../powers';
 import type { Powers } from '../powersApi';
 import { rules, type SpellId } from '../rules.generated';
@@ -15,9 +15,6 @@ const powers: Powers = {
   farSightCastToday: false,
   rallyReady: false,
   tomorrowOffers: null,
-  beaconSlots: 1,
-  beaconRadiusM: 300,
-  beacons: [],
   wards: [],
   scries: [],
 };
@@ -72,10 +69,8 @@ describe('what came of it', () => {
     expect(tradedDialog({ ok: false, kind: 'buy_crystal', reason: 'no_tickets' } as never).tone).toBe('bad');
   });
 
-  it('asks about the spot for an aimed spell and a beacon', () => {
+  it('asks about the spot for an aimed spell', () => {
     expect(aimDialog('scry', powers, rich).title).toBe('Cast Scry here?');
-    expect(aimDialog('beacon', powers, rich).title).toBe('Place a beacon here?');
-    expect(beaconDialog({ ok: false, reason: 'not_visited', radiusM: 150 }).tone).toBe('bad');
   });
 });
 

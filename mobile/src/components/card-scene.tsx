@@ -16,7 +16,6 @@ import { UI } from './theme';
 export type SceneId =
   | ResourceId
   | SpellId
-  | 'beacon'
   | 'boss'
   | 'castle'
   | 'friends'
@@ -41,7 +40,6 @@ const SCENES: Record<SceneId, ImageSourcePropType> = {
   ward: require('@/assets/cards/ward.jpg'),
   rally: require('@/assets/cards/rally.jpg'),
   farSight: require('@/assets/cards/farSight.jpg'),
-  beacon: require('@/assets/cards/beacon.jpg'),
   boss: require('@/assets/cards/boss.jpg'),
   castle: require('@/assets/cards/castle.jpg'),
   friends: require('@/assets/cards/friends.jpg'),

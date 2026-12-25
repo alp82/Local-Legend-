@@ -264,7 +264,7 @@ const INPUTS_IN_TABLES = [
   'Walls_Base', 'Walls_Growth', 'Watchtower_Def', 'WT_Offers_Base', 'WT_Sight_Base', 'WT_Sight_Step',
   'Tavern_Reroll1', 'Tavern_Reroll2', 'Detour_Gem_Odds_Tavern',
   'Stable_Strip_Step', 'Bike_Factor_Max', 'Carto_Strip_Step', 'Carto_Gold_Bonus',
-  'Beacon_Radius_Base', 'Beacon_Radius_Step', 'TP_Tickets_Base',
+  'TP_Tickets_Base',
   'Trade_Improve', 'Trade_Cap_Crystal', 'Trade_Cap_Gems', 'Rate_Buy3Crystal', 'Rate_BuyGem',
   'Rate_Swap_In', 'Rate_Swap_Out', 'Rate_SellMat', 'Rate_SellCrystal', 'Rate_SellGem',
   'Tier2_Stats', 'XP_Build_Base', 'XP_Build_Per_Level', 'XP_L2', 'XP_L3', 'XP_L4', 'XP_L5', 'XP_Step',
@@ -289,8 +289,9 @@ const BUILDING_IDS = {
   'Mage Guild': 'mageGuild',
   'Trading Post': 'tradingPost',
   "Cartographers' Guild": 'cartographersGuild',
-  'Order of the Dawn': 'orderOfTheDawn',
-  'Dawn Gate': 'dawnGate',
+  // Called the Dawn Gate until December 2026, and still by its id: older apps know "orderOfTheDawn"
+  // as the beacon building the game used to have.
+  'Order of the Dawn': 'dawnGate',
   'Grail Wonder': 'grailWonder',
 };
 const MINE_IDS = { 'Gold Mine': 'goldMine', Quarry: 'quarry', Sawmill: 'sawmill' };
@@ -317,9 +318,7 @@ const EFFECT_COLUMNS = {
   'Trading Post: free tickets/week': ['tradingPost', 'freeTicketsPerWeek'],
   "Cartographers': walking strip (m)": ['cartographersGuild', 'walkingStripM'],
   "Cartographers': new-ground gold bonus": ['cartographersGuild', 'newGroundGoldBonus'],
-  'Order: beacons': ['orderOfTheDawn', 'beacons'],
-  'Order: beacon radius (m)': ['orderOfTheDawn', 'beaconRadiusM'],
-  'Dawn Gate: angels/week': ['dawnGate', 'angelsPerWeek'],
+  'Order: angels/week': ['dawnGate', 'angelsPerWeek'],
 };
 /** Checked against the Building Costs table instead of copied. */
 const EFFECT_COLUMNS_CHECKED = { 'Keep: needs Ruler level': ['keep', 'requiredRulerLevel'] };
@@ -864,7 +863,6 @@ export type BuildingId =
   | 'mageGuild'
   | 'tradingPost'
   | 'cartographersGuild'
-  | 'orderOfTheDawn'
   | 'dawnGate'
   | 'grailWonder';
 export type MineId = 'goldMine' | 'quarry' | 'sawmill';
@@ -897,7 +895,7 @@ export interface BuildingEffects {
   mageGuild: Record<string, never>;
   tradingPost: { rateImprovement: number; freeTicketsPerWeek: number };
   cartographersGuild: { walkingStripM: number; newGroundGoldBonus: number };
-  orderOfTheDawn: { beacons: number; beaconRadiusM: number };
+  /** The Order of the Dawn. */
   dawnGate: { angelsPerWeek: number };
   /** The sheet describes the Grail's effects only in text (\`description\`). */
   grailWonder: Record<string, never>;

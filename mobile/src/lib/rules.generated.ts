@@ -21,7 +21,6 @@ export type BuildingId =
   | 'mageGuild'
   | 'tradingPost'
   | 'cartographersGuild'
-  | 'orderOfTheDawn'
   | 'dawnGate'
   | 'grailWonder';
 export type MineId = 'goldMine' | 'quarry' | 'sawmill';
@@ -76,7 +75,7 @@ export interface BuildingEffects {
   mageGuild: Record<string, never>;
   tradingPost: { rateImprovement: number; freeTicketsPerWeek: number };
   cartographersGuild: { walkingStripM: number; newGroundGoldBonus: number };
-  orderOfTheDawn: { beacons: number; beaconRadiusM: number };
+  /** The Order of the Dawn. */
   dawnGate: { angelsPerWeek: number };
   /** The sheet describes the Grail's effects only in text (`description`). */
   grailWonder: Record<string, never>;
@@ -1674,104 +1673,9 @@ export const rules: Rules = {
         }
       ]
     },
-    "orderOfTheDawn": {
-      "id": "orderOfTheDawn",
-      "name": "Order of the Dawn",
-      "description": "Beacons at real places you visit weekly; land inside them is safe from surges.",
-      "unlockRulerLevel": 20,
-      "maxLevel": 5,
-      "startLevel": 0,
-      "levels": [
-        {
-          "level": 1,
-          "cost": {
-            "gold": 3500,
-            "wood": 12,
-            "stone": 20,
-            "crystal": 5,
-            "gems": 2
-          },
-          "constructionXp": 75,
-          "requiredKeepLevel": 1,
-          "requiredRulerLevel": 20,
-          "effects": {
-            "beacons": 1,
-            "beaconRadiusM": 400
-          }
-        },
-        {
-          "level": 2,
-          "cost": {
-            "gold": 4700,
-            "wood": 16,
-            "stone": 27,
-            "crystal": 7,
-            "gems": 3
-          },
-          "constructionXp": 90,
-          "requiredKeepLevel": 2,
-          "requiredRulerLevel": 20,
-          "effects": {
-            "beacons": 1,
-            "beaconRadiusM": 500
-          }
-        },
-        {
-          "level": 3,
-          "cost": {
-            "gold": 6400,
-            "wood": 22,
-            "stone": 36,
-            "crystal": 9,
-            "gems": 4
-          },
-          "constructionXp": 105,
-          "requiredKeepLevel": 3,
-          "requiredRulerLevel": 20,
-          "effects": {
-            "beacons": 2,
-            "beaconRadiusM": 600
-          }
-        },
-        {
-          "level": 4,
-          "cost": {
-            "gold": 8600,
-            "wood": 30,
-            "stone": 49,
-            "crystal": 12,
-            "gems": 5
-          },
-          "constructionXp": 120,
-          "requiredKeepLevel": 4,
-          "requiredRulerLevel": 20,
-          "effects": {
-            "beacons": 2,
-            "beaconRadiusM": 700
-          }
-        },
-        {
-          "level": 5,
-          "cost": {
-            "gold": 12000,
-            "wood": 40,
-            "stone": 66,
-            "crystal": 17,
-            "gems": 7
-          },
-          "constructionXp": 135,
-          "requiredKeepLevel": 5,
-          "requiredRulerLevel": 20,
-          "effects": {
-            "beacons": 3,
-            "beaconRadiusM": 800
-          }
-        }
-      ]
-    },
     "dawnGate": {
       "id": "dawnGate",
-      "name": "Dawn Gate",
+      "name": "Order of the Dawn",
       "description": "Angels: 1, 2 or 3 a week.",
       "unlockRulerLevel": 25,
       "maxLevel": 3,

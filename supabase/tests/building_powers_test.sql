@@ -1,13 +1,12 @@
 -- pgTAP tests for what the late buildings do (supabase/migrations/*_building_powers.sql):
--- the Trading Post's tickets and trades, the Mage Guild's spells, the Order of
--- the Dawn's beacons, land a Ward or a beacon protects from the surge, Scry on
--- the map, and the Cartographers' Guild's wider walking strip.
+-- the Trading Post's tickets and trades, the Mage Guild's spells, land
+-- a Ward protects from the surge, Scry on the map, and the Cartographers' Guild's wider walking strip.
 -- Run with: npx supabase test db
 begin;
 
-select plan(45);
+select plan(42);
 
--- b1: trading. b2: spells. b3: Lure. b4: beacons. b5: Ward in the surge.
+-- b1: trading. b2: spells. b3: Lure. b4: no beacons. b5: Ward in the surge.
 -- b6: Scry on the map. b7: the Cartographers' Guild.
 insert into auth.users (id, aud, role, is_anonymous, created_at)
 select ('bb000000-0000-0000-0000-00000000000' || n)::uuid, 'authenticated', 'authenticated', true, '2026-01-01 12:00 UTC'
@@ -213,33 +212,18 @@ select is(pg_temp.outcome(private.cast_spell(pg_temp.u(3), 'lure', gen_random_uu
            (select id from public.detour_offers where user_id = pg_temp.u(3)))), 'once_a_day', 'Lure is once a day');
 
 -- ---------------------------------------------------------------------------
--- Beacons (b4)
+-- No beacons any more (b4): the old Order of the Dawn is gone
 -- ---------------------------------------------------------------------------
 
 select private.ensure_economy(pg_temp.u(4));
-select is(pg_temp.outcome(private.place_beacon(pg_temp.u(4), 50.057, 19.935, gen_random_uuid(), now())), 'needs_building',
-  'Beacons need the Order of the Dawn');
-select pg_temp.built(pg_temp.u(4), 'orderOfTheDawn', 1);
-select is(pg_temp.outcome(private.place_beacon(pg_temp.u(4), 50.057, 19.935, gen_random_uuid(), now())), 'not_visited',
-  'A beacon goes only where the player walked this week');
-insert into public.route_tiles (user_id, tile, game_day) values (pg_temp.u(4), pg_temp.route_tile(0, 300), pg_temp.today(pg_temp.u(4)));
-select is(pg_temp.outcome(private.place_beacon(pg_temp.u(4), 50.057, 19.935, 'bb400000-0000-0000-0000-000000000001', now())), 'ok',
-  'A walk 300 m away is within the beacon''s 400 m');
-select is((private.place_beacon(pg_temp.u(4), 50.057, 19.935, 'bb400000-0000-0000-0000-000000000001', now()) ->> 'duplicate')::boolean,
-  true, 'The same request again is the same beacon');
-select is(pg_temp.outcome(private.place_beacon(pg_temp.u(4), 50.057, 19.935, gen_random_uuid(), now())), 'all_placed',
-  'A level 1 Order has one beacon');
-
--- Home far away first, then land at the beacon.
-insert into public.claimed_cells (user_id, cell, first_claimed_at) values
-  (pg_temp.u(4), pg_temp.cell(-5000, 0), now() - interval '20 days'),
-  (pg_temp.u(4), pg_temp.cell(0, 0), now() - interval '10 days'),
-  (pg_temp.u(4), pg_temp.cell(3000, 0), now() - interval '10 days');
+select throws_ok(format('select private.build(%L, %L, 1, gen_random_uuid(), now())', pg_temp.u(4), 'orderOfTheDawn'), '22023',
+  'unknown building orderOfTheDawn', 'The beacon building can''t be built any more');
+select is(private.economy_rules() -> 'buildings' -> 'dawnGate' ->> 'name', 'Order of the Dawn',
+  'The Angels'' building has its name now');
 select is(
-  (select array_agg(l.kind order by l.kind)
-   from private.surge_land(pg_temp.u(4), private.game_week(pg_temp.today(pg_temp.u(4))), now() + interval '1 day') l
-   where l.cell in (pg_temp.cell(0, 0), pg_temp.cell(3000, 0))),
-  array['frontier', 'protected'], 'Land inside a beacon visited this week is protected from the surge; land outside isn''t');
+  (select jsonb_build_object('slots', p -> 'beaconSlots', 'radius', p -> 'beaconRadiusM', 'beacons', p -> 'beacons')
+   from (select private.powers_json(pg_temp.u(4), now()) as p) x),
+  '{"slots": 0, "radius": 0, "beacons": []}'::jsonb, 'Older apps still read that there are no beacons');
 
 -- ---------------------------------------------------------------------------
 -- A Ward in the surge (b5)

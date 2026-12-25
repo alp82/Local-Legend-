@@ -90,11 +90,6 @@ export function buildingUnlock(building: BuildingId): BuildingUnlock | null {
         action: null,
       };
     }
-    case 'orderOfTheDawn':
-      return {
-        lines: [`Place a beacon where you walk every week. Land within ${fmt.format(b.orderOfTheDawn.levels[0].effects.beaconRadiusM)} m of it is safe from surges.`],
-        action: 'Place a beacon',
-      };
     case 'dawnGate': {
       const n = b.dawnGate.levels[0].effects.angelsPerWeek;
       return {

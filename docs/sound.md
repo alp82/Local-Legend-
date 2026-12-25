@@ -27,7 +27,7 @@ polite (`mobile/src/lib/feedback.ts`):
 | A battle lost, or a trap | `defeat` | Error | `components/march-report.tsx` |
 | A deed claimed | `deed` | Success | `components/deed-won.tsx` |
 | A building raised or a mine upgraded | `build` | Medium tap | `app/(tabs)/kingdom.tsx`, `components/mine-card.tsx` |
-| A spell cast or a beacon raised | `deed` | Success | `app/(tabs)/kingdom.tsx`, `app/(tabs)/index.tsx` |
+| A spell cast | `deed` | Success | `app/(tabs)/kingdom.tsx`, `app/(tabs)/index.tsx` |
 | A trade made | `chest-gold` | Success | `app/(tabs)/kingdom.tsx` |
 | A weekend boss is here, or a boss fight starts | `boss-roar` | – | `components/boss-windows.tsx`, `components/boss-fight.tsx` |
 | A strike in a boss fight | `strike-perfect`, `strike` or `strike-miss`, by how it landed | Heavy, medium or light tap | `components/boss-fight.tsx`, under the finger at once (`strikeFeedback`) |

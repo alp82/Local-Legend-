@@ -103,7 +103,7 @@ export function affordableUnits(unit: RecruitableUnit, kingdom: Kingdom, balance
 /**
  * Units that join each week with their building at `buildingLevel`, as the server counts them
  * (private.weekly_recruits): the base, plus a share per level above the unlock level. A building
- * whose level sets the count itself (the Dawn Gate's angelsPerWeek) uses that.
+ * whose level sets the count itself (the Order of the Dawn's angelsPerWeek) uses that.
  */
 export function weeklyRecruits(unit: UnitId, buildingLevel: number): number {
   const u = rules.units[unit];
