@@ -1,4 +1,8 @@
-# Deeds
+# Legends
+
+Players read **Legends** (they were called Deeds until December 2026, which sounded like
+paperwork). The code, the database, the economy sheet and this page still say *deed*; only the
+words on screen changed.
 
 Deeds are long goals that reward a player for everything they do: walking,
 detours, lairs, building, the army, mines, and surges. Each deed counts one
@@ -11,8 +15,8 @@ resources.
 - **Progress comes from what the game already records**, so a player's history
   counts from the start: km walked, chests opened, lairs cleared, and so on.
   Nothing new is tracked for deeds.
-- **A tier pays only when the player claims it**, on the Deeds screen (the
-  Ruler screen, then **Deeds**). Each tier is claimed once. Claiming a tier again
+- **A tier pays only when the player claims it**, on the Legends screen (the
+  Ruler screen, then **Legends**). Each tier is claimed once. Claiming a tier again
   returns the first claim and pays nothing more, so a retry after a dropped
   connection is safe.
 - **Tiers don't have to be claimed in order.** A player who reaches silver
@@ -22,7 +26,7 @@ resources.
   back), and a player's longest walking streak.
 - **The map announces tiers ready to claim**, once each, on a card like an
   opened chest's: the medal bursting into light, the reward waiting, and a
-  **Go to Deeds** button to the Deeds screen. Several tiers that become
+  **Go to Legends** button to the Legends screen. Several tiers that become
   ready at once are one announcement that lists them.
 
 ## The deeds
@@ -83,7 +87,7 @@ The balance simulations in [Balance](balance.md) don't include deeds yet.
 | ---- | ----- |
 | Targets and rewards | The **Deeds** sheet of `Local Legend_Economy.xlsx`, and the named cell `Deed_Day_km` on it. `node scripts/generate-rules.mjs` writes them into `rules.deeds` ([Game rules as data](rules.md)) |
 | Progress and claims | `supabase/migrations/20261218090000_deeds.sql`: `private.deed_measures` computes every measure, `public.get_deeds` lists progress and claims, `public.claim_deed` claims a tier, and `public.get_news` lists the tiers ready to claim. Claims are in `public.deed_claims`; rewards are in `public.economy_ledger` with reason `deed` and ref `<deed>:<tier>` |
-| App | `mobile/src/app/deeds.tsx` (the screen), `mobile/src/lib/deeds.ts` (what a card shows), `mobile/src/lib/deedsApi.ts` (the server calls), the **Deeds** row on `mobile/src/app/ruler.tsx`, and the pop-up in `mobile/src/components/news-card.tsx` |
+| App | `mobile/src/app/deeds.tsx` (the screen), `mobile/src/lib/deeds.ts` (what a card shows), `mobile/src/lib/deedsApi.ts` (the server calls), the **Legends** row on `mobile/src/app/ruler.tsx`, and the pop-up in `mobile/src/components/news-card.tsx` |
 | Tests | `supabase/tests/deeds_test.sql`, `mobile/src/lib/__tests__/deeds.test.ts` |
 
 To change a target or a reward, edit the **Deeds** sheet and regenerate the

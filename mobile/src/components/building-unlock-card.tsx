@@ -8,6 +8,7 @@ import { AccessibilityInfo, Animated, Easing, Image, type ImageSourcePropType, S
 import { buildingUnlock } from '@/lib/buildingUnlocks';
 import { type BuildingId, rules } from '@/lib/rules.generated';
 
+import { SceneBehind } from './card-scene';
 import { MainButton, NamePlate, PLATE, PopupCard, QuietButton, RuledLine, SectionTitle } from './lair-ui';
 import { UI } from './theme';
 
@@ -60,6 +61,7 @@ export function BuildingUnlockCard({
   return (
     <PopupCard onClose={onClose}>
       <View style={styles.stage}>
+        <SceneBehind scene="valley" />
         <Animated.Image source={RAYS} style={[styles.rays, { transform: [{ rotate }] }]} />
         <Image source={GLOW} style={styles.glow} />
         <Animated.View style={{ transform: [{ scale }] }}>

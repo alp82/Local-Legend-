@@ -31,7 +31,6 @@ import { ensureSession } from '@/lib/playerState';
 import { reminderState, type ReminderState, turnOffReminders, turnOnReminders } from '@/lib/reminders';
 import { openSettings, permissionState, type PermissionState, requestBackground, requestForeground, turnOnLocation } from '@/lib/tracking';
 
-const CASTLE = require('@/assets/ui/icon-castle.png');
 const PRIVACY_URL = 'https://github.com/alp82/Local-Legend-/blob/main/docs/privacy.md';
 const CONTACT = 'alportac@gmail.com';
 
@@ -116,7 +115,7 @@ function AccountCard({ onProblem }: { onProblem: (text: string) => void }) {
     setDialog({
       tone: 'calm',
       kicker: 'Account',
-      icon: CASTLE,
+      scene: 'kingdom',
       title: 'Sign out?',
       body: `Your kingdom stays saved to ${from}. This phone starts a new one until you sign in again.`,
       confirm: {
@@ -168,7 +167,7 @@ function SoundCard() {
       />
       <SwitchRow
         label="Music"
-        note="Plays along with your own music or podcast"
+        note="In your Kingdom and Army"
         value={music}
         onChange={(on) => {
           setMusicOn(on);

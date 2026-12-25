@@ -66,11 +66,11 @@ export function inviteDialog(invite: InvitePeek, accept: () => Promise<Dialog>):
   if (!invite.found) return refusedInvite('unknown_code');
   if (invite.own) return refusedInvite('own_code');
   const name = friendName(invite);
-  if (invite.alreadyFriends) return { tone: 'gold', kicker: 'Friends', glyph: '🤝', title: name, body: 'You’re already friends. Their castle is on your map.' };
+  if (invite.alreadyFriends) return { tone: 'gold', kicker: 'Friends', scene: 'friends', title: name, body: 'You’re already friends. Their castle is on your map.' };
   return {
     tone: 'gold',
     kicker: 'Friends',
-    glyph: '🤝',
+    scene: 'friends',
     title: name,
     body: `Become friends? You’ll see each other’s kingdoms on the map. Friends see ${WHAT_FRIENDS_SEE}.`,
     confirm: { label: 'Become friends', run: accept },
@@ -79,7 +79,7 @@ export function inviteDialog(invite: InvitePeek, accept: () => Promise<Dialog>):
 
 /** The card for a code that led nowhere, or a friendship that couldn't be made. */
 function refusedInvite(reason: Extract<AcceptResult, { ok: false }>['reason'], max?: number): Dialog {
-  const base = { tone: 'bad' as const, kicker: 'Friends', glyph: '✉️', close: 'Close' };
+  const base = { tone: 'bad' as const, kicker: 'Friends', scene: 'trouble' as const, close: 'Close' };
   switch (reason) {
     case 'unknown_code':
       return { ...base, title: 'Code not found', body: 'Check it with your friend. They may have made a new one.' };
@@ -98,7 +98,7 @@ export function acceptedDialog(r: AcceptResult): Dialog {
   return {
     tone: 'gold',
     kicker: 'Friends',
-    glyph: '🤝',
+    scene: 'friends',
     title: friendName(r.friend),
     body: 'You’re friends now! Their castle is on your map.',
     done: true,

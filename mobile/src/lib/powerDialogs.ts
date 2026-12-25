@@ -5,7 +5,7 @@ import type { Dialog } from '@/components/dialog-card';
 
 import { offerTitle, rewardText } from './detours';
 import type { MoveCastleResult } from './home';
-import { type MapPower, refusalText, SPELL_GLYPHS, spellEffect, spellRow, tradeGet, tradeRow, tradeTerms } from './powers';
+import { type MapPower, refusalText, spellEffect, spellRow, tradeGet, tradeRow, tradeTerms } from './powers';
 import type { Powers, SpellResult, TradeKind, TradeResult } from './powersApi';
 import { type Resources, rules, type SpellId } from './rules.generated';
 
@@ -18,7 +18,7 @@ export function spellDialog(spell: SpellId, powers: Powers, balances: Resources 
   const base: Dialog = {
     tone: 'magic',
     kicker: 'Mage Guild',
-    glyph: SPELL_GLYPHS[spell],
+    scene: spell,
     title: def.name,
     body: `${spellEffect(spell)}.`,
     cost: def.cost,
@@ -37,7 +37,7 @@ export function tomorrowDialog(powers: Powers, done = false): Dialog {
   return {
     tone: 'magic',
     kicker: 'Far Sight',
-    glyph: SPELL_GLYPHS.farSight,
+    scene: 'farSight',
     title: 'Tomorrow’s detours',
     body: offers.length === 0 ? 'None yet. Try again later.' : undefined,
     lines: offers.map((o) => ({
@@ -66,7 +66,7 @@ function castLine(r: SpellResult & { ok: true }): string {
 
 /** What came of casting a spell. */
 export function castDialog(r: SpellResult): Dialog {
-  const base = { kicker: 'Mage Guild', glyph: SPELL_GLYPHS[r.spell] };
+  const base = { kicker: 'Mage Guild', scene: r.spell };
   if (!r.ok) return { ...base, tone: 'bad', title: 'The spell didn’t work', body: refusalText(r), close: 'Close' };
   if (r.spell === 'farSight') return tomorrowDialog(r.powers, true);
   return { ...base, tone: 'magic', title: `${rules.spells[r.spell].name} cast!`, body: castLine(r), done: true };
@@ -75,18 +75,18 @@ export function castDialog(r: SpellResult): Dialog {
 export function tradeDialog(kind: TradeKind, powers: Powers, balances: Resources): Dialog {
   const row = tradeRow(kind, powers, balances);
   const { give, get } = tradeTerms(kind, powers.tradingPostLevel);
-  return { tone: 'gold', kicker: 'Trading Post', resource: tradeGet(kind), title: row.title, cost: give, balances, gain: get, note: row.note, noteBad: !row.ready };
+  return { tone: 'gold', kicker: 'Trading Post', scene: tradeGet(kind), title: row.title, cost: give, balances, gain: get, note: row.note, noteBad: !row.ready };
 }
 
 /** What came of a trade. */
 export function tradedDialog(r: TradeResult): Dialog {
   if (!r.ok) {
-    return { tone: 'bad', kicker: 'Trading Post', resource: tradeGet(r.kind), title: 'You can’t trade this', body: refusalText(r), close: 'Close' };
+    return { tone: 'bad', kicker: 'Trading Post', scene: tradeGet(r.kind), title: 'You can’t trade this', body: refusalText(r), close: 'Close' };
   }
   return {
     tone: 'gold',
     kicker: 'Trading Post',
-    glyph: '🤝',
+    scene: tradeGet(r.kind),
     title: 'Trade done!',
     body: r.capped ? 'Your Treasury was full, so some of it was lost.' : undefined,
     gain: r.get,
@@ -94,7 +94,7 @@ export function tradedDialog(r: TradeResult): Dialog {
   };
 }
 
-const BEACON = { tone: 'gold', kicker: 'Order of the Dawn', glyph: '🔥' } as const;
+const BEACON = { tone: 'gold', kicker: 'Order of the Dawn', scene: 'beacon' } as const;
 const BEACON_BODY = 'The land around it is safe from the Sunday surge, as long as you walk near it that week.';
 
 /** Placing a beacon, from the Order of the Dawn: the spot is picked on the map. */
@@ -124,7 +124,7 @@ export function beaconDialog(r: { ok: true } | ({ ok: false; reason: string } & 
   return { ...BEACON, title: 'Beacon placed!', body: BEACON_BODY, done: true };
 }
 
-const CASTLE = { tone: 'gold', kicker: 'Your castle', glyph: '🏰' } as const;
+const CASTLE = { tone: 'gold', kicker: 'Your castle', scene: 'castle' } as const;
 /** What the map says while it waits for the spot. */
 export const CASTLE_AIM = 'Tap your land to move your castle there';
 

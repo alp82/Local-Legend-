@@ -8,6 +8,8 @@ change a file in `UI Assets/`, run it from `mobile/`:
 node scripts/cut-ui-assets.mjs
 node scripts/cut-unit-art.mjs   # the units, see "Unit art"
 node scripts/cut-lair-art.mjs   # the lair card, battle report and chest card, see "The lair screens"
+node scripts/paint-card-art.mjs   # the scenes at the top of the cards, see "Card scenes"
+node scripts/paint-loading-art.mjs   # the loading screen and the phone's splash, see "Loading"
 node scripts/generate-kingdom-sky.mjs   # the sky above the kingdom scene (after changing scene.jpg)
 node scripts/cut-hero-marker.mjs   # the hero on the map, see "The hero on the map"
 ```
@@ -43,8 +45,8 @@ code and the design document stay consistent.
 | Camp - Lair monsters | **The lairs' monsters**: Goblin Trickster, Rhino Brute, Storm Shaman, Stone Elder, cut as round portraits | `monsters/*` | Camp card |
 | Camp - Lair monsters, again | **The weekend bosses**, until they get their own art ([bosses](bosses.md#art-and-sound)): each monster alone, fading into navy; its face in a spiked ring for the map; and the artifacts' medallions, whole, dim and in three pieces (`scripts/cut-boss-art.mjs`) | `bosses/*`, `map/boss-*` | Map, boss card, fight, Ruler screen |
 | Inside castle view (both mockups) | The reference for the interface style | `ui/tab-*`, `ui/ruler-portrait` | Tab bar, top bar |
-| Example - map screen | **The map screen's look**: the top bar, the stat chips and the walk bar; the chips' footsteps, flag and Mist orb are cut from it. They're sharp up to 24 dp: a card's medallion that needs a flag uses `hud/banner`, drawn at 64 dp by `scripts/generate-hud-art.mjs` | `ui/icon-steps`, `ui/icon-flag`, `ui/icon-mist` | Map screen |
-| Example - deed earned | **The "Deed earned" card**: its laurel branch, ribbon (lettering painted out) and banners-and-mountains backdrop, each recolored for bronze, silver and gold by `scripts/generate-deed-art.mjs`, which also draws the light rays, glow, sparkle and gold leaf | `deeds/*` | Deeds screen |
+| Example - map screen | **The map screen's look**: the top bar, the stat chips and the walk bar; the chips' footsteps, flag and Mist orb are cut from it. They're sharp up to 24 dp | `ui/icon-steps`, `ui/icon-flag`, `ui/icon-mist` | Map screen |
+| Example - deed earned | **The "Deed earned" card**: its laurel branch, ribbon (lettering painted out) and banners-and-mountains backdrop, each recolored for bronze, silver and gold by `scripts/generate-deed-art.mjs`, which also draws the light rays, glow, sparkle and gold leaf | `deeds/*` | Legends screen |
 | Example - lair card | **The lair card**: the lair in its mountains between two torches (the close button painted out), the steel Defense shield and the VS shield | `lair/card-hero`, `lair/icon-defense`, `lair/icon-vs` | Camp card, battle report |
 | Example - chest card | **The chest card**: the chest overgrown with ivy in golden light (the close button painted out) | `lair/chest-hero` | Cache card |
 | Example - lair victory | **The battle report**: the lair in golden light under the green "Victory!" ribbon and its laurels (the red plate under it and the close button painted out), the chest on its gold, the green swords and the XP star | `lair/victory-hero`, `lair/chest`, `lair/icon-attack`, `lair/icon-xp` | Battle report, "Chest opened!" |
@@ -204,8 +206,8 @@ script and run it again to repaint the tiles.
   twinkle around it, gold leaves drift down the card, and a gleam sweeps across Collect. With
   Reduce Motion on, it all stands still. The medal (`components/medal-wreath.tsx`) is placed by the
   mockup's own layout, so the cut laurels and ribbon line up with the ring the app draws.
-- **The "Deed ready" card** (`components/news-card.tsx`) is that medal bursting into light on a
-  `Celebration`, like a chest or a mine: the deed, the reward waiting, and the way to the Deeds
+- **The "Legend ready" card** (`components/news-card.tsx`) is that medal bursting into light on a
+  `Celebration`, like a chest or a mine: the deed, the reward waiting, and the way to the Legends
   screen. Several deeds ready at once are listed, each with its medal and reward.
 - **The map screen's HUD** follows `Example - map screen.png`, with two changes asked for: the
   walk bar's running shoe (`hud/running-shoe`, drawn by `scripts/generate-hud-art.mjs`) is the button itself, on the bar's right (the mockup has it as a picture on the
@@ -376,8 +378,8 @@ ring, the Attack-against-Defense panel with the VS shield, the frame) are in
   the spoils pop in one by one above the chest, gold drifts down the card, and a gleam sweeps
   across Claim Spoils. A small badge says how it went: Clean Victory (no one fell), Hard-won
   Victory, or that the player led the charge. A defeat or a trap shows the plain painting dimmed,
-  under a maroon plate, in a red glow; reclaimed land has no lair, so its green plate opens the
-  card. With Reduce Motion on, it all stands still.
+  under a maroon plate, in a red glow; reclaimed land has no lair, so it shows
+  the valley clear again (`cards/reclaimed`). With Reduce Motion on, it all stands still.
 
 ### Detour caches
 
@@ -435,10 +437,47 @@ Motion on, it all stands still, finished.
   every other card, on the map or in the kingdom, once for each level (`hooks/use-level-ups.ts`);
   several levels at once share one card. The level a phone first sees isn't news.
 
+### Card scenes
+
+Every card that opens over a screen starts with a painting of what it's about, never a plain color
+or an emoji. `scripts/paint-card-art.mjs` composes them from the paintings in `UI Assets/`
+(characters, buildings and resources standing in the castle's landscapes, at day, dusk or night)
+into `assets/cards/`, 1080 × 480, fading into the cards' navy where the name plate sits.
+`components/card-scene.tsx` shows them: `CardScene` as a card's top, `SceneBehind` behind something
+that has its own picture. When something worked, the painting flashes and sparkles; when it didn't,
+it darkens to red.
+
+| Scene | Cards |
+| --- | --- |
+| `gold`, `wood`, `stone`, `crystal`, `gems` | A trade, by what it gives; `gold` is the Treasury too |
+| `lure`, `scry`, `ward`, `rally`, `farSight` | Each spell: the hidden chest, the seeing orb, the Warden's shield, the Warlord's call, the Seer |
+| `beacon` | Placing or removing a beacon: the gate's fires at nightfall |
+| `castle` | Moving the castle |
+| `kingdom` | Saving, opening or leaving a kingdom with an email |
+| `friends` | Invites, friendships, a new code |
+| `boss` | The question about reminders |
+| `guide` | Skipping the first steps |
+| `trouble` | Something went wrong: the Goblin Trickster is to blame |
+| `scout` | Sending a scout |
+| `mist` | The Mist's card, with the surge |
+| `lost`, `reclaimed` | The same valley half under the Mist, and won back |
+| `valley`, `night` | Behind a new mine, a building raised, a new look; a Legend, a unit's Tier II, an artifact |
+
+### Loading
+
+The phone's own splash shows the app icon's king in a round gold frame on navy
+(`images/splash-icon`): Android cuts that picture to a circle, which used to chop the square icon's
+sides. It's part of the native app, so changing it needs a new build ([deploy.md](deploy.md)).
+
+Then the game's own loading screen takes over without a gap (`components/loading-screen.tsx`):
+three heroes on the castle's terrace, the game's name, a bar and a tip. It's up for at least
+1.4 seconds, until the Ruler is known and the map has drawn, and for 7 seconds at most. Nothing
+opens on the map until it's gone (`hooks/use-loading.ts`).
+
 ### Asking before something is spent
 
 A spell, a trade, a beacon or moving the castle opens a card in the game's frame, never the phone's own pop-up
-(`components/dialog-card.tsx`): its glyph on a medallion, its name on a plate, what it does, and
+(`components/dialog-card.tsx`): a painting of what it's about, its name on a plate, what it does, and
 what it costs beside what the player has, in red when it's short. The same card then turns into
 what came of it. The words are in `mobile/src/lib/powerDialogs.ts`.
 

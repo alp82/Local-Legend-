@@ -29,6 +29,7 @@ import type { Camp, March } from '@/lib/armyApi';
 import { twinkleAt } from '@/lib/deeds';
 import { celebrate } from '@/lib/feedback';
 
+import { CardScene } from './card-scene';
 import { LootTiles } from './celebration';
 import { CARD_HERO_RATIO, CardFrame, LAIR_ART, LAIR_RADIUS, lairStyles, MainButton, NamePlate, PLATE, SectionTitle, Versus, VICTORY_HERO_RATIO } from './lair-ui';
 import { FONT, UI } from './theme';
@@ -244,8 +245,7 @@ export function MarchReport({ march, camp, onClose }: { march: March; camp: Camp
           <View style={[lairStyles.card, { maxHeight: height - 40 }]} onLayout={(e) => setCardH(e.nativeEvent.layout.height)}>
             <ScrollView bounces={false} contentContainerStyle={styles.scroll}>
               {reclaim ? (
-                // Reclaimed land has no lair to show: the plate opens the card.
-                <View style={styles.noHero} />
+                <CardScene scene="reclaimed" done={won} bad={!won} width={heroW} />
               ) : (
                 // The painting lands, with a flash on a win, light turning over the lair and sparkles.
                 <View style={{ width: heroW, height: heroH, overflow: 'hidden' }}>
@@ -433,7 +433,6 @@ const styles = StyleSheet.create({
   clip: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
   abs: { position: 'absolute' },
   heroLost: { opacity: 0.55 },
-  noHero: { height: 48 },
   srOnly: { position: 'absolute', width: 1, height: 1, opacity: 0 },
   line: { marginTop: 10 },
   badge: {

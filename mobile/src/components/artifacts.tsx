@@ -12,6 +12,7 @@ import { errorText } from '@/lib/errors';
 import { playSound, tap } from '@/lib/feedback';
 
 import { ARTIFACT_ART, ArtifactMedal, PIECE_FROM } from './boss-art';
+import { SceneBehind } from './card-scene';
 import { Burst, Celebration, type Moment, Rays, Rise, SHINE } from './celebration';
 import { lairStyles, MainButton, NamePlate, PLATE, popupWidth, PopupCard, RuledLine, SectionTitle, StatusBox } from './lair-ui';
 import { FONT, UI } from './theme';
@@ -108,6 +109,7 @@ function ArtifactCard({ artifact: a, bosses, now, onClose, children }: { artifac
   return (
     <PopupCard onClose={onClose}>
       <View style={[styles.stage, { width }]}>
+        <SceneBehind scene="night" />
         <Image source={SHINE.glow} style={styles.stageGlow} />
         <ArtifactMedal id={a.id} pieces={a.pieces} stars={a.stars} size={168} />
       </View>
@@ -164,6 +166,7 @@ function Merging({ m, id, stars }: { m: Moment; id: ArtifactId; stars: number })
   const [x, y] = [m.width / 2, 34 + MEDAL / 2];
   return (
     <View style={{ width: m.width, height: STAGE_H }}>
+      <SceneBehind scene="night" />
       <Rays m={m} x={x} y={y} size={420} strength={0.85} />
       {art.pieces.map((source, i) => {
         const [dx, dy] = PIECE_FROM[i];

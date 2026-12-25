@@ -9,12 +9,11 @@ import { addEmail, CODE_LENGTH, confirmEmail, openKingdom, readCodeDigits, readE
 import { errorText } from '@/lib/errors';
 import { celebrate, tap } from '@/lib/feedback';
 
-import { Medallion } from './dialog-card';
+import { CardScene } from './card-scene';
 import { CardFrame, CloseButton, lairStyles, MainButton, NamePlate, PLATE, popupWidth, QuietButton } from './lair-ui';
 import { RADIUS, UI } from './theme';
 import { AppWindow } from './window';
 
-const CASTLE = require('@/assets/ui/icon-castle.png');
 
 type Step =
   | { id: 'email' }
@@ -117,15 +116,7 @@ export function SignInCard({ onSaved, onClose }: { onSaved: () => void; onClose:
         <Pressable style={styles.scrim} accessibilityRole="button" accessibilityLabel="Close" onPress={close} />
         <View accessibilityViewIsModal style={[lairStyles.card, styles.card, { width: inner + 4, maxHeight: height - 60 }]}>
           <ScrollView bounces={false} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
-            <Medallion
-              key={step.id}
-              tone={step.id === 'taken' ? 'calm' : 'gold'}
-              kicker="Account"
-              icon={CASTLE}
-              width={inner}
-              busy={busy}
-              done={step.id === 'done'}
-            />
+            <CardScene key={step.id} scene="kingdom" kicker="Account" width={inner} busy={busy} done={step.id === 'done'} />
 
             {step.id === 'email' && (
               <>

@@ -434,13 +434,13 @@ function DeedsLink() {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Deeds: ${line}`}
+      accessibilityLabel={`Legends: ${line}`}
       onPress={() => router.push('/deeds')}
       style={({ pressed }) => [styles.card, ready > 0 && styles.deedsReady, pressed && styles.pressed]}>
       <View style={styles.deedsRow}>
         <DeedMedal deed={featured?.deed.id ?? 'longRoad'} medal={featured?.medal ?? null} size={40} />
         <View style={styles.deedsText}>
-          <Title text="Deeds" />
+          <Title text="Legends" />
           <Text style={[styles.body, ready > 0 && styles.deedsReadyText]}>{line}</Text>
         </View>
         <Text style={styles.deedsChevron}>›</Text>

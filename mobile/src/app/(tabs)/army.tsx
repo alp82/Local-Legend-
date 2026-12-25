@@ -4,7 +4,7 @@
 // upgrading (components/unit-screen.tsx), the same view its building opens. During the first
 // steps (docs/tutorial.md), the Pikeman card is pointed at until the first recruits.
 
-import { useIsFocused } from 'expo-router';
+import { useFocusEffect, useIsFocused } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -20,6 +20,7 @@ import { useKingdom } from '@/hooks/use-kingdom';
 import { useTierUps } from '@/hooks/use-tier-ups';
 import { useReportTutorial, useTutorialStep } from '@/hooks/use-tutorial';
 import { unitCount, unitsText } from '@/lib/army';
+import { playMusic } from '@/lib/feedback';
 import { type KingdomState, recruitUnits } from '@/lib/kingdomApi';
 import type { UnitId } from '@/lib/rules.generated';
 import { openTier, troopsTotal } from '@/lib/troops';
@@ -42,6 +43,7 @@ export default function ArmyScreen() {
   // A unit's Tier II just opened: its card, on whichever tab is in view.
   const tierUp = useTierUps(state);
   const focused = useIsFocused();
+  useFocusEffect(playMusic);
   const { width } = useWindowDimensions();
   const cardW = (width - 12 * 2 - 12) / 2;
   const step = useTutorialStep();

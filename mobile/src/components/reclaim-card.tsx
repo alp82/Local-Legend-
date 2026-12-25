@@ -12,12 +12,11 @@ import type { Army, ReclaimPreview, SendResult } from '@/lib/armyApi';
 import { landSize } from '@/lib/format';
 
 import { UnitRows } from './camp-card';
-import { Medallion } from './dialog-card';
+import { CardScene } from './card-scene';
 import { lairStyles, MainButton, NamePlate, PLATE, popupWidth, PopupCard, RuledLine, SectionTitle, StatusBox, Versus } from './lair-ui';
 import { MapPanel } from './map-panel';
 import { UI } from './theme';
 
-const FLAG = require('@/assets/hud/banner.png');
 const fmt = new Intl.NumberFormat('en-US');
 
 const FAILURES: Record<string, string> = {
@@ -84,7 +83,7 @@ export function ReclaimCard({
 
   return (
     <PopupCard onClose={onClose}>
-      <Medallion tone="gold" kicker="Reclaim" icon={FLAG} width={popupWidth(width)} />
+      <CardScene scene="lost" kicker="Reclaim" width={popupWidth(width)} />
       <NamePlate text="Lost land" color={PLATE.gold} />
       <RuledLine>{landSize(cellsM2(preview.cells), unit)}</RuledLine>
       <Text style={lairStyles.blurb}>

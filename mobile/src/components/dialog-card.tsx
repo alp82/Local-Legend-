@@ -1,16 +1,14 @@
 // The game's own question and answer card, in place of the phone's alert box: casting a spell,
 // trading, raising a beacon (the Kingdom and the map), and the few small questions elsewhere.
-// A glowing medallion with what it's about, a name plate, what it does, what it costs against what
-// the player has, and the button to do it. The card waits while the server answers, then turns
-// into the answer: light bursts round the medallion when it worked, and the reason when it didn't.
+// A painting of what it's about (card-scene.tsx), a name plate, what it does, what it costs against
+// what the player has, and the button to do it. The card waits while the server answers, then turns
+// into the answer: the painting flashes and sparkles when it worked, and the reason when it didn't.
 
-import { type ReactNode, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AccessibilityInfo,
   Animated,
-  Easing,
   Image,
-  type ImageSourcePropType,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -24,11 +22,10 @@ import { tap } from '@/lib/feedback';
 import { RESOURCE_IDS } from '@/lib/kingdom';
 import type { ResourceId, Resources } from '@/lib/rules.generated';
 
-import { SHINE } from './celebration';
+import { CardScene, type SceneId } from './card-scene';
 import { CardFrame, CloseButton, lairStyles, MainButton, NamePlate, PLATE, QuietButton, SectionTitle } from './lair-ui';
 import { LOOT } from './loot-art';
 import { FONT, UI } from './theme';
-import { TEXT } from './ui';
 import { AppWindow } from './window';
 
 export type DialogTone = 'magic' | 'gold' | 'calm' | 'bad';
@@ -37,10 +34,8 @@ export type Dialog = {
   tone: DialogTone;
   /** Where it belongs, in small capitals: "Mage Guild". */
   kicker?: string;
-  /** The medallion: a picture, a resource's picture, or an emoji when there's no painting yet. */
-  icon?: ImageSourcePropType;
-  resource?: ResourceId;
-  glyph?: string;
+  /** The painting at its top: what it's about. */
+  scene: SceneId;
   title: string;
   body?: string;
   /** A list, such as tomorrow's detours. */
@@ -52,7 +47,7 @@ export type Dialog = {
   /** One more line under the cost: the tickets left, or why it can't be done now. */
   note?: string;
   noteBad?: boolean;
-  /** It worked: light bursts round the medallion. */
+  /** It worked: the painting flashes and sparkles. */
   done?: boolean;
   /**
    * The thing to do. It returns the card to show next, or null to close. Without one, the card has
@@ -63,19 +58,12 @@ export type Dialog = {
   close?: string;
 };
 
-const TONES: Record<DialogTone, { plate: string; disc: string; rim: string; sky: string }> = {
-  magic: { plate: PLATE.magic, disc: '#2E1E66', rim: '#B79BF2', sky: '#1C1548' },
-  gold: { plate: PLATE.gold, disc: '#4A3410', rim: UI.goldText, sky: '#2B2310' },
-  calm: { plate: PLATE.proud, disc: '#17365E', rim: '#9CC4F2', sky: '#122A47' },
-  bad: { plate: PLATE.danger, disc: '#45151C', rim: '#FF9C8A', sky: '#2C141C' },
-};
-const HEADER_H = 148;
-const MEDAL = 96;
+const PLATES: Record<DialogTone, string> = { magic: PLATE.magic, gold: PLATE.gold, calm: PLATE.proud, bad: PLATE.danger };
 const fmt = new Intl.NumberFormat('en-US');
 
 /** What went wrong, as a card. */
 export function failedDialog(e: unknown): Dialog {
-  return { tone: 'bad', glyph: '⚠️', title: 'That didn’t work', body: errorText(e), close: 'Close' };
+  return { tone: 'bad', scene: 'trouble', title: 'That didn’t work', body: errorText(e), close: 'Close' };
 }
 
 export function DialogCard({ dialog, onClose }: { dialog: Dialog; onClose: () => void }) {
@@ -129,8 +117,17 @@ export function DialogCard({ dialog, onClose }: { dialog: Dialog; onClose: () =>
             { opacity: card, transform: [{ scale: card.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] }) }] },
           ]}>
           <ScrollView bounces={false} showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
-            <Medallion key={answer ? 'answer' : 'ask'} {...shown} width={cardW - 4} busy={busy} />
-            <NamePlate text={shown.title} color={TONES[shown.tone].plate} />
+            <CardScene
+              key={answer ? 'answer' : 'ask'}
+              scene={shown.scene}
+              kicker={shown.kicker}
+              done={shown.done}
+              // The goblin is trouble enough.
+              bad={shown.tone === 'bad' && shown.scene !== 'trouble'}
+              busy={busy}
+              width={cardW - 4}
+            />
+            <NamePlate text={shown.title} color={PLATES[shown.tone]} />
             <View accessibilityLiveRegion="polite">
               {shown.body && <Text style={[lairStyles.blurb, styles.body]}>{shown.body}</Text>}
               {shown.lines && (
@@ -164,109 +161,6 @@ export function DialogCard({ dialog, onClose }: { dialog: Dialog; onClose: () =>
         </Animated.View>
       </View>
     </AppWindow>
-  );
-}
-
-/**
- * A card's picture when it has no painting: what it's about, on a glowing disc with light turning
- * slowly behind it. `children` take the disc's place, like a deed's medal.
- */
-export function Medallion({
-  tone: toneId,
-  glyph,
-  icon,
-  resource,
-  kicker,
-  done,
-  busy,
-  width,
-  children,
-}: Pick<Dialog, 'tone' | 'glyph' | 'icon' | 'resource' | 'kicker' | 'done'> & { width: number; busy?: boolean; children?: ReactNode }) {
-  const tone = TONES[toneId];
-  const picture = resource ? LOOT[resource].icon : icon;
-  const [land] = useState(() => new Animated.Value(0));
-  const [flash] = useState(() => new Animated.Value(0));
-  const [spin] = useState(() => new Animated.Value(0));
-  const [breathe] = useState(() => new Animated.Value(0.5));
-
-  useEffect(() => {
-    let cancelled = false;
-    const native = { useNativeDriver: true };
-    const loops: Animated.CompositeAnimation[] = [];
-    AccessibilityInfo.isReduceMotionEnabled()
-      .catch(() => false)
-      .then((reduce) => {
-        if (cancelled) return;
-        if (reduce) {
-          land.setValue(1);
-          return;
-        }
-        Animated.spring(land, { toValue: 1, friction: 5, tension: 70, ...native }).start();
-        if (done) Animated.timing(flash, { toValue: 1, duration: 900, easing: Easing.out(Easing.cubic), ...native }).start();
-        loops.push(
-          Animated.loop(Animated.timing(spin, { toValue: 1, duration: 18000, easing: Easing.linear, ...native })),
-          Animated.loop(
-            Animated.sequence([
-              Animated.timing(breathe, { toValue: 1, duration: 1300, easing: Easing.inOut(Easing.sin), ...native }),
-              Animated.timing(breathe, { toValue: 0, duration: 1300, easing: Easing.inOut(Easing.sin), ...native }),
-            ]),
-          ),
-        );
-        for (const l of loops) l.start();
-      });
-    return () => {
-      cancelled = true;
-      for (const l of loops) l.stop();
-    };
-  }, [done, land, flash, spin, breathe]);
-
-  const x = width / 2;
-  const y = HEADER_H / 2 - 4;
-  const at = (size: number) => ({ position: 'absolute' as const, width: size, height: size, left: x - size / 2, top: y - size / 2 });
-  return (
-    <View style={[styles.header, { backgroundColor: tone.sky }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Animated.Image
-        source={SHINE.rays}
-        style={[at(280), { opacity: done ? 0.85 : 0.4, transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }]}
-      />
-      <Animated.Image
-        source={SHINE.glow}
-        style={[
-          at(190),
-          {
-            opacity: breathe.interpolate({ inputRange: [0, 1], outputRange: busy ? [0.5, 1] : [0.35, 0.75] }),
-            transform: [{ scale: breathe.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1.12] }) }],
-          },
-        ]}
-      />
-      <Animated.View
-        style={[
-          at(MEDAL),
-          styles.disc,
-          children ? styles.bare : { backgroundColor: tone.disc, borderColor: tone.rim },
-          { transform: [{ scale: land.interpolate({ inputRange: [0, 1], outputRange: [0.55, 1] }) }] },
-        ]}>
-        {children ?? (
-          <>
-            <View style={[styles.discRing, { borderColor: tone.rim }]} />
-            {picture ? <Image source={picture} style={styles.icon} resizeMode="contain" /> : <Text style={styles.glyph}>{glyph}</Text>}
-          </>
-        )}
-      </Animated.View>
-      {done && (
-        <Animated.Image
-          source={SHINE.glow}
-          style={[
-            at(200),
-            {
-              opacity: flash.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 1, 0] }),
-              transform: [{ scale: flash.interpolate({ inputRange: [0, 1], outputRange: [0.4, 2.6] }) }],
-            },
-          ]}
-        />
-      )}
-      {kicker && <Text style={[TEXT.label, styles.kicker, { maxWidth: (width - MEDAL) / 2 - 20 }]}>{kicker.toUpperCase()}</Text>}
-    </View>
   );
 }
 
@@ -305,13 +199,6 @@ const styles = StyleSheet.create({
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: UI.scrim },
   scroll: { paddingBottom: 18 },
   flex: { flex: 1 },
-  header: { height: HEADER_H, overflow: 'hidden' },
-  kicker: { position: 'absolute', left: 18, top: 16 },
-  disc: { borderRadius: MEDAL / 2, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
-  bare: { borderWidth: 0 },
-  discRing: { position: 'absolute', left: 5, right: 5, top: 5, bottom: 5, borderRadius: MEDAL / 2, borderWidth: 1, opacity: 0.5 },
-  glyph: { fontSize: 46 },
-  icon: { width: 60, height: 60 },
   body: { marginTop: 12 },
   lines: { marginTop: 12, marginHorizontal: 16, gap: 6 },
   line: {

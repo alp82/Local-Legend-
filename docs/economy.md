@@ -219,7 +219,7 @@ mine!" announcement shows what it paid.
 | New ground | 100 per km for the first 3 km of the day, 50 for the next 3 km, then 20 |
 | Capturing a mine | 30, once per mine |
 | Weekly distance goals | 100 at 10 km, 100 more at 20 km, 150 more at 40 km, in a game week |
-| [Deeds](deeds.md) | 50 to 500 per tier, once, when claimed |
+| [Legends](deeds.md) | 50 to 500 per tier, once, when claimed |
 
 The Ruler level is the highest level in the sheet's XP table whose total XP
 the player has reached: level 2 at 100 XP, level 3 at 300, level 4 at 600,

@@ -41,7 +41,7 @@ const TEXTS = strings([
 
 describe('the words of the app (docs/words.md)', () => {
   it('use one word for each thing', () => {
-    const wrong = /\b(realm|empire|territory|frontier|fog|garrison|soldiers?|troops?|caches?|spoils|constructions?|cells)\b/i;
+    const wrong = /\b(realm|empire|territory|frontier|fog|garrison|soldiers?|troops?|caches?|spoils|constructions?|cells|deeds?)\b/i;
     expect(TEXTS.filter((t) => wrong.test(t))).toEqual([]);
   });
 

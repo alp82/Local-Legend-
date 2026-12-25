@@ -54,7 +54,7 @@ export default function DeedsScreen() {
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 60, paddingBottom: insets.bottom + 24 }]}>
         <Title size={26} style={styles.center}>
-          Deeds
+          Legends
         </Title>
         <Text style={[TEXT.muted, styles.center, styles.intro]}>
           Long-term goals with a bronze, silver and gold reward. Everything you’ve done so far counts.

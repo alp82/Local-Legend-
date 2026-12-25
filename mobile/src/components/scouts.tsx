@@ -11,7 +11,7 @@ import { clock as time, DIRECTION_NAMES } from '@/lib/scouts';
 import { DIRECTIONS, type Direction, type ScoutMission, type Scouts } from '@/lib/scoutsApi';
 
 import { LootTiles } from './celebration';
-import { Medallion } from './dialog-card';
+import { CardScene } from './card-scene';
 import { lairStyles, MainButton, NamePlate, PLATE, PopupCardView, popupWidth, RuledLine, SectionTitle } from './lair-ui';
 import { FONT, UI } from './theme';
 import { AppWindow } from './window';
@@ -77,7 +77,7 @@ export function ScoutSend({ scouts, gold, busy, onSend, onClose }: SendProps) {
 
   return (
     <PopupCardView onClose={onClose}>
-      <Medallion tone="calm" kicker="Watchtower" icon={COMPASS} width={popupWidth(width)} />
+      <CardScene scene="scout" kicker="Watchtower" width={popupWidth(width)} />
       <NamePlate text="Send a scout" color={PLATE.proud} />
       <RuledLine>{`${home} of ${scouts.total} home · ${fmt.format(scouts.costGold)} gold each`}</RuledLine>
       <Text style={lairStyles.blurb}>

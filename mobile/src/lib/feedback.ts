@@ -1,6 +1,6 @@
 // The game's sounds and vibrations for its reward moments (docs/sound.md): a chest opened, a battle
-// won or lost, a deed earned, a building raised, a Ruler level gained. And its music, on every screen
-// (app/_layout.tsx starts it). Sounds and music mix with whatever the player is listening to (never
+// won or lost, a deed earned, a building raised, a Ruler level gained. And its music, on the
+// Kingdom and Army tabs (playMusic). Sounds and music mix with whatever the player is listening to (never
 // pausing it), play even when the phone is on silent (the switches are the way to mute them), and
 // play only while the app is open. Sounds, music and vibration can each be
 // turned off in the Settings; the choice is kept on the phone.
@@ -145,14 +145,14 @@ export function strikeFeedback(landed: 'miss' | 'good' | 'perfect') {
   Haptics.impactAsync(landed === 'perfect' ? Heavy : landed === 'good' ? Medium : Light).catch(() => {});
 }
 
-/** The game is on screen (playMusic), so its music plays while the app is in front. */
-let musicUp = false;
+/** How many screens with music are in front (playMusic): one, or two for a moment between tabs. */
+let musicScreens = 0;
 let music: AudioPlayer | null = null;
 let musicFade: ReturnType<typeof setInterval> | null = null;
 let musicCheck: ReturnType<typeof setTimeout> | null = null;
 let watchingApp = false;
 
-const musicWanted = () => musicUp && musicOn() && AppState.currentState === 'active';
+const musicWanted = () => musicScreens > 0 && musicOn() && AppState.currentState === 'active';
 
 /** Eases the music's volume to `target`, then runs `then`. A new fade replaces one under way. */
 function fadeMusic(target: number, then?: () => void) {
@@ -193,7 +193,7 @@ function keepPlaying(p: AudioPlayer, checks: number) {
   if (checks > 0) musicCheck = setTimeout(() => keepPlaying(p, checks - 1), MUSIC_CHECK_MS);
 }
 
-/** Plays or stops the music to match: the game on screen, music on, the app in front. */
+/** Plays or stops the music to match: a screen with music in front, music on, the app in front. */
 function updateMusic() {
   if (!watchingApp) {
     watchingApp = true;
@@ -237,14 +237,14 @@ function updateMusic() {
 }
 
 /**
- * The game came on screen: its music plays, fading in, whenever the app is in front, until the
- * returned function is called. app/_layout.tsx calls this.
+ * A screen with music came to the front: it plays, fading in, until the returned function is
+ * called. For useFocusEffect on the Kingdom and Army tabs; going from one to the other plays on.
  */
 export function playMusic(): () => void {
-  musicUp = true;
+  musicScreens += 1;
   updateMusic();
   return () => {
-    musicUp = false;
+    musicScreens -= 1;
     updateMusic();
   };
 }
