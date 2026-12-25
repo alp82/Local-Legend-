@@ -149,6 +149,18 @@ strong after ten wins of a tier, and earns about twice the gold from them.
 Neither was run through the six-week model yet: play should show whether the
 renown step is right.
 
+**Unit Tier III** (December 2026) is the defensive tier: Attack stays at Tier
+II's, so lairs and bosses don't get easier, and Defense goes from 1.5 to 2.5
+times Tier I's, so a garrison all at Tier III defends two thirds better than at
+Tier II. It comes late (Ruler 14 for Pikemen, 20 to 30 for the rest), past the
+six weeks the model covers, so it wasn't run through it. By hand, at Keep 10 and
+the season's last week the Mist draws about 31,000 and Walls 10 hold 19,220 of
+it; 200 Pikemen and 100 Knights add 7,800 at Tier II and 13,000 at Tier III. So
+a player who raised all of that and built up an army now holds the hardest
+surge (32,220) where they just missed it before (27,020), as long as their
+frontier is short. `Tier3_Defense` is the lever if play shows late surges are
+too easy.
+
 ## Levers for the next pass
 
 If play shows a part is off, these are the single values to change:
@@ -157,6 +169,7 @@ If play shows a part is off, these are the single values to change:
 | ------- | ----- | ----- |
 | Surges feel too hard or too easy | Keep draw, or strength per frontier km (10) | `private.surge_settings()`, sheet `Mist_Per_km` |
 | Explorers lose too much land | Strength per frontier km, or the faded multiplier | Sheet `Mist_Per_km`, `Faded_Mult` |
+| Late surges too easy with Tier III | Tier III Defense (2.5 times Tier I) | Sheet `Tier3_Defense` |
 | Lairs too rich or too weak | Tier Defense and loot, growth | `private.camp_settings()` |
 | Lairs grow too fast or too slow for strong players | Renown step (8%) and cap (20) | `private.renown_settings()` |
 | Early levels too slow or fast | `XP_L3` to `XP_L5`, `XP_Step` | Sheet **Inputs** |

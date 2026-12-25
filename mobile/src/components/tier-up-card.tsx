@@ -1,6 +1,6 @@
-// "Your Pikemen are now Shieldwardens!": the card that tells the player a unit's Tier II has opened,
-// once (hooks/use-tier-ups.ts). The Tier II portrait in a gold frame with light rays turning behind
-// it, the old and new Attack and Defense, and how many of the unit were promoted, for free. It's
+// "Your Pikemen are now Shieldwardens!": the card that tells the player a unit's next tier has opened,
+// once (hooks/use-tier-ups.ts). The new tier's portrait in a gold frame with light rays turning behind
+// it, the old and new Attack and Defense (Tier III keeps its Attack), and how many of the unit were promoted, for free. It's
 // the reward for building the level that opens it, so it springs in like the Deed card
 // (components/deed-won.tsx) and borrows its rays and glow. With Reduce Motion on, it stands still.
 
@@ -8,10 +8,11 @@ import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Image, type ImageSourcePropType, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { celebrate } from '@/lib/feedback';
+import { formatResources } from '@/lib/kingdom';
 import type { Kingdom } from '@/lib/kingdomApi';
-import { rules, type UnitId } from '@/lib/rules.generated';
-import { TIER2_NAMES } from '@/lib/troops';
-import { garrisonOf, unitPlural } from '@/lib/units';
+import type { UnitId } from '@/lib/rules.generated';
+import { type Tier, tierNumeral, TIER_NAMES, troopId, troopName, troopStats } from '@/lib/troops';
+import { garrisonOf } from '@/lib/units';
 
 import { SceneBehind } from './card-scene';
 import { CardFrame, lairStyles, MainButton, NamePlate, PLATE, RuledLine } from './lair-ui';
@@ -32,12 +33,13 @@ function useValue(start = 0) {
   return useState(() => new Animated.Value(start))[0];
 }
 
-export function TierUpCard({ unit, kingdom, onClose }: { unit: UnitId; kingdom: Kingdom; onClose: () => void }) {
+export function TierUpCard({ unit, tier, kingdom, onClose }: { unit: UnitId; tier: 2 | 3; kingdom: Kingdom; onClose: () => void }) {
   const { width, height } = useWindowDimensions();
   const cardW = Math.min(width - 28, 400);
   const portraitW = Math.min(cardW * 0.52, 190);
-  const u = rules.units[unit];
-  const name = TIER2_NAMES[unit];
+  const before = troopId(unit, (tier - 1) as Tier);
+  const [was, now] = [troopStats(before), troopStats(troopId(unit, tier))];
+  const name = TIER_NAMES[tier][unit];
   const owned = garrisonOf(unit, kingdom);
 
   const card = useValue();
@@ -127,24 +129,24 @@ export function TierUpCard({ unit, kingdom, onClose }: { unit: UnitId; kingdom: 
                 { width: portraitW, height: portraitW * 1.3 },
                 { opacity: portrait, transform: [{ scale: portrait.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] },
               ]}>
-              <Image source={unitArt(unit, 2).portrait} style={styles.portrait} resizeMode="cover" accessibilityIgnoresInvertColors />
+              <Image source={unitArt(unit, tier).portrait} style={styles.portrait} resizeMode="cover" accessibilityIgnoresInvertColors />
               <View style={styles.shield}>
-                <Text style={styles.shieldText}>II</Text>
+                <Text style={styles.shieldText}>{tierNumeral(tier)}</Text>
               </View>
             </Animated.View>
           </View>
 
           <NamePlate text={`${name.many}!`} color={PLATE.proud} />
           <Animated.View style={rise}>
-            <RuledLine>{`${unitPlural(unit)}, now at Tier II`}</RuledLine>
-            <View style={styles.stats} accessible accessibilityLabel={`Attack ${u.attack} to ${u.tier2.attack}, Defense ${u.defense} to ${u.tier2.defense}`}>
-              <StatJump icon={ART.swords} label="Attack" from={u.attack} to={u.tier2.attack} />
-              <StatJump icon={ART.shield} label="Defense" from={u.defense} to={u.tier2.defense} />
+            <RuledLine>{`${troopName(before, 2)}, now at Tier ${tierNumeral(tier)}`}</RuledLine>
+            <View style={styles.stats} accessible accessibilityLabel={`Attack ${was.attack} to ${now.attack}, Defense ${was.defense} to ${now.defense}`}>
+              <StatJump icon={ART.swords} label="Attack" from={was.attack} to={now.attack} />
+              <StatJump icon={ART.shield} label="Defense" from={was.defense} to={now.defense} />
             </View>
             <Text style={lairStyles.blurb}>
               {owned > 0
                 ? `All ${fmt.format(owned)} of yours are upgraded for free, and you recruit ${name.many} from now on.`
-                : `You recruit ${name.many} from now on, for ${fmt.format(u.tier2.cost.gold)} gold each.`}
+                : `You recruit ${name.many} from now on, for ${formatResources(now.cost)} each.`}
             </Text>
           </Animated.View>
 
@@ -160,12 +162,14 @@ function StatJump({ icon, label, from, to }: { icon: ImageSourcePropType; label:
   return (
     <View style={styles.stat}>
       <Image source={icon} style={styles.statIcon} />
-      <View>
-        <Text style={styles.statLabel}>{label.toUpperCase()}</Text>
-        <Text style={styles.statValue}>
-          <Text style={styles.statFrom}>{`${from}  →  `}</Text>
+      <View style={styles.statWords}>
+        <Text style={styles.statLabel} numberOfLines={1}>
+          {label.toUpperCase()}
+          {to !== from && <Text style={styles.statGain}>{`  ▲${to - from}`}</Text>}
+        </Text>
+        <Text style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>
+          {to !== from && <Text style={styles.statFrom}>{`${from} → `}</Text>}
           {to}
-          <Text style={styles.statGain}>{`  ▲${to - from}`}</Text>
         </Text>
       </View>
     </View>
@@ -205,16 +209,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 6,
     paddingVertical: 8,
+    paddingHorizontal: 6,
     borderRadius: 14,
     borderWidth: 1.5,
     borderColor: UI.goldLine,
     backgroundColor: 'rgba(6,18,34,0.7)',
   },
-  statIcon: { width: 30, height: 30 },
+  statIcon: { width: 27, height: 27 },
+  statWords: { flexShrink: 1 },
   statLabel: { color: UI.goldText, fontSize: 11, fontWeight: '800', letterSpacing: 0.6 },
-  statValue: { color: UI.cream, fontFamily: FONT.title, fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  statFrom: { color: UI.muted, fontSize: 18, fontWeight: '700' },
-  statGain: { color: UI.good, fontSize: 15, fontWeight: '800' },
+  statValue: { color: UI.cream, fontFamily: FONT.title, fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  statFrom: { color: UI.muted, fontSize: 16, fontWeight: '700' },
+  statGain: { color: UI.good, fontSize: 13, fontWeight: '800' },
 });

@@ -1,9 +1,9 @@
 // A unit's screen, on the painted template (UI Assets/Template - unit screen.png, 941 × 1672):
-// the portrait filling its gold frame with the tier it recruits at (I, or II once its building and
-// the Ruler are high enough) on the frame's shield, the name with the unit's crest beside it, the
-// type, that tier's Attack and Defense, your garrison power from both tiers, its passive (or a joke)
-// on the parchment, this week's recruits, a count stepper and Recruit. At Tier II the unit has its own
-// name, and Attack and Defense show what Tier II adds; the server promotes Tier I units for free.
+// the portrait filling its gold frame with the tier it recruits at (I, then II and III as its
+// building and the Ruler grow) on the frame's shield, the name with the unit's crest beside it, the
+// type, that tier's Attack and Defense, your garrison power from every tier, what it's good at
+// on the parchment, this week's recruits, a count stepper and Recruit. Tiers II and III have their own
+// names, and Attack and Defense show what the tier adds; the server promotes the units for free.
 // Every slot is placed in the template's pixels. The template scales to the phone's width, or its
 // height on short screens; on a tall phone the extra height is shared out between its sections, by
 // stretching thin strips of the plain bands between them (scripts/cut-ui-assets.mjs), so the frame
@@ -19,7 +19,7 @@ import { timeOf } from '@/lib/format';
 import { affordableUnits, formatResources, shortfall, unitCost } from '@/lib/kingdom';
 import type { KingdomState, RecruitableUnit } from '@/lib/kingdomApi';
 import { rules, type UnitId } from '@/lib/rules.generated';
-import { openTier, type Tier, tier2Gain, tier2NeedsText, tierNumeral, troopId, troopName, troopStats } from '@/lib/troops';
+import { nextTierText, openTier, type Tier, tierGain, tierNumeral, TIERS, troopId, troopName, troopStats } from '@/lib/troops';
 import { garrisonAt, isRecruitable, UNIT_INFO, unitStatus } from '@/lib/units';
 
 import { FONT, UI } from './theme';
@@ -134,15 +134,15 @@ export function UnitScreen({
   const tier = openTier(unit, k.buildings, state.rulerLevel);
   const stats = troopStats(troopId(unit, tier));
   const art = unitArt(unit, tier);
-  const owned1 = garrisonAt(unit, 1, k);
-  const owned2 = garrisonAt(unit, 2, k);
+  // How many are at home at each tier, best first. Mostly one tier: the server promotes them all.
+  const owned = TIERS.map((t) => ({ tier: t, count: garrisonAt(unit, t, k), power: troopStats(troopId(unit, t)).power })).filter((o) => o.count > 0);
   const status = unitStatus(unit, k);
   const ready = status.kind === 'ready' && isRecruitable(unit);
   const pool = isRecruitable(unit) ? (k.recruits[unit] ?? { lastWeek: 0, thisWeek: 0, available: 0 }) : null;
   const canRecruit = ready && isRecruitable(unit) ? affordableUnits(unit, k, state.resources, tier) : 0;
   const most = canRecruit;
-  // At Tier II, what it adds over Tier I.
-  const gain = tier === 2 ? tier2Gain(unit) : null;
+  // What the tier adds over the one before.
+  const gain = tierGain(unit, tier);
   const n = Math.max(1, Math.min(count, Math.max(1, most)));
   const blocked = busy || most < 1;
   const name = troopName(troopId(unit, tier));
@@ -154,15 +154,15 @@ export function UnitScreen({
     const missing = shortfall(state.resources, unitCost(unit, 1, tier));
     if (missing) why = `Missing ${formatResources(missing)}.`;
   }
-  // While Tier I recruits, what Tier II needs.
-  const next = ready ? tier2NeedsText(unit, k.buildings, state.rulerLevel) : null;
+  // What the next tier needs.
+  const next = ready ? nextTierText(unit, k.buildings, state.rulerLevel) : null;
 
   const cost = unitCost(unit, n, tier);
-  const power = owned1 * u.power + owned2 * u.tier2.power;
+  const power = owned.reduce((sum, o) => sum + o.count * o.power, 0);
   const powerSub =
-    owned1 > 0 && owned2 > 0
-      ? `${fmt.format(owned2)} II × ${u.tier2.power} + ${fmt.format(owned1)} I × ${u.power}`
-      : `${fmt.format(owned1 + owned2)} ${troopName(troopId(unit, owned2 > 0 ? 2 : 1), owned1 + owned2)} × ${owned2 > 0 ? u.tier2.power : u.power}`;
+    owned.length > 1
+      ? owned.map((o) => `${fmt.format(o.count)} ${tierNumeral(o.tier)} × ${o.power}`).join(' + ')
+      : `${fmt.format(owned[0]?.count ?? 0)} ${troopName(troopId(unit, owned[0]?.tier ?? tier), owned[0]?.count ?? 0)} × ${owned[0]?.power ?? stats.power}`;
 
   return (
     <View
@@ -193,7 +193,7 @@ export function UnitScreen({
 
       {/* The tier on the portrait's shield, like a rank; the unit's crest beside its name. */}
       <View style={[at(SLOTS.portraitShield), styles.center, { paddingBottom: 6 * s }]} accessible accessibilityLabel={`Tier ${tierNumeral(tier)}`}>
-        <Text style={[styles.tier, { fontSize: f(tier === 2 ? 34 : 40) }]}>{tierNumeral(tier)}</Text>
+        <Text style={[styles.tier, { fontSize: f([40, 34, 28][tier - 1]) }]}>{tierNumeral(tier)}</Text>
       </View>
       <Image source={art.crest} style={at(SLOTS.crest)} accessible accessibilityLabel={`${info.type} crest`} />
 
@@ -206,8 +206,8 @@ export function UnitScreen({
         <Text style={[styles.ribbon, { fontSize: f(30) }]}>{info.type.toUpperCase()}</Text>
       </View>
 
-      <Stat box={at(SLOTS.left)} icon={ICONS.swords} label="Attack" value={String(stats.attack)} gain={gain?.attack} s={s} />
-      <Stat box={at(SLOTS.right)} icon={ICONS.shield} label="Defense" value={String(stats.defense)} gain={gain?.defense} s={s} />
+      <Stat box={at(SLOTS.left)} icon={ICONS.swords} label="Attack" value={String(stats.attack)} gain={gain?.attack} tier={tier} s={s} />
+      <Stat box={at(SLOTS.right)} icon={ICONS.shield} label="Defense" value={String(stats.defense)} gain={gain?.defense} tier={tier} s={s} />
       <Stat box={at(SLOTS.wide)} icon={ICONS.castle} label="Total Defense" value={fmt.format(power)} sub={powerSub} s={s} />
 
       {/* On the parchment: what the unit is good at, at this tier. */}
@@ -286,6 +286,7 @@ function Stat({
   value,
   sub,
   gain,
+  tier = 1,
   s,
 }: {
   box: object;
@@ -293,11 +294,12 @@ function Stat({
   label: string;
   value: string;
   sub?: string;
-  /** What Tier II adds, shown after the value in gold. */
+  /** What the tier adds over the one before, shown after the value in gold. */
   gain?: number;
+  tier?: Tier;
   s: number;
 }) {
-  const a11y = `${label}: ${value}${gain ? `, ${gain} more than Tier I` : ''}${sub ? `, ${sub}` : ''}`;
+  const a11y = `${label}: ${value}${gain ? `, ${gain} more than Tier ${tierNumeral((tier - 1) as Tier)}` : ''}${sub ? `, ${sub}` : ''}`;
   return (
     <View style={[box, styles.row, { paddingLeft: 86 * s, paddingRight: 18 * s }]} accessible accessibilityLabel={a11y}>
       <Image source={icon} style={[styles.rowIcon, { left: 22 * s, width: 52 * s, height: 52 * s }]} />

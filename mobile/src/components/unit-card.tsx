@@ -2,7 +2,7 @@
 // by scripts/cut-unit-art.mjs) at the tier it recruits at, with how many you own in the corner and
 // the tier on a pip, the name on a ribbon, the type, that tier's Attack and Defense, and a footer
 // line saying whether you can recruit or upgrade it and, if not, what unlocks it. Tapping the card
-// opens the unit's screen (components/unit-screen.tsx). Once Tier II opens, the card repaints.
+// opens the unit's screen (components/unit-screen.tsx). When a tier opens, the card repaints.
 
 import { Image, type ImageSourcePropType, StyleSheet, Text, View } from 'react-native';
 
@@ -48,7 +48,7 @@ export function UnitCard({ unit, tier, owned, footer, width }: { unit: UnitId; t
       accessibilityLabel={`${u.name}, ${info.type}, tier ${tierNumeral(tier)}. Attack ${u.attack}, defense ${u.defense}. You own ${owned}. ${footer.text}.`}>
       <View style={[styles.picture, { width: inner, height: inner * PICTURE_RATIO }]}>
         <Image source={picture} style={[styles.fill, locked && styles.dimmed]} resizeMode="cover" />
-        <View style={[styles.tierPip, tier === 2 && styles.tierPipTwo]}>
+        <View style={[styles.tierPip, tier >= 2 && styles.tierPipHigh]}>
           <Text style={styles.tierText}>{tierNumeral(tier)}</Text>
         </View>
         {locked && (
@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tierPipTwo: { borderColor: UI.gold, backgroundColor: UI.raised },
+  tierPipHigh: { borderColor: UI.gold, backgroundColor: UI.raised },
   tierText: { color: GOLD, fontSize: 12, fontWeight: '800', letterSpacing: 0.5 },
   ribbon: {
     alignSelf: 'stretch',

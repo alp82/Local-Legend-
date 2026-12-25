@@ -110,7 +110,7 @@ export default function ArmyScreen() {
           onClose={() => setOpen(null)}
         />
       )}
-      {focused && tierUp.unit && <TierUpCard key={tierUp.unit} unit={tierUp.unit} kingdom={k} onClose={tierUp.dismiss} />}
+      {focused && tierUp.unit && <TierUpCard key={`${tierUp.unit}-${tierUp.tier}`} unit={tierUp.unit} tier={tierUp.tier} kingdom={k} onClose={tierUp.dismiss} />}
     </SafeAreaView>
   );
 }

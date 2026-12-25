@@ -185,10 +185,12 @@ holds and 20% (Pikemen 10%) when it breaks through. See
 
 ### Tiers
 
-Each unit has a Tier II with its own name, 1.5 times its Attack and Defense
-(the Units sheet's `Tier2_Stats`) for about 1.35 times the gold. It opens
-when the unit's building **and** the Ruler reach the levels in the sheet's
-"Tier II unit" table:
+Each unit has a Tier II and a Tier III, each with its own name. A tier opens
+when the unit's building **and** the Ruler reach the levels in the Units
+sheet's "Tier II unit" and "Tier III unit" tables.
+
+**Tier II** is stronger all round: 1.5 times Tier I's Attack and Defense
+(`Tier2_Stats`) for about 1.35 times the gold.
 
 | Tier I | Tier II | Building level | Ruler level | Cost | Attack | Defense |
 | ------ | ------- | -------------- | ----------- | ---- | ------ | ------- |
@@ -198,44 +200,64 @@ when the unit's building **and** the Ruler reach the levels in the sheet's
 | Battlemage | Stormcaller | Mage Guild 5 | 23 | 950 gold, 1 crystal | 75 | 18 |
 | Angel | Seraph (Seraphim) | Order of the Dawn 2 | 27 | 4,000 gold, 3 gems | 390 | 390 |
 
+**Tier III** is the defensive tier: it keeps Tier II's Attack, and its Defense
+is 2.5 times Tier I's (`Tier3_Defense`). It's never worse than Tier II (the
+rules generator checks), so a promotion never takes anything away.
+
+| Tier II | Tier III | Building level | Ruler level | Cost | Attack | Defense |
+| ------- | -------- | -------------- | ----------- | ---- | ------ | ------- |
+| Shieldwarden | Lionguard | Barracks 4 | 14 | 110 gold | 3 | 15 |
+| Mist Ranger | Sentinel | Archery Range 3 | 20 | 270 gold | 21 | 8 |
+| Dawn Rider | Paladin | Stable 5 | 26 | 750 gold | 66 | 100 |
+| Stormcaller | Wardweaver | Mage Guild 5 | 29 | 1,300 gold, 2 crystal | 75 | 30 |
+| Seraph | Archangel | Order of the Dawn 3 | 30 | 5,500 gold, 4 gems | 390 | 650 |
+
 A player has **one tier of each unit**: two of the same unit side by side is
 more than a phone screen can make clear, and building the level that opens
-Tier II should feel like the reward it is.
+a tier should feel like the reward it is.
 
-- **New recruits** arrive as Tier II once it's open, at the Tier II price.
-  Tier II recruits come from the same weekly pool: the +25% a building level
+- **New recruits** arrive at the highest tier that is open, at its price. Every
+  tier's recruits come from the same weekly pool: the +25% a building level
   still grows it.
 - **Units already owned are promoted for free** (December 2026,
-  `*_free_tier_two.sql`): `private.promote_troops` turns every Tier I unit at
-  home into Tier II for each unit whose Tier II is open. It runs at the end of
+  `*_free_tier_two.sql`, then `*_unit_tier_three.sql`):
+  `private.promote_troops` moves every unit at home to the highest tier of its
+  that is open. It runs at the end of
   `private.settle_marches`, so every call that settles marches promotes
   (`get_kingdom`, `get_army`, recruiting, the surge), and right after
   `build_building`, so a Barracks upgrade shows its Shieldwardens at once.
   Units out on a march are promoted when they come home. The sheet's
-  "Upgrade from Tier I" column is no longer charged.
+  "Upgrade" columns for Tier II are no longer charged; Tier III has none.
+- **An app from before Tier III** would show `pikeman-3` as no Pikemen at all.
+  So the app says which tiers it can show when it loads the kingdom
+  (`get_kingdom`'s `p_top_tier`; 2 when it says nothing), the server keeps the
+  highest it has heard in `player_economy.top_tier`, and promotes no further
+  than that. Such a player keeps Tier II until their app updates.
 - The tiers are counted apart, under a **troop id**: the unit's id for Tier I
-  (`pikeman`) and the id with `-2` for Tier II (`pikeman-2`). Garrisons,
+  (`pikeman`) and the id with `-2` or `-3` for the others (`pikeman-2`). Garrisons,
   marches, battle losses and surge losses all use troop ids.
   `private.troop(id)` gives a troop's rules: its tier, Attack, Defense, power
   and cost. A unit's speed and passives (Archers are never lost, Pikemen stand
-  firm in surges) are the same at both tiers.
+  firm in surges) are the same at every tier.
 - `recruit_units(p_unit, p_count, p_request_id, p_tier default 1)`
   recruits at the tier asked for. An app from before tiers sends no tier, so
   it recruits Tier I at the price it shows; those are promoted on the next
-  call, so such an app saves the difference (20 gold a Pikeman). Tier II fails
+  call, so such an app saves the difference (20 gold a Pikeman). A tier fails
   with `needs_building` or `ruler_level` until it's open.
 - `upgrade_units(p_unit, p_count, p_request_id)` stays for apps from before
   free promotion: with no Tier I units left at home it fails with
   `not_enough_units`.
 
-The app shows the tier a unit recruits at, by its Tier II name: the unit
-screen, its card on the Army tab and the building's "Units" row show
-Tier II stats and art once it's open, with what Tier II adds (▲3) after Attack
-and Defense. The building level that opens a Tier II says so on the building's
-screen: "Tier II opens: Shieldwardens", and their Attack / Defense
-2 / 6 → 3 / 9. When a Tier II opens, a card says so once ("Shieldwardens!
-Pikemen, now at Tier II", `components/tier-up-card.tsx`, remembered in the
-`tier2_shown` key of the phone's store). Names and gains are in
+The app shows the tier a unit recruits at, by its name at that tier: the unit
+screen, its card on the Army tab and the building's "Units" row show that
+tier's stats and art, with what it adds over the one before (▲3) after Attack
+and Defense; under Recruit, the unit screen says what the next tier needs. The
+building level that opens a tier says so on the building's screen: "Tier III
+opens: Lionguards", or "Tier III at Ruler 14" when the Ruler isn't there yet.
+When a tier opens, a card says so once ("Lionguards! Shieldwardens, now at
+Tier III", `components/tier-up-card.tsx`, remembered in the `tier2_shown` key
+of the phone's store: `pikeman` for Tier II, `pikeman-3` for Tier III). A tier
+the player went straight past gets no card. Names and gains are in
 `mobile/src/lib/troops.ts`.
 
 ## Moving the castle
@@ -302,7 +324,7 @@ one place:
 | At most 1,000 units per request (an input guard, not a game rule). | `private.kingdom_settings` |
 | The Order of the Dawn's `angelsPerWeek` replaces the usual growth for Angels. | `private.weekly_recruits` |
 | The Grail Wonder's gold a day and harvest bonus. | `private.grail_settings` |
-| A unit's speed and passives are the same at both tiers. | `private.troop` |
+| A unit's speed and passives are the same at every tier. | `private.troop` |
 
 `build_building`, `recruit_units` and `upgrade_units` resolve a due Mist surge before they
 run, so a construction or recruitment just after Monday 4 a.m. can't change

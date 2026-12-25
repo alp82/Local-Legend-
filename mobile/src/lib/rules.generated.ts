@@ -135,7 +135,20 @@ export interface UnitTier2 {
   defense: number;
 }
 
-/** A unit's own numbers are Tier I; `tier2` has Tier II's. */
+/** The defensive tier: Tier II's Attack, and much more Defense. Units are promoted to it for free. */
+export interface UnitTier3 {
+  /** Recruits arrive as Tier III, and units at home are promoted, from this level of the unit's building... */
+  buildingLevel: number;
+  /** ...and this Ruler level. Both are needed. */
+  rulerLevel: number;
+  /** What a Tier III recruit costs. */
+  cost: Resources;
+  power: number;
+  attack: number;
+  defense: number;
+}
+
+/** A unit's own numbers are Tier I; `tier2` and `tier3` have the later tiers'. */
 export interface Unit {
   id: UnitId;
   name: string;
@@ -151,6 +164,7 @@ export interface Unit {
   attack: number;
   defense: number;
   tier2: UnitTier2;
+  tier3: UnitTier3;
 }
 
 export interface Spell {
@@ -2115,6 +2129,20 @@ export const rules: Rules = {
         "power": 9,
         "attack": 3,
         "defense": 9
+      },
+      "tier3": {
+        "buildingLevel": 4,
+        "rulerLevel": 14,
+        "cost": {
+          "gold": 110,
+          "wood": 0,
+          "stone": 0,
+          "crystal": 0,
+          "gems": 0
+        },
+        "power": 15,
+        "attack": 3,
+        "defense": 15
       }
     },
     "archer": {
@@ -2153,6 +2181,20 @@ export const rules: Rules = {
         "power": 5,
         "attack": 21,
         "defense": 5
+      },
+      "tier3": {
+        "buildingLevel": 3,
+        "rulerLevel": 20,
+        "cost": {
+          "gold": 270,
+          "wood": 0,
+          "stone": 0,
+          "crystal": 0,
+          "gems": 0
+        },
+        "power": 8,
+        "attack": 21,
+        "defense": 8
       }
     },
     "knight": {
@@ -2191,6 +2233,20 @@ export const rules: Rules = {
         "power": 60,
         "attack": 66,
         "defense": 60
+      },
+      "tier3": {
+        "buildingLevel": 5,
+        "rulerLevel": 26,
+        "cost": {
+          "gold": 750,
+          "wood": 0,
+          "stone": 0,
+          "crystal": 0,
+          "gems": 0
+        },
+        "power": 100,
+        "attack": 66,
+        "defense": 100
       }
     },
     "battlemage": {
@@ -2229,6 +2285,20 @@ export const rules: Rules = {
         "power": 18,
         "attack": 75,
         "defense": 18
+      },
+      "tier3": {
+        "buildingLevel": 5,
+        "rulerLevel": 29,
+        "cost": {
+          "gold": 1300,
+          "wood": 0,
+          "stone": 0,
+          "crystal": 2,
+          "gems": 0
+        },
+        "power": 30,
+        "attack": 75,
+        "defense": 30
       }
     },
     "angel": {
@@ -2267,6 +2337,20 @@ export const rules: Rules = {
         "power": 390,
         "attack": 390,
         "defense": 390
+      },
+      "tier3": {
+        "buildingLevel": 3,
+        "rulerLevel": 30,
+        "cost": {
+          "gold": 5500,
+          "wood": 0,
+          "stone": 0,
+          "crystal": 0,
+          "gems": 4
+        },
+        "power": 650,
+        "attack": 390,
+        "defense": 650
       }
     }
   },

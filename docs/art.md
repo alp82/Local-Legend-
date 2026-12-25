@@ -308,10 +308,11 @@ the phone's text size, as their painted boxes can't grow.
 ### Unit art
 
 `UI Assets/Unit - Pikeman.png`, `- Archer`, `- Knight`, `- Battlemage` and `- Angel` are tier 1;
-`pikeman tier 2.png`, `archer`, `Knight`, `mage` and `angel tier 2.png` are tier 2. All have
-transparent backgrounds but the tier 2 Angel, which came on black: the script clears the black and
-repaints the light of its staff. `mobile/scripts/cut-unit-art.mjs` cuts each one four ways
-(`units/<unit>-*` for tier 1, `units/<unit>-2-*` for tier 2), the first three over the same sky and
+`pikeman tier 2.png`, `archer`, `Knight`, `mage` and `angel tier 2.png` are tier 2, and the same
+names with `tier 3` are tier 3. Most have transparent backgrounds. The tier 2 Angel and four of the
+tier 3 paintings came on black: the script clears it (`cutBlack`), and repaints the light of the
+tier 2 Angel's staff. `mobile/scripts/cut-unit-art.mjs` cuts each one four ways
+(`units/<unit>-*` for tier 1, `units/<unit>-2-*` and `-3-*` for the others), the first three over the same sky and
 castles from the kingdom painting, so every unit looks alike everywhere:
 
 - **portrait** (as much of the figure as fills the frame): the unit screen's gold frame;
@@ -320,16 +321,19 @@ castles from the kingdom painting, so every unit looks alike everywhere:
   on dark navy;
 - **crest**: the shield beside the unit's name, with its weapon or mount cut from its painting:
   crossed pikes, a bow, the warhorse and the burning staff (tier 2: the halberd, the gilded bow,
-  the armored horse and the caged flame). The Angel's is drawn instead, as divine power: a gold
+  the armored horse and the caged flame; tier 3: the lion shield, a gilded bow, the horse in full
+  plate and the crowned ward). The Angel's is drawn instead, as divine power: a gold
   eight-pointed star with a shining heart, white wings rising from it, a halo and rays of light
-  (tier 2: more rays, longer wings and a second star behind the first).
+  (tier 2: more rays, longer wings and a second star behind the first; tier 3: more again, and a
+  second halo).
 
 `mobile/src/components/unit-art.ts` picks a unit's pictures by tier (`unitArt(unit, tier)`,
-`troopArt(troop)`). The app shows a unit at the tier it recruits at: Tier II once the building and
-Ruler levels open it ([The kingdom](kingdom.md#tiers)). Lists of an army's units (sending a
+`troopArt(troop)`). The app shows a unit at the tier it recruits at: Tiers II and III once the building
+and Ruler levels open them ([The kingdom](kingdom.md#tiers)). Lists of an army's units (sending a
 march) show each tier with its own picture.
 
-The crop boxes are in `UNITS` in the script. The fifth unit line is the Angels, trained at the
+The crop boxes are in `UNITS` in the script, which can redo only some units
+(`node scripts/cut-unit-art.mjs pikeman-3`). The fifth unit line is the Angels, trained at the
 Order of the Dawn. The economy sheet called them Dragons (Dragon Roost) until the Angel art
 arrived; migration `20261201032900_angels.sql` renames any saved rows.
 
@@ -463,7 +467,7 @@ it darkens to red.
 | `scout` | Sending a scout |
 | `mist` | The Mist's card, with the surge |
 | `lost`, `reclaimed` | The same valley half under the Mist, and won back |
-| `valley`, `night` | Behind a new mine, a building raised, a new look; a Legend, a unit's Tier II, an artifact |
+| `valley`, `night` | Behind a new mine, a building raised, a new look; a Legend, a unit's new tier, an artifact |
 
 ### Loading
 

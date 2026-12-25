@@ -16,7 +16,7 @@ import type { BuildingId, Resources, UnitId } from './rules.generated';
 import type { Army } from './armyApi';
 import type { Scouts } from './scoutsApi';
 import type { Rest, Surge } from './surge';
-import type { Tier, Troops } from './troops';
+import { type Tier, TOP_TIER, type Troops } from './troops';
 import { supabase, supabaseConfigError } from './supabase';
 
 /** The buildings on the kingdom screen, in screen order: every building in the rules. */
@@ -63,7 +63,7 @@ export type Kingdom = {
   nextBuildAt: string | null;
   /** Treasury storage caps, or null without a Treasury. */
   caps: { goldCap: number; woodCap: number; stoneCap: number } | null;
-  /** Units at home, each tier on its own ('pikeman', 'pikeman-2'). A unit's id can be there with 0. */
+  /** Units at home, each tier on its own ('pikeman', 'pikeman-2', 'pikeman-3'). A unit's id can be there with 0. */
   garrison: Troops;
   /** This week's recruits per recruitable unit. */
   recruits: Partial<Record<RecruitableUnit, RecruitPool>>;
@@ -97,10 +97,13 @@ export type RecruitResult = { unit: RecruitableUnit; tier?: Tier; economy: Econo
   | ({ ok: false } & RecruitFailure)
 );
 
-/** Loads the economy and the kingdom, after sending the device's time zone and paying any Keep tax due. */
+/**
+ * Loads the economy and the kingdom, after sending the device's time zone and paying any Keep tax due.
+ * It also says which unit tiers this app can show: the server promotes units no further than that.
+ */
 export async function fetchKingdom(): Promise<KingdomState> {
   await ensureSession();
-  const { data, error } = await client().rpc('get_kingdom', { p_time_zone: deviceTimeZone() ?? undefined });
+  const { data, error } = await client().rpc('get_kingdom', { p_time_zone: deviceTimeZone() ?? undefined, p_top_tier: TOP_TIER });
   if (error) throw error;
   return data as KingdomState;
 }
@@ -126,7 +129,7 @@ export async function buildBuilding(building: PlotId, level: number): Promise<Bu
 
 /**
  * Recruits `count` of `unit` at `tier`, at that tier's price, with one request id across retries
- * like `buildBuilding`. The server refuses Tier II until it's open.
+ * like `buildBuilding`. The server refuses a tier until it's open.
  */
 export async function recruitUnits(unit: RecruitableUnit, count: number, tier: Tier = 1): Promise<RecruitResult> {
   const requestId = randomUUID();

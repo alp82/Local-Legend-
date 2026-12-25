@@ -267,7 +267,7 @@ const INPUTS_IN_TABLES = [
   'TP_Tickets_Base',
   'Trade_Improve', 'Trade_Cap_Crystal', 'Trade_Cap_Gems', 'Rate_Buy3Crystal', 'Rate_BuyGem',
   'Rate_Swap_In', 'Rate_Swap_Out', 'Rate_SellMat', 'Rate_SellCrystal', 'Rate_SellGem',
-  'Tier2_Stats', 'XP_Build_Base', 'XP_Build_Per_Level', 'XP_L2', 'XP_L3', 'XP_L4', 'XP_L5', 'XP_Step',
+  'Tier2_Stats', 'Tier3_Defense', 'XP_Build_Base', 'XP_Build_Per_Level', 'XP_L2', 'XP_L3', 'XP_L4', 'XP_L5', 'XP_Step',
 ];
 const INPUTS_MODEL_ONLY = [
   'Share_Route_BuiltUp', 'Share_Route_Park', 'Share_Route_Water',
@@ -583,6 +583,31 @@ function buildRules(wb, sourceName) {
     unit.tier2 = tier2;
   }
   for (const u of Object.values(units)) if (!u.tier2) fail(`Units: ${u.name} has no row in the Tier II table.`);
+
+  // Tier III, the defensive tier: the third table. Units are promoted for free, so there's no upgrade
+  // price. It may never be worse than Tier II, or a promotion would take something away.
+  const tier3Rows = table(wb, 'Units', 'Tier III unit', [
+    'Tier III unit', 'At building level', 'At Ruler level', 'Gold', 'Crystal', 'Gems', 'Power', 'Attack', 'Defense',
+  ]);
+  for (const u of tier3Rows) {
+    const id = idFor(UNIT_IDS, u['Tier III unit'], 'unit', u, 'Tier III unit');
+    const unit = units[id];
+    if (!unit?.tier2) continue;
+    const at = (header, min = 0) => num(u, header, { int: true, min });
+    const tier3 = {
+      buildingLevel: at('At building level', unit.tier2.buildingLevel),
+      rulerLevel: at('At Ruler level', unit.tier2.rulerLevel),
+      cost: { gold: at('Gold'), wood: 0, stone: 0, crystal: at('Crystal'), gems: at('Gems') },
+      power: num(u, 'Power'),
+      attack: at('Attack', unit.tier2.attack),
+      defense: at('Defense', unit.tier2.defense),
+    };
+    if (tier3.buildingLevel > buildings[unit.building]?.maxLevel) {
+      fail(`${where(u, 'At building level')}: ${unit.name} Tier III needs ${buildings[unit.building].name} level ${tier3.buildingLevel}, above its max level.`);
+    }
+    unit.tier3 = tier3;
+  }
+  for (const u of Object.values(units)) if (!u.tier3) fail(`Units: ${u.name} has no row in the Tier III table.`);
 
   // Spells.
   const spellRows = table(wb, 'Spells', 'Mage Guild level', ['Mage Guild level', 'Spell', 'Crystal', 'Gems', 'Limit', 'Effect']);
@@ -955,7 +980,20 @@ export interface UnitTier2 {
   defense: number;
 }
 
-/** A unit's own numbers are Tier I; \`tier2\` has Tier II's. */
+/** The defensive tier: Tier II's Attack, and much more Defense. Units are promoted to it for free. */
+export interface UnitTier3 {
+  /** Recruits arrive as Tier III, and units at home are promoted, from this level of the unit's building... */
+  buildingLevel: number;
+  /** ...and this Ruler level. Both are needed. */
+  rulerLevel: number;
+  /** What a Tier III recruit costs. */
+  cost: Resources;
+  power: number;
+  attack: number;
+  defense: number;
+}
+
+/** A unit's own numbers are Tier I; \`tier2\` and \`tier3\` have the later tiers'. */
 export interface Unit {
   id: UnitId;
   name: string;
@@ -971,6 +1009,7 @@ export interface Unit {
   attack: number;
   defense: number;
   tier2: UnitTier2;
+  tier3: UnitTier3;
 }
 
 export interface Spell {

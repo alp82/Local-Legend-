@@ -28,15 +28,17 @@ describe('UNIT_INFO', () => {
   });
 
   it('gives every unit its own line at each tier', () => {
-    const lines = Object.values(UNIT_INFO).flatMap((u) => [u.about[1], u.about[2]]);
+    const lines = Object.values(UNIT_INFO).flatMap((u) => [u.about[1], u.about[2], u.about[3]]);
     expect(new Set(lines).size).toBe(lines.length);
   });
 
-  it('says about Shieldwardens and Seraphim what the rules say', () => {
+  it('says about Lionguards, Seraphim and Archangels what the rules say', () => {
     const units = Object.values(rules.units);
-    const perGold = (u: (typeof units)[number]) => [u.defense / u.cost.gold, u.tier2.defense / u.tier2.cost.gold];
-    expect(Math.max(...units.flatMap(perGold))).toBe(perGold(rules.units.pikeman)[1]);
-    expect(Math.max(...units.map((u) => u.tier2.attack))).toBe(rules.units.angel.tier2.attack);
+    const perGold = (u: (typeof units)[number]) => [u.defense / u.cost.gold, u.tier2.defense / u.tier2.cost.gold, u.tier3.defense / u.tier3.cost.gold];
+    expect(Math.max(...units.flatMap(perGold))).toBe(perGold(rules.units.pikeman)[2]);
+    expect(rules.units.angel.tier2.attack / rules.units.angel.attack).toBe(1.5);
+    expect(Math.max(...units.map((u) => u.tier3.attack))).toBe(rules.units.angel.tier3.attack);
+    expect(Math.max(...units.map((u) => u.tier3.defense))).toBe(rules.units.angel.tier3.defense);
     expect(Math.round(rules.units.angel.defense / rules.units.knight.defense)).toBeGreaterThanOrEqual(6);
   });
 });
