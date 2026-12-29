@@ -11,6 +11,8 @@ notifications and in accessibility labels.
   not a story about it.
 - **Epic only for big moments:** the first look at the map, a won battle, a gold
   Legend. One line is enough.
+- **Reminders may be bolder.** They have to get somebody off the couch: open with what's
+  happening in the kingdom, then say what to do about it. True, and never a scolding.
 - **No jokes** in descriptions, buttons or errors.
 - **No text that repeats the screen.** If a number, a picture or a button already
   says it, leave the sentence out.
@@ -39,7 +41,7 @@ notifications and in accessibility labels.
 | level | in sentences; "Lv" only in small labels | |
 | acres; m² and km² for players who pick them | sizes of land | cells, hectares |
 | boss, weekend boss | the monster that comes each weekend ([bosses](bosses.md)) | raid, world boss |
-| strike | one tap in a boss fight: perfect, good or missed | blow, attack |
+| strike | one tap in a boss fight: perfect, good, grazed or missed | blow, attack |
 | artifact, piece | what a boss leaves, and the three parts it comes in | relic, shard, fragment |
 | merge | turn three pieces into the whole artifact, or give it a star | combine, fuse, craft |
 | Legend | a long goal with bronze, silver and gold ([Legends](deeds.md)) | deed, achievement, quest |

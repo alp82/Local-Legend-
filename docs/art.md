@@ -487,6 +487,13 @@ A spell, a trade or moving the castle opens a card in the game's frame, never th
 what it costs beside what the player has, in red when it's short. The same card then turns into
 what came of it. The words are in `mobile/src/lib/powerDialogs.ts`.
 
+### Pictures on the reminders
+
+Each reminder carries a painting, 512 px square (`assets/notifications/`, from
+`scripts/paint-notification-art.mjs`): a boss's face in red light, all four for one that isn't known
+yet, the overgrown chest in gold light, the lair, or the castle. They have to read at about 48 dp, so
+each is one thing that fills the square ([reminders](reminders.md)).
+
 ### Markers on the map
 
 Chests, lairs and mines each get their own light under the painting, so they read apart at a
@@ -499,11 +506,11 @@ glance over the Mist and the land (`components/map-layers.tsx`):
   Defeated lairs don't.
 - **A mine** stands in gold light along the front of its base, like the castle's ring cut in
   half, and flies the player's flag: a banner in their kingdom color ([my-look.md](my-look.md)), navy to
-  begin with, edged in gold with the mine's resource on it.
+  begin with, quilted and edged in gold braid, with the mine's resource on it (`scripts/generate-look-art.mjs`).
   Glow and flag grow and turn with the mine. Zoomed out, it sits on a soft gold beacon.
 - **The castle** has the player's banner beside it, in their color with their emblem
   (`assets/look/`), and so do friends' castles.
-- **A weekend boss** is its face in a spiked red ring, pointing at its place. It's faint, with
+- **A weekend boss** is its face in a spiked red ring, pointing at its place. It appears on Thursday, faint, with
   "Saturday" under it, until the weekend; then it glows red and pulses like a lair, with its name.
 - **A mine still under the Mist** doesn't show its painting. A gold "?" bobs over the spot, on a
   glow that breathes with it (`MysteryLayer`), inviting a walk there to find out what it is.

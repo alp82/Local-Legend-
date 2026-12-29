@@ -221,7 +221,7 @@ function RemindersCard({ onProblem }: { onProblem: (text: string) => void }) {
         note={
           state === 'blocked'
             ? 'Notifications are off for the app. Tap the switch to open your phone’s settings.'
-            : 'At most 2 a week: the weekend boss, and chests or lairs'
+            : 'At most 2 a week: the next boss on Thursday, and chests or lairs on Monday'
         }
         value={state === 'on'}
         disabled={state === null}

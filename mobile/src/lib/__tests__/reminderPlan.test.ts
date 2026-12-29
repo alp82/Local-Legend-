@@ -12,9 +12,10 @@ const iso = (t: number) => new Date(t).toISOString();
 
 const bosses: ReminderFacts['bosses'] = {
   boss: 'goblin',
+  weakTo: 'archer',
   next: 'shaman',
-  opensAt: iso(at(26)),
-  closesAt: iso(at(28)),
+  nextWeakTo: 'knight',
+  opensAt: iso(at(26, 4)),
   spot: { id: 1, kind: 'landmark', name: 'Old Port', lng: 0, lat: 0, distanceM: 900 },
 };
 const facts: ReminderFacts = { bosses, canRaid: true };
@@ -24,9 +25,9 @@ const when = (t: number) => {
 };
 
 describe('planReminders', () => {
-  it('plans Saturday morning and Wednesday evening for three weeks, then stops', () => {
+  it('plans Monday and Thursday evening for three weeks, then stops', () => {
     const plan = planReminders(at(22, 12), facts);
-    expect(plan.map((r) => when(r.at))).toEqual(['Wed 17:30', 'Sat 10:00', 'Wed 17:30', 'Sat 10:00', 'Wed 17:30', 'Sat 10:00']);
+    expect(plan.map((r) => when(r.at))).toEqual(['Thu 17:30', 'Mon 17:30', 'Thu 17:30', 'Mon 17:30', 'Thu 17:30', 'Mon 17:30']);
     expect(plan.every((r) => r.at < at(22, 12) + 3 * WEEK)).toBe(true);
   });
 
@@ -45,42 +46,64 @@ describe('planReminders', () => {
   });
 
   it('leaves somebody alone who has just played', () => {
-    // Tuesday night: Wednesday evening is less than a day away.
-    expect(when(planReminders(at(22, 22), facts)[0]!.at)).toBe('Sat 10:00');
-    // Opened on the boss's Saturday, before ten: the app has told them.
-    expect(when(planReminders(at(26, 8), facts)[0]!.at)).toBe('Wed 17:30');
-    // Friday night: they haven't seen it yet.
-    expect(planReminders(at(25, 23), facts)[0]).toMatchObject({ at: at(26, 10), opens: 'boss' });
+    // Sunday night: Monday evening is less than a day away.
+    expect(when(planReminders(at(27, 22), facts)[0]!.at)).toBe('Thu 17:30');
+    // Opened on Thursday, before half past five: the map has shown them who's coming.
+    expect(when(planReminders(at(24, 8), facts)[0]!.at)).toBe('Mon 17:30');
+    // Wednesday night: they can't have seen it yet.
+    expect(planReminders(at(23, 23), facts)[0]).toMatchObject({ at: at(24, 17, 30), opens: 'boss' });
   });
 
-  it('names this weekend’s boss with its place, the next one, and nobody after that', () => {
+  it('speaks of the next boss on Thursdays only', () => {
+    for (let day = 14; day < 28; day++) {
+      for (const r of planReminders(at(day, 12), facts)) expect(new Date(r.at).getDay() === 4).toBe(r.opens === 'boss');
+    }
+  });
+
+  it('names this weekend’s boss with its place and its weakness, then the next one, and nobody after that', () => {
     const boss = planReminders(at(22, 22), facts).filter((r) => r.opens === 'boss');
-    expect(boss.map((r) => r.title)).toEqual(['The Goblin Trickster is here', 'The Storm Shaman is here', 'The weekend boss is here']);
-    expect(boss[0]!.body).toContain('at Old Port before Sunday night');
-    expect(boss[1]!.body).not.toContain('Old Port');
+    expect(boss.map((r) => r.picture)).toEqual(['goblin', 'shaman', 'boss']);
+    expect(boss[0]).toMatchObject({ title: 'The Goblin Trickster is up to something', body: 'Catch it at Old Port on Saturday. Archers make it pay, so recruit some today.' });
+    expect(boss[1]!.body).toBe('The Storm Shaman strikes near you on Saturday. Get your Knights ready to ride.');
+    expect(boss[2]!.title).toBe('A new boss is on its way');
   });
 
   it('works without knowing the boss, or a name for its place', () => {
-    expect(planReminders(at(22, 22), { bosses: null, canRaid: false })[0]).toMatchObject({ title: 'The weekend boss is here' });
+    expect(planReminders(at(22, 22), { bosses: null, canRaid: false })[0]).toMatchObject({ title: 'A new boss is on its way', picture: 'boss' });
     const street = { ...bosses!, spot: { ...bosses!.spot!, name: null } };
-    expect(planReminders(at(22, 22), { bosses: street, canRaid: false })[0]!.body).toMatch(/^Fight it before Sunday night/);
+    expect(planReminders(at(22, 22), { bosses: street, canRaid: false })[0]!.body).toContain('Catch it near you on Saturday');
   });
 
-  it('takes turns between a chest and a lair, and skips lairs without an army', () => {
-    const walks = (canRaid: boolean) =>
-      planReminders(at(22, 12), { bosses, canRaid })
-        .filter((r) => r.opens === 'activity')
-        .map((r) => (r.title.includes('army') ? 'lair' : 'chest'));
-    expect(new Set(walks(true)).size).toBe(2);
-    expect(walks(true)[0]).toBe(walks(true)[2]);
-    expect(walks(false)).toEqual(['chest', 'chest', 'chest']);
+  it('takes turns between a chest and a lair in new words each time, and calls after two weeks away', () => {
+    const walks = (canRaid: boolean, now: number) => planReminders(now, { bosses, canRaid }).filter((r) => r.opens === 'activity');
+    const pictures = (canRaid: boolean) => walks(canRaid, at(22, 12)).map((r) => r.picture);
+    expect(new Set(pictures(true))).toEqual(new Set(['chest', 'lair', 'castle']));
+    expect(pictures(true)[2]).toBe('castle');
+    expect(pictures(false)).toEqual(['chest', 'chest', 'castle']);
+    // Six weeks of somebody who opens the app every Tuesday: never the same words twice.
+    for (const [canRaid, kinds] of [[true, 6], [false, 3]] as const) {
+      const said = Array.from({ length: kinds }, (_, i) => walks(canRaid, at(22, 12) + i * WEEK)[0]!.title);
+      expect(new Set(said).size).toBe(kinds);
+    }
+  });
+
+  it('stays short enough for a phone to show whole', () => {
+    for (let i = 0; i < 8; i++) {
+      for (const boss of ['brute', 'goblin', 'shaman', 'elder'] as const) {
+        for (const r of planReminders(at(22, 12) + i * WEEK, { bosses: { ...bosses!, boss, opensAt: iso(at(26, 4) + i * WEEK) }, canRaid: i % 3 > 0 })) {
+          expect(r.title.length).toBeLessThanOrEqual(42);
+          expect(r.body.length).toBeLessThanOrEqual(110);
+          expect(r.title + r.body).not.toMatch(/['"]/);
+        }
+      }
+    }
   });
 
   it('gives a day the same id each time, so planning again replaces it', () => {
     const [a, b] = [planReminders(at(20, 12), facts), planReminders(at(21, 15), facts)];
-    const saturday = (plan: typeof a) => plan.find((r) => r.at === at(26, 10))?.id;
-    expect(saturday(a)).toBe('reminder-boss-2026-12-26');
-    expect(saturday(b)).toBe(saturday(a));
+    const thursday = (plan: typeof a) => plan.find((r) => r.at === at(24, 17, 30))?.id;
+    expect(thursday(a)).toBe('reminder-boss-2026-12-24');
+    expect(thursday(b)).toBe(thursday(a));
     expect(new Set(a.map((r) => r.id)).size).toBe(a.length);
   });
 });
