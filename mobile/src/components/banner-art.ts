@@ -1,4 +1,4 @@
-// The art of "My look" (docs/my-look.md), all from scripts/generate-map-paint.mjs: the banner in each
+// The art of "My look" (docs/my-look.md), all from scripts/generate-look-art.mjs: the banner in each
 // kingdom color, the emblems that go on it, and a captured mine's flag in each color. The map and
 // the screens share them.
 
@@ -31,13 +31,17 @@ export const BANNERS: Record<LookColor, ImageRequireSource> = {
 
 export const EMBLEM_ART: Record<Emblem, ImageRequireSource> = {
   crown: require('@/assets/look/emblem-crown.png'),
-  sneaker: require('@/assets/look/emblem-sneaker.png'),
+  lion: require('@/assets/look/emblem-lion.png'),
   sword: require('@/assets/look/emblem-sword.png'),
   tower: require('@/assets/look/emblem-tower.png'),
+  helm: require('@/assets/look/emblem-helm.png'),
+  stallion: require('@/assets/look/emblem-stallion.png'),
+  halberd: require('@/assets/look/emblem-halberd.png'),
+  lily: require('@/assets/look/emblem-lily.png'),
+  wings: require('@/assets/look/emblem-wings.png'),
+  flame: require('@/assets/look/emblem-flame.png'),
   star: require('@/assets/look/emblem-star.png'),
-  pine: require('@/assets/look/emblem-pine.png'),
-  mountain: require('@/assets/look/emblem-mountain.png'),
-  moon: require('@/assets/look/emblem-moon.png'),
+  sneaker: require('@/assets/look/emblem-sneaker.png'),
 };
 
 /** Mines' flags by their map icon's name: `mine-<site subtype>-<look>-flag-<color>`. */

@@ -3,7 +3,7 @@
 -- Run with: npx supabase test db
 begin;
 
-select plan(17);
+select plan(19);
 
 insert into auth.users (id, aud, role, is_anonymous)
 select ('fb000000-0000-0000-0000-00000000000' || i)::uuid, 'authenticated', 'authenticated', true
@@ -27,6 +27,8 @@ select ok(not has_function_privilege('anon', 'public.get_look()', 'execute'), 'o
 select pg_temp.as_player(1);
 select ok(public.get_look() is null, 'There''s no look before the first pick');
 select is(public.set_look('teal', 'sneaker', 'fire'), '{"color": "teal", "emblem": "sneaker", "trail": "fire"}'::jsonb, 'A look is saved');
+select is(public.set_look('rose', 'lion', 'fire') ->> 'emblem', 'lion', 'with an emblem from the paintings');
+select is(public.set_look('rose', 'moon', 'fire') ->> 'emblem', 'moon', 'or one that only older apps still show');
 select is(public.set_look('rose', 'sneaker', 'fire') ->> 'color', 'rose', 'and changed');
 select is(public.get_look(), '{"color": "rose", "emblem": "sneaker", "trail": "fire"}'::jsonb, 'and kept');
 select throws_ok($$ select public.set_look('plaid', 'sneaker', 'fire') $$, '22023', null, 'A color that doesn''t exist is refused');

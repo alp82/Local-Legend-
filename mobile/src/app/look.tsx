@@ -66,7 +66,7 @@ export default function LookScreen() {
         <Choices title="Emblem" picked={EMBLEMS[look.emblem]} note="On the banner beside your castle. Friends see it too.">
           {EMBLEM_IDS.map((id) => (
             <Choice key={id} label={EMBLEMS[id]} on={id === look.emblem} onPress={() => change({ emblem: id })} style={styles.emblemChoice}>
-              <Banner color={look.color} emblem={id} height={72} />
+              <Banner color={look.color} emblem={id} height={90} />
             </Choice>
           ))}
         </Choices>
@@ -125,7 +125,7 @@ function Scene({ look }: { look: Look }) {
     <View
       style={[styles.scene, { height: SCENE_H }]}
       accessible
-      accessibilityLabel={`Your castle with a ${LOOK_COLORS[look.color].name.toLowerCase()} border, a ${EMBLEMS[look.emblem].toLowerCase()} on its banner and the ${TRAILS[look.trail].name.toLowerCase()} trail`}>
+      accessibilityLabel={`Your castle with a ${LOOK_COLORS[look.color].name.toLowerCase()} border, the ${EMBLEMS[look.emblem].toLowerCase()} emblem on its banner and the ${TRAILS[look.trail].name.toLowerCase()} trail`}>
       <Image source={MIST} style={styles.mist} resizeMode="repeat" />
       <View style={[styles.land, { boxShadow: `0px 0px 14px 5px ${border}, inset 0px 0px 12px 2px ${border}` }]}>
         <Image source={MEADOW} style={styles.meadow} resizeMode="repeat" />
@@ -213,7 +213,7 @@ const styles = StyleSheet.create({
   choiceOn: { borderColor: UI.gold, backgroundColor: UI.raised },
   colorChoice: { width: '17.5%', height: 56 },
   swatch: { width: 36, height: 36, borderRadius: 18, borderWidth: 5 },
-  emblemChoice: { width: '22.5%', height: 88 },
+  emblemChoice: { width: '22.5%', height: 104 },
   trailChoice: { width: '31%', height: 56 },
   trailSample: { width: 80, height: 40 },
 });

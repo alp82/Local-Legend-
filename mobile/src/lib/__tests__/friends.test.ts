@@ -86,8 +86,8 @@ describe('friends on the map', () => {
   });
 
   it('fly the banner the friend picked', () => {
-    const picked = { ...ada, look: { color: 'rose', emblem: 'moon' } };
-    expect(JSON.parse(friendsCastlesJson([picked], 'gold')).features[0].properties).toMatchObject({ color: LOOK_COLORS.rose.border, banner: 'banner-rose', emblem: 'emblem-moon' });
+    const picked = { ...ada, look: { color: 'rose', emblem: 'lion' } };
+    expect(JSON.parse(friendsCastlesJson([picked], 'gold')).features[0].properties).toMatchObject({ color: LOOK_COLORS.rose.border, banner: 'banner-rose', emblem: 'emblem-lion' });
   });
 
   it('reuse the colors after the last', () => {
