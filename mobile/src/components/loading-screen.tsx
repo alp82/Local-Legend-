@@ -32,7 +32,8 @@ const TIPS = [
   'Your Keep pays gold every day, even when you don’t walk.',
   'Units you send out can’t defend until they’re back.',
   'Walls and units at home hold back the Sunday surge.',
-  'A weekend boss comes every Saturday. Beat it before Sunday ends.',
+  'On Thursday you see which boss is coming. It’s here on Saturday and Sunday.',
+  'Perfect strikes against a boss cost you no units.',
   'Mines pay you every day once their land is yours.',
 ];
 

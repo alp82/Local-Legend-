@@ -1,6 +1,6 @@
 // Everything about the weekend boss that opens over the map: its card (boss-card.tsx), the fight
 // (boss-fight.tsx), and how it went: the boss down and its piece of the artifact flying into place,
-// or what was missing. And, once a weekend, the news that it's here.
+// or what was missing. And the news about it: who's coming, on Thursday, and on the weekend that it's here.
 
 import { randomUUID } from 'expo-crypto';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -8,7 +8,8 @@ import { Animated, Image, StyleSheet, Text, useWindowDimensions, View } from 're
 
 import { setArtifacts, setBosses, useMinute } from '@/hooks/use-bosses';
 import { type Artifact, type Bosses, type BossResult, type BossSpot, fightBoss, type FightFailure, type Grade, mergeArtifact } from '@/lib/bossApi';
-import { ARTIFACTS, artifactGives, artifactLine, BOSSES, bossWhen, canMerge, distanceText, spotName } from '@/lib/bosses';
+import { ARTIFACTS, artifactGives, artifactLine, BOSSES, bossWhen, canMerge, distanceText, NEXT_BOSS, spotName } from '@/lib/bosses';
+import { unitCount, unitsText } from '@/lib/army';
 import type { Economy } from '@/lib/economyApi';
 import { errorText } from '@/lib/errors';
 import { celebrate, playSound, tap } from '@/lib/feedback';
@@ -98,7 +99,7 @@ export function BossWindows({
       return stage.result.won ? (
         <BossWon result={stage.result} bosses={bosses} onMerge={() => void merge()} onClose={onClose} />
       ) : (
-        <BossLost result={stage.result} bosses={bosses} onClose={onClose} />
+        <BossLost result={stage.result} onClose={onClose} />
       );
     case 'merge':
       return <ArtifactWindows id={BOSSES[bosses.boss].artifact} bosses={bosses} failed={stage.error} onClose={onClose} />;
@@ -156,6 +157,7 @@ function BossWon({ result, bosses, onMerge, onClose }: { result: BossResult; bos
           </Rise>
           <SectionTitle text={result.flawless ? 'FLAWLESS LOOT: +50%' : 'LOOT'} />
           <LootTiles m={m} loot={result.reward} />
+          <Lost result={result} />
         </>
       )}
     </Celebration>
@@ -186,8 +188,15 @@ function WonPicture({ m, result, children }: { m: Moment; result: BossResult; ch
   );
 }
 
+/** What the strikes that weren't perfect cost. */
+function Lost({ result }: { result: BossResult }) {
+  if (!result.lost) return null;
+  const some = unitCount(result.lost) > 0;
+  return <Text style={[styles.lost, some && styles.lostSome]}>{some ? `You lost ${unitsText(result.lost)}.` : 'You lost no units.'}</Text>;
+}
+
 /** It got away: how close it was, what they got for trying, and who comes next. */
-function BossLost({ result, bosses, onClose }: { result: BossResult; bosses: Bosses; onClose: () => void }) {
+function BossLost({ result, onClose }: { result: BossResult; onClose: () => void }) {
   const width = popupWidth(useWindowDimensions().width);
   useEffect(() => celebrate('defeat'), []);
   return (
@@ -200,20 +209,21 @@ function BossLost({ result, bosses, onClose }: { result: BossResult; bosses: Bos
       <Versus attack={fmt.format(result.damage)} defense={fmt.format(result.health)} attackColor={UI.bad} attackLabel="You did" defenseLabel="Its health" tone="bad" />
       <SectionTitle text="FOR TRYING" />
       <LootTiles loot={result.reward} />
-      <StatusBox text={`Next Saturday: ${BOSSES[bosses.next].name}. ${unitPlural(bosses.nextWeakTo)} hit it half again as hard.`} />
+      <Lost result={result} />
+      <StatusBox text={NEXT_BOSS} />
       <MainButton label="Continue" onPress={onClose} />
     </PopupCard>
   );
 }
 
-/** Once a weekend, as the map opens: the boss is here, and where. */
-export function BossHere({ bosses, onShow, onClose }: { bosses: Bosses; onShow: () => void; onClose: () => void }) {
+/** Once each, as the map opens: who the weekend's boss is, on Thursday, and that it's here. With where. */
+export function BossHere({ bosses, news, onShow, onClose }: { bosses: Bosses; news: 'coming' | 'here'; onShow: () => void; onClose: () => void }) {
   const [now] = useState(() => Date.now());
   const info = BOSSES[bosses.boss];
   const { spot } = bosses;
   return (
     <Celebration
-      id={`here:${bosses.weekend}`}
+      id={`${news}:${bosses.weekend}`}
       color={UI.ember}
       title={info.name}
       plate={PLATE.danger}
@@ -237,9 +247,13 @@ export function BossHere({ bosses, onShow, onClose }: { bosses: Bosses; onShow: 
       onClose={onClose}>
       {(m) => (
         <Rise m={m}>
-          <RuledLine>A weekend boss is here</RuledLine>
+          <RuledLine>{news === 'here' ? 'The weekend boss is here' : 'This weekend’s boss'}</RuledLine>
           {spot && <Text style={styles.gives}>{`${spotName(spot)} · ${distanceText(spot.distanceM)} from home`}</Text>}
-          <Text style={lairStyles.tip}>{`${bossWhen(bosses, now)}. Walk to it and beat it for a piece of the ${ARTIFACTS[info.artifact].name}.`}</Text>
+          <Text style={lairStyles.tip}>
+            {news === 'here'
+              ? `${bossWhen(bosses, now)}. Walk to it and beat it for a piece of the ${ARTIFACTS[info.artifact].name}.`
+              : `${bossWhen(bosses, now)}. ${unitPlural(bosses.weakTo)} at home hit it half again as hard, so recruit some before it does.`}
+          </Text>
         </Rise>
       )}
     </Celebration>
@@ -247,6 +261,8 @@ export function BossHere({ bosses, onShow, onClose }: { bosses: Bosses; onShow: 
 }
 
 const styles = StyleSheet.create({
+  lost: { color: UI.muted, fontSize: 14, fontWeight: '700', textAlign: 'center', marginTop: 12, paddingHorizontal: 18 },
+  lostSome: { color: UI.bad },
   piece: { color: UI.goldText, fontFamily: FONT.title, fontSize: 21, fontWeight: '800', textAlign: 'center', marginTop: 8, paddingHorizontal: 18 },
   gives: { color: UI.text, fontSize: 14, lineHeight: 20, fontWeight: '700', textAlign: 'center', marginTop: 4, paddingHorizontal: 18 },
 });

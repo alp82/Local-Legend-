@@ -3,14 +3,15 @@
 -- Run with: npx supabase test db
 begin;
 
-select plan(69);
+select plan(87);
 
 insert into auth.users (id, aud, role, is_anonymous)
 select ('b0550000-0000-0000-0000-0000000000' || lpad(i::text, 2, '0'))::uuid, 'authenticated', 'authenticated', true
-from generate_series(1, 9) as i;
+from generate_series(1, 13) as i;
 
 -- 01: the city. 02: the same city, a neighbor. 03: the countryside. 04: fights. 05: a flawless
--- fight. 06: artifacts. 07: no castle. 08: nothing loaded. 09: the app's own calls.
+-- fight. 06: artifacts. 07: no castle. 08: nothing loaded. 09: the app's own calls. 10 to 13:
+-- today's fight, which costs units; 04 and 05 fight as older apps do.
 
 create function pg_temp.u(i int)
 returns uuid
@@ -78,7 +79,7 @@ as $$
 $$;
 
 -- One fight at the boss's place, standing on it.
-create function pg_temp.fight(who uuid, p_strikes text[], p_at timestamptz, p_request uuid default gen_random_uuid(), n float8 default 0)
+create function pg_temp.fight(who uuid, p_strikes text[], p_at timestamptz, p_request uuid default gen_random_uuid(), n float8 default 0, p_fight int default 1)
 returns jsonb
 language plpgsql
 as $$
@@ -87,7 +88,7 @@ declare
   b public.boss_spots;
 begin
   select * into b from public.boss_spots x where x.user_id = who and x.weekend = w.weekend;
-  return private.fight_boss(who, b.id, extensions.st_x(b.geom), extensions.st_y(b.geom) + n / 111320.0, 10, p_strikes, p_request, p_at);
+  return private.fight_boss(who, b.id, extensions.st_x(b.geom), extensions.st_y(b.geom) + n / 111320.0, 10, p_strikes, p_request, p_at, p_fight);
 end;
 $$;
 
@@ -225,18 +226,18 @@ select is((private.boss_weekend(pg_temp.u(8), now())).picked, true, 'Areas that 
 -- Health and Attack ---------------------------------------------------------------------------
 
 select pg_temp.home(pg_temp.u(4), 0, 0);
-select is((private.boss_weekend(pg_temp.u(4), pg_temp.t(-48))).health, 63, 'A first boss has 70% of its 90 health');
+select is((private.boss_weekend(pg_temp.u(4), pg_temp.t(-48))).health, 85, 'A first boss has 85% of its 100 health');
 select is(private.boss_attack(pg_temp.u(4), private.boss_of('2026-12-26')), 50, 'A new Ruler fights at 50 alone');
 select pg_temp.troops(pg_temp.u(4), 'pikeman', 10);
 select pg_temp.troops(pg_temp.u(4), 'archer', 1);
 select is(private.boss_attack(pg_temp.u(4), private.boss_of('2026-12-26')), 94,
   'Units at home fight along, the ones it''s weak to half again as hard (50 + 10 × 2 × 1.5 + 14)');
 select is(private.boss_attack(pg_temp.u(4), private.boss_of('2027-01-02')), 91, 'and another boss is weak to another unit');
-select is(private.boss_health(pg_temp.u(4), 'brute'), 63, 'A small army doesn''t change it');
+select is(private.boss_health(pg_temp.u(4), 'brute'), round(0.85 * 1.2 * (50 + 20 + 14))::int, 'It has 1.2 times the player''s Attack, once that''s more');
 select pg_temp.troops(pg_temp.u(4), 'pikeman-2', 2);
 select is(private.boss_attack(pg_temp.u(4), private.boss_of('2026-12-26')), 103, 'Tier II counts for the weakness too');
 select pg_temp.troops(pg_temp.u(4), 'pikeman-2', 1000);
-select is(private.boss_health(pg_temp.u(4), 'brute'), round(0.7 * 0.85 * (50 + 20 + 14 + 3000))::int, 'and a big one makes it stronger, by the units'' plain Attack');
+select is(private.boss_health(pg_temp.u(4), 'brute'), round(0.85 * 1.2 * (50 + 20 + 14 + 3000))::int, 'and a big one makes it stronger, by the units'' plain Attack');
 delete from public.player_garrison where user_id = pg_temp.u(4) and unit = 'pikeman-2';
 
 -- The fight -----------------------------------------------------------------------------------
@@ -251,9 +252,11 @@ select throws_ok($$ select pg_temp.fight(pg_temp.u(4), array['good', 'good', 'go
 select is_empty($$ select 1 from public.boss_fights $$, 'None of that used the weekend''s fight up');
 
 create temp table f4 as
-select pg_temp.fight(pg_temp.u(4), array['miss', 'good', 'good', 'good', 'good'], pg_temp.t(), '11111111-1111-1111-1111-111111111111', n => 90) as r;
+select pg_temp.fight(pg_temp.u(4), array['miss', 'perfect', 'good', 'good', 'good'], pg_temp.t(), '11111111-1111-1111-1111-111111111111', n => 90) as r;
 select results_eq($$ select r ->> 'ok', r -> 'result' ->> 'won', (r -> 'result' ->> 'damage')::int, (r -> 'result' ->> 'pieces')::int from f4 $$,
-  $$ values ('true', 'true', 66, 1) $$, 'Four strikes of a fifth of 94 each, one of them half, bring down its 63');
+  $$ values ('true', 'true', 94, 1) $$, 'Five strikes of a fifth of 94 each, one of them half and one half again, bring down its 85');
+select results_eq($$ select r -> 'result' -> 'lost', (select sum(count)::int from public.player_garrison where user_id = pg_temp.u(4)) from f4 $$,
+  $$ values ('{}'::jsonb, 11) $$, 'An app that doesn''t show units being lost loses none');
 select results_eq($$ select gold::int, wood::int, crystal::int, gems::int, xp::int from public.economy_ledger where user_id = pg_temp.u(4) and reason = 'boss' $$,
   $$ values (600, 8, 3, 2, 150) $$, 'A win pays gold, materials and XP');
 select is((select pieces from public.player_artifacts where user_id = pg_temp.u(4) and artifact = 'rhinoHorn'), 1, 'and a piece of the horn');
@@ -261,7 +264,7 @@ select is(pg_temp.fight(pg_temp.u(4), array['good'], pg_temp.t(), '11111111-1111
 select is(pg_temp.fight(pg_temp.u(4), array['perfect'], pg_temp.t(24)) ->> 'reason', 'fought', 'One fight a weekend, on Sunday too');
 select is((select count(*)::int from public.economy_ledger where user_id = pg_temp.u(4) and reason = 'boss'), 1, 'and one reward');
 select is((select props ->> 'boss' from public.analytics_events where user_id = pg_temp.u(4) and event = 'boss_fought'), 'brute', 'The fight is counted');
-select is((private.boss_weekend(pg_temp.u(4), pg_temp.t(24 * 28))).health, 99, 'The brute comes back 10% stronger');
+select is((private.boss_weekend(pg_temp.u(4), pg_temp.t(24 * 28))).health, round(1.05 * 1.2 * private.boss_power(pg_temp.u(4), null))::int, 'The brute comes back 5% stronger');
 
 select pg_temp.home(pg_temp.u(5), 0, 0);
 select pg_temp.troops(pg_temp.u(5), 'pikeman', 10);
@@ -272,6 +275,52 @@ select results_eq(
   $$ select r -> 'result' ->> 'won', (r -> 'result' ->> 'pieces')::int, (r -> 'result' -> 'reward' ->> 'gold')::int
      from (select pg_temp.fight(pg_temp.u(5), array['miss', 'miss', 'miss', 'miss', 'miss'], pg_temp.t(24 * 7)) as r) x $$,
   $$ values ('false', 0, 150) $$, 'A lost fight pays a little and no piece');
+
+-- Today's fight: eight strikes, and units lost by how far off each one was ----------------------
+
+select is(private.boss_fight_rules(null) ->> 'strikes', '5', 'An app that doesn''t say gets the fight of older apps');
+select is(private.boss_fight_rules(9) ->> 'strikes', '8', 'and one newer than the server today''s');
+
+select pg_temp.home(pg_temp.u(10), 0, 0);
+select pg_temp.troops(pg_temp.u(10), 'pikeman', 100);
+select pg_temp.troops(pg_temp.u(10), 'archer', 10);
+select is((private.boss_weekend(pg_temp.u(10), pg_temp.t())).health, 398, 'A first boss has 85% of 1.2 times the player''s plain Attack of 390');
+select is((private.bosses_json(pg_temp.u(10), pg_temp.t()) ->> 'atRisk')::int, 100, 'Archers aren''t at risk');
+select throws_ok($$ select pg_temp.fight(pg_temp.u(10), array_fill('good'::text, array[9]), pg_temp.t(), p_fight => 2) $$,
+  '22023', 'invalid strikes', 'Nine strikes are too many');
+select throws_ok($$ select pg_temp.fight(pg_temp.u(10), array['graze'], pg_temp.t()) $$, '22023', 'invalid strikes', 'and older apps know no grazes');
+create temp table f10 as
+select pg_temp.fight(pg_temp.u(10), array['perfect', 'perfect', 'graze', 'miss', 'perfect', 'perfect', 'good', 'miss'], pg_temp.t(), p_fight => 2) as r;
+select results_eq($$ select r -> 'result' ->> 'won', (r -> 'result' ->> 'damage')::int, r -> 'result' -> 'lost' from f10 $$,
+  $$ values ('true', 410, '{"pikeman": 9}'::jsonb) $$,
+  'A graze, a miss and a good strike cost 2.5%, 5% and 1% of the units, won or not; strikes after it falls cost nothing');
+select results_eq($$ select unit, count from public.player_garrison where user_id = pg_temp.u(10) order by unit $$,
+  $$ values ('archer', 10), ('pikeman', 91) $$, 'and they''re gone from home');
+select is((select (props ->> 'lost')::int from public.analytics_events where user_id = pg_temp.u(10) and event = 'boss_fought'), 9, 'The event counts them');
+
+-- However strong the army, it takes five strikes.
+select pg_temp.home(pg_temp.u(11), 0, 0);
+select private.boss_weekend(pg_temp.u(11), pg_temp.t());
+select pg_temp.troops(pg_temp.u(11), 'pikeman', 1000);
+create temp table f11 as select pg_temp.fight(pg_temp.u(11), array_fill('perfect'::text, array[5]), pg_temp.t(), p_fight => 2) as r;
+select results_eq($$ select r -> 'result' ->> 'won', r -> 'result' ->> 'flawless', (r -> 'result' ->> 'damage')::int, r -> 'result' -> 'lost' from f11 $$,
+  $$ values ('true', 'true', 85, '{}'::jsonb) $$, 'A strike takes a fifth of its health at most, and a perfect one costs nothing');
+
+select pg_temp.home(pg_temp.u(12), 0, 0);
+select private.boss_weekend(pg_temp.u(12), pg_temp.t());
+select pg_temp.troops(pg_temp.u(12), 'pikeman', 1000);
+create temp table f12 as select pg_temp.fight(pg_temp.u(12), array['perfect', 'perfect', 'perfect', 'perfect', 'miss', 'miss', 'miss', 'miss'], pg_temp.t(), p_fight => 2) as r;
+select results_eq($$ select r -> 'result' ->> 'won', (r -> 'result' ->> 'damage')::int, r -> 'result' -> 'lost' from f12 $$,
+  $$ values ('false', 68, '{"pikeman": 200}'::jsonb) $$, 'so four perfect ones aren''t enough, and a lost fight costs units as well');
+
+-- Who is lost.
+select pg_temp.troops(pg_temp.u(13), 'pikeman', 7);
+select pg_temp.troops(pg_temp.u(13), 'knight', 3);
+select pg_temp.troops(pg_temp.u(13), 'archer', 50);
+select is(private.boss_losses(pg_temp.u(13), 250), '{"pikeman": 3}'::jsonb, 'Each kind loses its share, and the weakest what''s left over');
+select is(private.boss_losses(pg_temp.u(13), 400), '{"pikeman": 3, "knight": 1}'::jsonb, 'rounded down');
+select is(private.boss_losses(pg_temp.u(13), 0), '{}'::jsonb, 'Nothing for perfect strikes');
+select is(private.boss_losses(pg_temp.u(9), 400), '{}'::jsonb, 'and nothing without units');
 
 -- Artifacts -----------------------------------------------------------------------------------
 
@@ -295,6 +344,8 @@ select pg_temp.as_player(9);
 set local role authenticated;
 select ok((public.get_bosses() -> 'spot') ? 'distanceM' and jsonb_array_length(public.get_bosses() -> 'artifacts') = 4,
   'A player sees the weekend''s boss, its place and the four artifacts');
+select is(public.get_bosses() -> 'rules' ->> 'strikes', '5', 'with the fight of older apps');
+select is(public.get_bosses(p_fight => 2) -> 'rules' ->> 'strikes', '8', 'or today''s, for an app that shows it');
 select ok((public.fight_boss((public.get_bosses() -> 'spot' ->> 'id')::bigint, 0, 0, 5, array['good'], gen_random_uuid())) ?& array['economy', 'bosses', 'reason'],
   'A refused fight says why, with what the app shows next');
 select is(public.merge_artifact('rhinoHorn', 1) ->> 'ok', 'false', 'Nothing to merge, nothing merged');

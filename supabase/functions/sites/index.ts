@@ -2,7 +2,7 @@
 //
 // POST { bbox: [west, south, east, north] } -> { sites: Site[], pending: number }
 // POST { firstMines: [lng, lat] } -> { ready: boolean, mines: FirstMine[] }
-// POST { bosses: true, at?: [lng, lat] } -> public.get_bosses, with its place when ready
+// POST { bosses: true, at?: [lng, lat], fight?: 2 } -> public.get_bosses, with its place when ready
 //
 // bosses is for the weekend's boss (docs/bosses.md): it fetches the areas around the player's
 // castle (or `at`, without one) that never loaded, a few per call, nearest first, then returns
@@ -127,7 +127,8 @@ Deno.serve(
       const { data: claimed, error: claimError } = await admin.rpc('claim_boss_areas', { p_user: ctx.userClaims!.id, ...place });
       if (claimError) return failed(claimError);
       await ingestLeased(admin, (claimed ?? []) as { area: number; source: SourceFilter | null }[]);
-      const { data, error } = await ctx.supabase.rpc('get_bosses', place);
+      // The fight the app shows (docs/bosses.md); older apps don't say.
+      const { data, error } = await ctx.supabase.rpc('get_bosses', { ...place, p_fight: body.fight === 2 ? 2 : 1 });
       if (error) return failed(error);
       return Response.json(data);
     }

@@ -32,8 +32,8 @@ const TASK_OPTIONS: Location.LocationTaskOptions = {
   pausesUpdatesAutomatically: false,
   showsBackgroundLocationIndicator: true,
   foregroundService: {
-    notificationTitle: 'Walk in progress',
-    notificationBody: 'Sneakers & Swords is recording your walk.',
+    notificationTitle: 'You’re claiming land',
+    notificationBody: 'Your walk is being recorded. Every new street becomes yours.',
     notificationColor: '#208AEF',
     killServiceOnDestroy: false,
   },

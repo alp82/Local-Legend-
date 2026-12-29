@@ -8,6 +8,7 @@ import { Linking } from 'react-native';
 import type { Dialog } from '@/components/dialog-card';
 
 import { getKv, setKv } from './db';
+import { reminderPicture } from './reminderArt';
 import { planReminders, REMINDER_PREFIX, type ReminderFacts, type ReminderOpens } from './reminderPlan';
 
 const CHANNEL = 'reminders';
@@ -56,8 +57,8 @@ export async function shouldAskReminders(): Promise<boolean> {
 export const ASK_REMINDERS: Dialog = {
   tone: 'gold',
   scene: 'boss',
-  title: 'Want a reminder?',
-  body: 'We’ll tell you when the weekend boss is here, and when there are chests and lairs to go for.',
+  title: 'Want a heads-up?',
+  body: 'On Thursday we’ll tell you which boss is coming. And when there’s loot to go for, you’ll hear about it.',
   note: 'At most 2 a week. You can turn them off in Settings.',
   confirm: {
     label: 'Remind me',
@@ -108,7 +109,7 @@ export function syncReminders(next?: ReminderFacts): Promise<void> {
     for (const r of plan) {
       await Notifications.scheduleNotificationAsync({
         identifier: r.id,
-        content: { title: r.title, body: r.body, data: { opens: r.opens } },
+        content: { title: r.title, body: r.body, data: { opens: r.opens }, image: await reminderPicture(r.picture) },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.at, channelId: CHANNEL },
       });
     }
@@ -135,7 +136,7 @@ async function clear(keep?: ReadonlySet<string>) {
 async function makeChannel() {
   await Notifications.setNotificationChannelAsync(CHANNEL, {
     name: 'Reminders',
-    description: 'The weekend boss, chests and lairs. At most 2 a week.',
+    description: 'The next boss on Thursday, and chests or lairs on Monday. At most 2 a week.',
     importance: AndroidImportance.DEFAULT,
   });
 }

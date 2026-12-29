@@ -8,11 +8,15 @@ jest.mock('../db', () => ({
   setKv: (k: string, v: string | null) => (v === null ? mockKv.delete(k) : mockKv.set(k, v)),
 }));
 
+/** One picture is missing: its reminder still comes. */
+jest.mock('../reminderArt', () => ({ reminderPicture: async (name: string) => (name === 'chest' ? undefined : `file:///reminders/${name}.jpg`) }));
+
 /** The pretend phone: what it allows, what's planned, and what's showing. */
 let mockStatus = 'granted';
 let mockAnswer = 'granted';
 let mockAsked = 0;
 const mockPlanned = new Set<string>();
+const mockPictures = new Map<string, string | undefined>();
 const mockShowing = new Set<string>();
 const mockPermission = () => ({ granted: mockStatus === 'granted', status: mockStatus, canAskAgain: mockStatus === 'undetermined' });
 const mockSlow = () => new Promise((resolve) => setTimeout(resolve, 1));
@@ -25,8 +29,9 @@ jest.mock('expo-notifications', () => ({
     mockStatus = mockAnswer;
     return mockPermission();
   },
-  scheduleNotificationAsync: async (r: { identifier: string }) => {
+  scheduleNotificationAsync: async (r: { identifier: string; content: { image?: string } }) => {
     await mockSlow();
+    mockPictures.set(r.identifier, r.content.image);
     mockPlanned.add(r.identifier);
   },
   getAllScheduledNotificationsAsync: async () => [...mockPlanned].map((identifier) => ({ identifier })),
@@ -71,6 +76,13 @@ describe('syncReminders', () => {
     await syncReminders(facts);
     expect(mockPlanned.size).toBe(0);
     await expect(reminderState()).resolves.toBe('off');
+  });
+
+  it('puts a picture on each, and does without one it can’t get', () => {
+    const pictures = [...mockPlanned].map((id) => mockPictures.get(id));
+    expect(pictures).toContain('file:///reminders/boss.jpg');
+    expect(pictures).toContain('file:///reminders/lair.jpg');
+    expect(pictures.every((p) => p === undefined || p.startsWith('file:///reminders/'))).toBe(true);
   });
 
   it('plans none without the phone’s permission', async () => {

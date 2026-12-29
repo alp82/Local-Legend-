@@ -16,40 +16,53 @@ every fourth weekend, so a player gets to know it.
   | Boss | Weak to | Fights | Artifact | What it gives |
   | --- | --- | --- | --- | --- |
   | Rhino Brute | Pikemen | It charges, faster every time | Rhino Horn | Attack against lairs and bosses |
-  | Goblin Trickster | Archers | Some rings back off before they close | Goblin Keys | Gold from the Keep every day |
+  | Goblin Trickster | Archers | Some rings back off before they strike | Goblin Keys | Gold from the Keep every day |
   | Storm Shaman | Knights | Fast, each time somewhere else | Storm Amulet | Army and scouts travel faster |
   | Stone Elder | Battlemages | Slow, then all at once | Stone Crown | Defense against surges |
 
 - **It's here from Saturday 4 a.m. to Monday 4 a.m.**, the player's own time (game days start at
-  4 a.m., see [analytics](analytics.md#game-day)). All week it shows on the map, faint, so players
-  can plan their walk.
+  4 a.m., see [analytics](analytics.md#game-day)).
+- **It shows itself on Thursday**, at 4 a.m.: from then on it's on the map, faint, and in Activity, so
+  players can plan their walk. From Monday to Wednesday, and once this weekend's boss is fought,
+  the app only says that the next one shows up on Thursday.
 - **One place a weekend.** Each player's boss stands at a single place, near them ([where it
   stands](#where-it-stands)).
 - **To fight, be within 100 m** of it. The phone's own error is forgiven up to 50 m
   more. The position is taken once, when the player taps Fight.
-- **One fight a weekend, win or lose.** Nothing is lost: no units, no resources.
+- **One fight a weekend, win or lose.** Every strike that isn't perfect costs units at home
+  ([what a fight costs](#what-a-fight-costs)).
 - **Practice is free**, any day, anywhere, and pays nothing. It's the same fight, to learn the
   boss's rhythm before walking there.
 
 ## The fight
 
-Five strikes. For each, a ring closes on a target over the boss's picture; the player taps when
-they meet. A perfect tap does 1.5 times its share of the player's Attack, a good one its share, a
-missed one half. Each boss has its own rhythm, always the same, so it can be learned
-(`BOSSES` in `mobile/src/lib/bosses.ts`): the Brute's rings come faster every time, the Goblin's
-sometimes back off before closing, the Shaman's land in a new spot each time, and the Elder's creep,
-then rush.
+Eight strikes. For each, a ring moves onto a gold circle over the boss's picture; the player taps
+when it's right on it. Some rings **close in from outside** (white), some **open up from the middle**
+(blue), and sometimes one of each comes at once and they meet on the circle.
 
+| Strike | How far off | Damage: its eighth of the player's Attack, times |
+| --- | --- | --- |
+| Perfect | up to 55 to 60 ms, by boss | 1.5 |
+| Good | up to 120 to 130 ms | 1 |
+| Grazed | up to 220 to 230 ms | 0.5 |
+| Missed | more, or no tap | 0 |
+
+- **No strike takes more than a fifth of the boss's health**, so it takes five at least, however
+  strong the army.
+- **Each boss has its own rhythm**, always the same, so it can be learned (`BOSSES` in
+  `mobile/src/lib/bosses.ts`): the Brute's rings come faster every time, the Goblin's sometimes back
+  off before they strike, the Shaman's land in a new spot each time, and the Elder's creep, then rush.
+- **Below half its health the boss is furious:** it roars, and its rings take 15% less time.
+- After each strike that isn't perfect, the fight says whether it was early or late.
 - **Timing is measured from when the ring starts**, not from what's drawn, so a slow phone isn't
   unfair. A tap counts the moment the finger touches the screen.
-- **Perfect** is within 75 to 90 ms of the moment, by boss, and **good** within 200 to 220 ms. A
-  ring that isn't struck by then is a miss.
-- **The fight ends** when the boss's health is gone, or after five strikes.
+- **The fight ends** when the boss's health is gone, or after eight strikes.
 - **A flawless win**, every strike perfect until it falls, pays **half again as much loot**. It
   still leaves one piece: a boss comes back every four weeks, so three pieces always take three
   wins, about three months, and the great artifact is worth the wait.
-- With a **screen reader** on, every tap is a good strike and rings don't run out. With **Reduce
-  Motion**, the boss stands still and nothing flashes; the rings still close, as they are the game.
+- With a **screen reader** on, rings wait for a tap and every second strike is perfect, the others
+  good: about what a practiced player does. With **Reduce Motion**, the boss stands still and nothing
+  flashes; the rings still move, as they are the game.
 - Leaving a real fight halfway isn't possible: the close button is gone once it starts, so a bad
   start can't be undone with a second try. If the fight can't be sent, the app keeps the strikes and
   offers to send them again; it sends the same request id, so it counts once.
@@ -58,32 +71,60 @@ then rush.
 weekend's only fight, but it trusts the grades. Someone changing the app could win every fight.
 Bosses pay too little for that to matter much, and each player can fight only one a week.
 
+### What a fight costs
+
+Every strike costs units at home, by how far off it was: **none for a perfect one, 1% for a good one,
+2.5% for a graze and 5% for a miss**. The shares add up over the fight and the total is rounded, so a
+small army may lose nobody to a strike or two. Strikes after the boss is down cost nothing, and it's
+the same whether the fight is won or lost.
+
+- Each kind of unit loses its share, and the weakest what rounding leaves over
+  (`private.boss_losses`).
+- **Archers are never lost**, as in every fight they're in.
+- The fight counts them as they're lost; the win and the loss say who they were.
+- Practice costs nothing. It says what the same strikes would have cost.
+
+### Why it's like this
+
+Until December 2026 a fight was five strikes, a miss did half damage, a boss had at most 85% of the
+player's Attack as health, and nothing was at risk: two or three perfect strikes ended it. With
+today's numbers, a player who taps within about 60 ms of the moment on average wins two fights in
+three against a boss they've no edge on and nearly all with a fifth more Attack, takes six to eight
+strikes, and loses 3 to 4% of their units. (Those are simulated, for taps spread around the moment;
+`boss_fought` events tell how it really goes.)
+
+### Older app versions
+
+`get_bosses` and `fight_boss` take the version of the fight an app shows, `p_fight`. Without it they
+answer with the five strikes older apps know, and take no units, since those apps say no unit is ever
+lost. The boss's health is the same for all. `fights` in `private.boss_settings()` has both.
+
 ## How strong a boss is
 
 Its health is the larger of:
 
-- 90 at Keep level 1, times 1.35 for every Keep level above it, and
-- 85% of the player's own Attack when the week's boss is made (the first time the app asks for it
+- 100 at Keep level 1, times 1.35 for every Keep level above it, and
+- 1.2 times the player's own Attack when the week's boss is made (the first time the app asks for it
   that week), not counting heroes and artifacts.
 
 So a bigger army never flattens it. What the player does after that is their edge: units they
 recruit during the week, units of the kind it's weak to (half again as strong), their hero's gift
 and their artifacts.
 
-- Until their first win, a player's bosses have **70%** of that health.
-- Each win against the same boss makes it **10% tougher** next time, three times at most.
+- Until their first win, a player's bosses have **85%** of that health.
+- Each win against the same boss makes it **5% tougher** next time, three times at most.
 
 The player's Attack is the Ruler's own (40, and 10 more for each Ruler level) and every unit at
-home, as in a defense. Units don't leave home and aren't at risk.
+home, as in a defense.
 
 The card shows the odds from Attack against health:
 
-| When Attack × … ≥ health | The card says |
+| When | The card says |
 | --- | --- |
-| 0.5 (all missed still wins) | You can’t lose this one. |
-| 1 (all good) | Land your strikes and you’ll win. |
-| 1.5 (all perfect) | You’ll need some perfect strikes. |
-| none | Too strong for you now. Recruit more units. |
+| Attack × 0.5 is enough: grazes will do | You’re much stronger than it. |
+| Attack × 1 is enough: good strikes will do | Land your strikes and you’ll win. |
+| Attack × 1.5 is enough | You’ll need 4 perfect strikes or more. (As many as it takes, with the others good.) |
+| not even that | Too strong for you now. Recruit more units. |
 
 ## What a fight pays
 
@@ -144,22 +185,26 @@ weekend. A player without a castle gets one around where they are, or the place 
 ## On the screen
 
 - **The map**: its face in a spiked ring at its place (`BossLayer` in
-  `components/map-layers.tsx`). Faint, with "Saturday" under it, until it's here; then glowing red
-  and pulsing, with its name; faint again once fought. A tap opens its card.
-- **Activity**: a "Weekend boss" row all week, with when and where. A tap flies there and opens
-  the card.
-- **"A weekend boss is here"**: once a weekend, the first time the map opens while it's here and
-  nothing else is showing; "Show me" flies to its place and opens the card.
+  `components/map-layers.tsx`), from Thursday on. Faint, with "Saturday" under it, until it's here;
+  then glowing red and pulsing, with its name; faint again once fought. A tap opens its card.
+- **Activity**: a "Weekend boss" row from Thursday on, with when and where. A tap flies there and
+  opens the card.
+- **"This weekend's boss"**, on Thursday only, and **"The weekend boss is here"**, on the weekend: a
+  card each, once, the first time the map opens with nothing else showing. "Show me" flies to its
+  place and opens the card.
 - **The card** (`components/boss-card.tsx`): its picture, the place and how far, its rhythm, when
   it leaves, the player's Attack against its health with the odds, the unit it's weak to, the piece
   it leaves and the loot. Fight, or Practice.
-- **The fight** (`components/boss-fight.tsx`), full screen.
+- **The fight** (`components/boss-fight.tsx`), full screen, with its eight strikes and the units lost
+  so far under the boss.
 - **After it** (`components/boss-windows.tsx`): a win is a celebration, the boss fading as its
-  piece flies into the artifact; a loss shows how close it was, what it paid, and the next boss.
+  piece flies into the artifact; a loss shows how close it was and what it paid. Both say
+  which units were lost.
 - **Merging** (`components/artifacts.tsx`): the three pieces draw together and burst into the whole
   artifact, with the `merge` sound.
 
-No push notification announces bosses: it would need a new native module, so a new app build.
+A [reminder](reminders.md) on Thursday evening says who's coming to players who haven't opened the
+app that day.
 
 ## Art and sound
 
@@ -189,15 +234,15 @@ The sounds are synthesized by `mobile/scripts/generate-sounds.mjs` ([sound](soun
 
 ## Server
 
-`supabase/migrations/20261226090000_weekend_bosses.sql` and `20261227090000_one_boss_place.sql`;
-numbers in `private.boss_settings()` and `private.artifact_settings()`.
+`supabase/migrations/20261226090000_weekend_bosses.sql`, `20261227090000_one_boss_place.sql` and
+`20270101090001_harder_bosses.sql`; numbers in `private.boss_settings()` and `private.artifact_settings()`.
 
 | Function | Who | Does |
 | --- | --- | --- |
-| `get_bosses(p_lng?, p_lat?)` | player | The weekend: boss, when, health, the player's Attack, its place, the fight if fought, the next boss, artifacts and rules. Makes the weekend the first time. |
-| `fight_boss(p_spot, p_lng, p_lat, p_accuracy, p_strikes, p_request_id)` | player | Checks the time, the distance and that it's the first fight; pays it, once per request id. |
+| `get_bosses(p_lng?, p_lat?, p_fight?)` | player | The weekend: boss, when, health, the player's Attack, its place, the fight if fought, the next boss, artifacts and rules. Makes the weekend the first time. |
+| `fight_boss(p_spot, p_lng, p_lat, p_accuracy, p_strikes, p_request_id, p_fight?)` | player | Checks the time, the distance and that it's the first fight; pays it and takes the units lost, once per request id. |
 | `merge_artifact(p_artifact, p_stars)` | player | Merges three pieces to that many stars; asking again for the same stars does nothing. |
-| `claim_boss_areas(p_user, p_lng?, p_lat?)` | service role | Leases the missing map areas around the castle, for the sites Edge Function (`{ bosses: true, at? }`). |
+| `claim_boss_areas(p_user, p_lng?, p_lat?)` | service role | Leases the missing map areas around the castle, for the sites Edge Function (`{ bosses: true, at?, fight? }`). |
 
 Tables: `boss_weekends` (a player's weekend: boss, health, made when), `boss_spots` (its place),
 `boss_fights` (one per player and weekend), `player_artifacts` (pieces and stars). Players can't
