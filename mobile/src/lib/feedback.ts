@@ -138,8 +138,8 @@ export function celebrate(reward: Reward, chest?: RewardKind) {
 }
 
 /** One blow in a boss fight, under the finger at once: the sound of how it landed, and as hard a knock. */
-export function strikeFeedback(landed: 'miss' | 'good' | 'perfect') {
-  playSound(landed === 'perfect' ? 'strikePerfect' : landed === 'good' ? 'strike' : 'strikeMiss');
+export function strikeFeedback(landed: 'miss' | 'graze' | 'good' | 'perfect') {
+  playSound(landed === 'perfect' ? 'strikePerfect' : landed === 'miss' ? 'strikeMiss' : 'strike');
   if (!hapticsOn()) return;
   const { Light, Medium, Heavy } = Haptics.ImpactFeedbackStyle;
   Haptics.impactAsync(landed === 'perfect' ? Heavy : landed === 'good' ? Medium : Light).catch(() => {});

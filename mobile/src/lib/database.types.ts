@@ -1063,10 +1063,10 @@ export type Database = {
       };
       claim_boss_areas: { Args: { p_lat?: number; p_lng?: number; p_user: string }; Returns: { area: number; source: Json }[] };
       fight_boss: {
-        Args: { p_accuracy: number; p_lat: number; p_lng: number; p_request_id: string; p_spot: number; p_strikes: string[] };
+        Args: { p_accuracy: number; p_fight?: number; p_lat: number; p_lng: number; p_request_id: string; p_spot: number; p_strikes: string[] };
         Returns: Json;
       };
-      get_bosses: { Args: { p_lat?: number; p_lng?: number }; Returns: Json };
+      get_bosses: { Args: { p_fight?: number; p_lat?: number; p_lng?: number }; Returns: Json };
       get_deeds: { Args: Record<PropertyKey, never>; Returns: Json };
       get_economy: { Args: { p_time_zone?: string }; Returns: Json };
       get_powers: { Args: Record<PropertyKey, never>; Returns: Json };

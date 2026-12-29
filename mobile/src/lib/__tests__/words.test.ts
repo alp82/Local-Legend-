@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { CAMP_BLURBS, LAIR_SCENARIOS } from '../army';
-import { ARTIFACTS, BOSSES, ODDS } from '../bosses';
+import { ARTIFACTS, BOSSES, NEXT_BOSS, oddsText } from '../bosses';
 import { buildingUnlock } from '../buildingUnlocks';
 import { CHEST_NAMES } from '../detours';
 import { HEROES } from '../heroes';
@@ -35,7 +35,8 @@ const TEXTS = strings([
   TUTORIAL_STEPS.map((s) => [s.title, s.hint, s.done]),
   Object.values(UNIT_INFO).map((u) => u.about),
   Object.values(BOSSES).map((b) => [b.name, b.fights]),
-  ODDS,
+  (['easy', 'good', 'hard', 'no'] as const).map((odds) => oddsText({ odds, perfects: 3 })),
+  NEXT_BOSS,
   Object.values(ARTIFACTS).map((a) => [a.name, a.gives(20)]),
 ]);
 

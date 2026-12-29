@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { Image, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import type { Bosses, BossSpot } from '@/lib/bossApi';
-import { ARTIFACTS, artifactGives, BOSSES, bossStatus, bossWhen, distanceText, inReach, metersBetween, ODDS, oddsOf, spotName } from '@/lib/bosses';
+import { ARTIFACTS, artifactGives, BOSSES, bossStatus, bossWhen, distanceText, inReach, metersBetween, NEXT_BOSS, oddsOf, oddsText, spotName } from '@/lib/bosses';
 import { tap } from '@/lib/feedback';
 import { watchLiveLocation } from '@/lib/liveLocation';
 import { openSettings, permissionState, requestForeground, turnOnLocation } from '@/lib/tracking';
@@ -70,9 +70,10 @@ export function BossCard({
   const status = bossStatus(bosses, now);
   const away = here && spot ? metersBetween(here.at, [spot.lng, spot.lat]) : null;
   const near = !!here && away !== null && inReach(away, here.accuracyM, rules);
-  const odds = oddsOf(bosses.attack, bosses.health, rules);
+  const chance = oddsOf(bosses.attack, bosses.health, rules);
+  const { odds } = chance;
   const artifact = bosses.artifacts.find((a) => a.id === info.artifact);
-  const weekly = `One fight a weekend, win or lose. You never lose units to a boss.`;
+  const weekly = `One fight a weekend, win or lose. ${bosses.atRisk > 0 ? 'Strikes that aren’t perfect cost units at home.' : ''}`.trim();
 
   async function fight() {
     if (busy || !spot) return;
@@ -123,7 +124,7 @@ export function BossCard({
       {over ? (
         <StatusBox
           good={status === 'won'}
-          text={`${status === 'won' ? 'Beaten!' : 'It got away this time.'} Next Saturday: ${BOSSES[bosses.next].name}. ${unitPlural(bosses.nextWeakTo)} hit it half again as hard.`}
+          text={`${status === 'won' ? 'Beaten!' : 'It got away this time.'} ${NEXT_BOSS}`}
         />
       ) : (
         <>
@@ -137,7 +138,7 @@ export function BossCard({
             attackLabel="Your Attack"
             defenseLabel="Its health"
             tone={odds === 'no' ? 'bad' : odds === 'hard' ? 'plain' : 'good'}>
-            <Text style={[lairStyles.outcome, { color: odds === 'no' ? UI.bad : odds === 'hard' ? UI.goldText : UI.good }]}>{ODDS[odds]}</Text>
+            <Text style={[lairStyles.outcome, { color: odds === 'no' ? UI.bad : odds === 'hard' ? UI.goldText : UI.good }]}>{oddsText(chance)}</Text>
           </Versus>
           <Text style={lairStyles.tip}>{`${unitPlural(bosses.weakTo)} at home hit it half again as hard.`}</Text>
 

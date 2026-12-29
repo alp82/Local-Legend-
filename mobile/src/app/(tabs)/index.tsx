@@ -82,7 +82,7 @@ import { rules } from '@/lib/rules.generated';
 import { scoutsOut } from '@/lib/scouts';
 import { useSites } from '@/hooks/use-sites';
 import { setStartPlace, useStartPlace } from '@/hooks/use-start-place';
-import { bossJson, BOSSES, bossStatus, bossWhen, distanceText, spotName } from '@/lib/bosses';
+import { bossJson, BOSSES, bossNews, bossShown, bossStatus, bossWhen, distanceText, NEXT_BOSS, spotName } from '@/lib/bosses';
 import { getKv, onQueueEvent, setKv } from '@/lib/db';
 import { cachePlace, detoursJson } from '@/lib/detours';
 import type { DetourOffer } from '@/lib/detoursApi';
@@ -299,8 +299,8 @@ export default function MapScreen() {
   const outPhase = out ? marchPhase(out, armyState.now) : null;
   /** The weekend boss's card is open. */
   const [bossOpen, setBossOpen] = useState(false);
-  /** The weekend whose boss was announced: once each. */
-  const [bossTold, setBossTold] = useState(() => getKv('boss.told'));
+  /** The weekends whose boss was announced, on Thursday as it showed itself and as it came: once each. */
+  const [bossTold, setBossTold] = useState(() => ({ coming: getKv('boss.shown'), here: getKv('boss.told') }));
   // Reclaiming land: the Reclaim button turns the next tap into a spot to reclaim around.
   const [reclaimMode, setReclaimMode] = useState(false);
   const [reclaimSpot, setReclaimSpot] = useState<ReclaimPreview | null>(null);
@@ -490,10 +490,10 @@ export default function MapScreen() {
     if (bosses?.spot) cam.flyTo([bosses.spot.lng, bosses.spot.lat]);
   }
 
-  function bossSeen() {
+  function bossSeen(news: 'coming' | 'here') {
     if (!bosses) return;
-    setBossTold(bosses.weekend);
-    setKv('boss.told', bosses.weekend);
+    setBossTold((told) => ({ ...told, [news]: bosses.weekend }));
+    setKv(news === 'here' ? 'boss.told' : 'boss.shown', bosses.weekend);
   }
 
   function openCastle() {
@@ -651,12 +651,15 @@ export default function MapScreen() {
   const bossData = useMemo(() => bossJson(bosses, minute), [bosses, minute]);
   const boss = bosses && bossStatus(bosses, minute);
   const bossSpot = bosses?.spot;
-  const bossRow = bosses && {
-    name: BOSSES[bosses.boss].name,
+  // From Thursday on. Before that nobody's told which boss is next, so its card stays shut too.
+  const bossOut = bosses && bossShown(bosses, minute) ? bosses : null;
+  const bossUp = bossOpen && (!bosses || !!bossOut);
+  const bossRow = bossOut && {
+    name: BOSSES[bossOut.boss].name,
     line:
       boss === 'won' || boss === 'lost'
-        ? `Next Saturday: ${BOSSES[bosses.next].name}`
-        : [bossWhen(bosses, minute), bossSpot && `${spotName(bossSpot)}, ${distanceText(bossSpot.distanceM)} from home`].filter(Boolean).join(' · '),
+        ? NEXT_BOSS
+        : [bossWhen(bossOut, minute), bossSpot && `${spotName(bossSpot)}, ${distanceText(bossSpot.distanceM)} from home`].filter(Boolean).join(' · '),
     tag: boss === 'won' ? 'Beaten' : boss === 'lost' ? 'Got away' : boss === 'here' ? 'Here now' : 'Soon',
     tone: boss === 'here' ? ('here' as const) : boss === 'won' ? ('won' as const) : ('calm' as const),
   };
@@ -711,13 +714,15 @@ export default function MapScreen() {
   const cam = useFollowCamera(cameraRef, canShowLocation, intro.holdCamera, castleAt ?? picked);
   // A new Ruler level, congratulated once every other card has had its turn.
   const levelUps = useLevelUps(debug.fakeTerritory ? undefined : economy.economy?.rulerLevel);
-  const newsUp = news.item && !loading && !offer && !selected && !camp && !report && !mystery && !friend && !castleOpen && !bossOpen && !dialog ? news.item : null;
+  const newsUp = news.item && !loading && !offer && !selected && !camp && !report && !mystery && !friend && !castleOpen && !bossUp && !dialog ? news.item : null;
   const showLevelUp = useSettled(
-    !!levelUps.up && !loading && onMap && !hudOff && !news.item && !offer && !selected && !camp && !report && !mystery && !friend && !castleOpen && !bossOpen && !dialog && !reclaimSpot && !prompt && !startAsk,
+    !!levelUps.up && !loading && onMap && !hudOff && !news.item && !offer && !selected && !camp && !report && !mystery && !friend && !castleOpen && !bossUp && !dialog && !reclaimSpot && !prompt && !startAsk,
   );
-  // The boss is here: said once a weekend, after everything else, and not in the first steps.
+  // Who the boss is, on Thursday, and that it's here, on the weekend: said once each, after everything
+  // else, and not in the first steps.
+  const bossSays = bosses && bossNews(bosses, minute);
   const showBoss = useSettled(
-    boss === 'here' && !loading && bosses?.weekend !== bossTold && !!bossSpot && hasLand && !tutorialStep && onMap && !hudOff && !levelUps.up && !news.item && !offer && !selected && !camp && !report && !mystery && !friend && !castleOpen && !bossOpen && !dialog && !reclaimSpot && !prompt && !startAsk && !aiming && !barOpen,
+    !!bossSays && !loading && bosses?.weekend !== bossTold[bossSays] && !!bossSpot && hasLand && !tutorialStep && onMap && !hudOff && !levelUps.up && !news.item && !offer && !selected && !camp && !report && !mystery && !friend && !castleOpen && !bossUp && !dialog && !reclaimSpot && !prompt && !startAsk && !aiming && !barOpen,
   );
   // Reminders, at most two a week (docs/reminders.md): planned from what's known after the first
   // steps, and offered once, when nothing else is on the map.
@@ -730,7 +735,7 @@ export default function MapScreen() {
       : null,
   );
   const showReminders = useSettled(
-    reminders.ask && !loading && !showBoss && !tracking && onMap && !hudOff && !levelUps.up && !news.item && !offer && !selected && !camp && !report && !mystery && !friend && !castleOpen && !bossOpen && !dialog && !reclaimSpot && !prompt && !startAsk && !aiming && !barOpen,
+    reminders.ask && !loading && !showBoss && !tracking && onMap && !hudOff && !levelUps.up && !news.item && !offer && !selected && !camp && !report && !mystery && !friend && !castleOpen && !bossUp && !dialog && !reclaimSpot && !prompt && !startAsk && !aiming && !barOpen,
     2000,
   );
   const selectedMine = selected?.kind === 'mine' ? mineForSite(selected.subtype) : null;
@@ -1011,23 +1016,25 @@ export default function MapScreen() {
               />
             )}
 
-            {bossOpen && bosses && (
+            {bossUp && bosses && (
               <BossWindows
                 bosses={bosses}
                 canLocate={canShowLocation}
                 onEconomy={economy.set}
                 onFought={() => {
-                  bossSeen();
+                  bossSeen('here');
                   armyState.reload();
                 }}
                 onClose={clearSelection}
               />
             )}
-            {showBoss && bosses && (
+            {showBoss && bosses && bossSays && (
               <BossHere
+                key={bossSays}
                 bosses={bosses}
+                news={bossSays}
                 onShow={openBoss}
-                onClose={bossSeen}
+                onClose={() => bossSeen(bossSays)}
               />
             )}
 

@@ -7,7 +7,7 @@ import { Animated, Image, Pressable, StyleSheet, Text, useWindowDimensions, View
 
 import { setArtifacts, useBosses } from '@/hooks/use-bosses';
 import { type Artifact, type ArtifactId, type Bosses, mergeArtifact } from '@/lib/bossApi';
-import { ARTIFACTS, artifactGives, artifactLine, BOSSES, bossStatus, bossWhen, canMerge, shareMerged } from '@/lib/bosses';
+import { ARTIFACTS, artifactGives, artifactLine, BOSSES, bossShown, bossWhen, canMerge, shareMerged } from '@/lib/bosses';
 import { errorText } from '@/lib/errors';
 import { playSound, tap } from '@/lib/feedback';
 
@@ -105,7 +105,7 @@ function ArtifactCard({ artifact: a, bosses, now, onClose, children }: { artifac
   const boss = BOSSES[a.boss];
   const top = a.stars >= rules.maxStars;
   const coming =
-    bosses.boss === a.boss && !['won', 'lost'].includes(bossStatus(bosses, now)) ? `${bossWhen(bosses, now)}.` : bosses.next === a.boss ? 'Comes the weekend after this one.' : null;
+    bosses.boss === a.boss && bossShown(bosses, now) && !bosses.fight ? `${bossWhen(bosses, now)}.` : null;
   return (
     <PopupCard onClose={onClose}>
       <View style={[styles.stage, { width }]}>
@@ -119,7 +119,7 @@ function ArtifactCard({ artifact: a, bosses, now, onClose, children }: { artifac
       {!top && (
         <>
           <SectionTitle text="HOW TO GET IT" />
-          <Text style={styles.how}>{`Beat the ${boss.name} for a piece. Land only perfect strikes and you get two. ${coming ?? ''}`.trim()}</Text>
+          <Text style={styles.how}>{`Beat the ${boss.name} for a piece. ${coming ?? ''}`.trim()}</Text>
           {!canMerge(a, rules) && (
             <Text style={styles.how}>{`Merge ${rules.mergePieces} pieces: ${artifactGives(a.id, a.great[a.stars])}.`}</Text>
           )}
